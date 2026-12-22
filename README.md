@@ -52,7 +52,7 @@ InMEET/
 ├── backend/
 │   ├── config/          # Database connector & Cloudinary API configuration.
 │   ├── controllers/     # Controller logic (authentication, meetings, messages, uploads).
-│   ├── middleware/      # Authentication shields & Multer file handling
+│   ├── middleware/      # Authentication shields & Multer file handling.
 │   ├── models/          # Mongoose Schemas (User, Meeting, Message, File, Notification)
 │   ├── routes/          # Express route paths mapping
 │   ├── sockets/         # Socket.io signaling & state synchronization logic
