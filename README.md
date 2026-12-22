@@ -163,7 +163,7 @@ sequenceDiagram
 3. Configure the environment:
    * **Root Directory**: `backend`.
    * **Build Command**: `npm install`.
-   * **Start Command**: `node server.js`
+   * **Start Command**: `node server.js`.
 4. Set all Environment Variables in the service settings.
 
 ### Frontend (Vercel / Netlify)
