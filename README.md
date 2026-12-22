@@ -78,7 +78,7 @@ InMEET/
 ## 💻 Installation & Local Setup
 
 ### Prerequisites
-* [Node.js](https://nodejs.org/) (v18+)
+* [Node.js](https://nodejs.org/) (v18+).
 * [MongoDB](https://www.mongodb.com/) (Local installation or Atlas URI Connection String)
 
 ### 1. Backend Setup
