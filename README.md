@@ -54,7 +54,7 @@ InMEET/
 │   ├── controllers/     # Controller logic (authentication, meetings, messages, uploads).
 │   ├── middleware/      # Authentication shields & Multer file handling.
 │   ├── models/          # Mongoose Schemas (User, Meeting, Message, File, Notification).
-│   ├── routes/          # Express route paths mapping
+│   ├── routes/          # Express route paths mapping.
 │   ├── sockets/         # Socket.io signaling & state synchronization logic
 │   ├── server.js        # Main entrypoint script
 │   └── seed.js          # Database mock data seeder
