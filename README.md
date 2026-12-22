@@ -51,7 +51,7 @@ InMEET is packed with collaboration and moderation features designed to deliver 
 InMEET/
 ├── backend/
 │   ├── config/          # Database connector & Cloudinary API configuration.
-│   ├── controllers/     # Controller logic (authentication, meetings, messages, uploads)
+│   ├── controllers/     # Controller logic (authentication, meetings, messages, uploads).
 │   ├── middleware/      # Authentication shields & Multer file handling
 │   ├── models/          # Mongoose Schemas (User, Meeting, Message, File, Notification)
 │   ├── routes/          # Express route paths mapping
