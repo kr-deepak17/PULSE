@@ -79,7 +79,7 @@ InMEET/
 
 ### Prerequisites
 * [Node.js](https://nodejs.org/) (v18+).
-* [MongoDB](https://www.mongodb.com/) (Local installation or Atlas URI Connection String)
+* [MongoDB](https://www.mongodb.com/) (Local installation or Atlas URI Connection String).
 
 ### 1. Backend Setup
 1. Navigate to the backend directory:
