@@ -33,11 +33,13 @@ const fileFilter = (req, file, cb) => {
 
 let storage;
 
-const isCloudinaryActive = !!(
-  process.env.CLOUDINARY_CLOUD_NAME &&
-  process.env.CLOUDINARY_API_KEY &&
-  process.env.CLOUDINARY_API_SECRET
-);
+const isCloudinaryActive =
+  process.env.USE_LOCAL_UPLOADS !== 'true' &&
+  !!(
+    process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET
+  );
 
 if (isCloudinaryActive) {
   storage = new CloudinaryStorage({
