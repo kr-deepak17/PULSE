@@ -1,10 +1,11 @@
 const Meeting = require('../models/Meeting');
 const mongoose = require('mongoose');
+const crypto = require('crypto');
 
-// Helper to generate UUID-like short room IDs (e.g. abc-defg-hij)
+// Helper to generate cryptographically secure short room IDs (e.g. abc-defg-hij)
 const generateMeetingId = () => {
   const chars = 'abcdefghijklmnopqrstuvwxyz';
-  const part = (len) => Array.from({ length: len }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+  const part = (len) => Array.from({ length: len }, () => chars[crypto.randomInt(0, chars.length)]).join('');
   return `${part(3)}-${part(4)}-${part(3)}`;
 };
 

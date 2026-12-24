@@ -4,6 +4,33 @@ const cloudinary = require('../config/cloudinary');
 const path = require('path');
 const fs = require('fs');
 
+const ALLOWED_EXTENSIONS = new Set([
+  '.jpg', '.jpeg', '.png', '.gif', '.webp',
+  '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
+  '.txt', '.csv', '.zip', '.mp4', '.mp3', '.webm',
+]);
+
+const BLOCKED_MIMES = new Set([
+  'text/html',
+  'application/xhtml+xml',
+  'image/svg+xml',
+  'application/javascript',
+  'text/javascript',
+  'application/x-httpd-php',
+  'application/x-sh',
+  'application/x-msdownload',
+]);
+
+const fileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  const mime = (file.mimetype || '').toLowerCase();
+
+  if (!ext || !ALLOWED_EXTENSIONS.has(ext) || BLOCKED_MIMES.has(mime)) {
+    return cb(new Error(`File type "${ext || mime}" is not allowed for security reasons.`), false);
+  }
+  return cb(null, true);
+};
+
 let storage;
 
 const isCloudinaryActive = !!(
@@ -18,7 +45,7 @@ if (isCloudinaryActive) {
     params: {
       folder: 'pulse',
       resource_type: 'auto',
-      allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'zip', 'mp4', 'mp3'],
+      allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'zip', 'mp4', 'mp3', 'webm'],
     },
   });
 } else {
@@ -33,14 +60,17 @@ if (isCloudinaryActive) {
       cb(null, uploadDir);
     },
     filename: function (req, file, cb) {
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      const safeExt = ALLOWED_EXTENSIONS.has(ext) ? ext : '';
       const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-      cb(null, file.fieldname + '-' + uniqueSuffix + path.extname(file.originalname));
+      cb(null, file.fieldname + '-' + uniqueSuffix + safeExt);
     },
   });
 }
 
 const upload = multer({
   storage: storage,
+  fileFilter,
   limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB max file size
 });
 

@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
 const { isCloudinaryActive } = require('../middleware/uploadMiddleware');
+const { verifyMeetingAccess } = require('../utils/meetingAccess');
 
 const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
 
@@ -36,6 +37,15 @@ const uploadFile = async (req, res) => {
 
     if (!req.file) {
       return res.status(400).json({ success: false, message: 'No file uploaded' });
+    }
+
+    const access = await verifyMeetingAccess(meetingId, req.user._id);
+    if (!access.allowed) {
+      // Remove uploaded local file if user isn't allowed in this meeting
+      if (!isCloudinaryActive && req.file.path && fs.existsSync(req.file.path)) {
+        try { fs.unlinkSync(req.file.path); } catch {}
+      }
+      return res.status(access.status).json({ success: false, message: access.message });
     }
 
     let fileUrl = '';
@@ -99,6 +109,11 @@ const getFilesByMeeting = async (req, res) => {
         files: [],
       });
     }
+    const access = await verifyMeetingAccess(req.params.meetingId, req.user._id);
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
+    }
+
     const files = await File.find({ meetingId: req.params.meetingId })
       .populate('uploadedBy', 'fullName email profileImage')
       .sort({ uploadedAt: -1 });
@@ -131,6 +146,11 @@ const downloadFile = async (req, res) => {
     const fileRecord = await File.findById(req.params.id);
     if (!fileRecord) {
       return res.status(404).json({ success: false, message: 'File not found' });
+    }
+
+    const access = await verifyMeetingAccess(fileRecord.meetingId, req.user._id);
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
     }
 
     const fileUrl = normalizeFileUrl(fileRecord.fileUrl);

@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
-import { Edit2, Eraser, Highlighter, Square, Circle, Minus, Trash2, Download, Undo, Move } from 'lucide-react';
+import { Edit2, Eraser, Highlighter, Square, Circle, Minus, Trash2, Download, Undo, Move, PenTool } from 'lucide-react';
 
 const normalizeStrokes = (rawStrokes) => {
   if (!Array.isArray(rawStrokes)) return [];
@@ -120,6 +120,9 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   const [isDrawing, setIsDrawing] = useState(false);
   const [isDraggingShape, setIsDraggingShape] = useState(false);
   const [hoveringShape, setHoveringShape] = useState(false);
+  const [activeDrawers, setActiveDrawers] = useState([]); // [{ id, name }] shown to Host in bottom-right
+  const drawerTimersRef = useRef({});
+  const myUserName = user?.fullName || 'Someone';
   const [color, setColor] = useState('#8b5cf6'); // Default violet
   const [brushSize, setBrushSize] = useState(4);
   const [tool, setTool] = useState('pencil'); // 'select', 'pencil', 'eraser', 'highlighter', 'line', 'rect', 'circle'
@@ -364,8 +367,28 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     };
 
     const onDraw = (payload) => {
-      const { type, x0, y0, x1, y1, strokeColor, size, strokeId, ownerId } = payload || {};
+      const { type, x0, y0, x1, y1, strokeColor, size, strokeId, ownerId, ownerName } = payload || {};
       const resolvedOwner = ownerId ? String(ownerId) : null;
+
+      // Show live "who is drawing + pen icon" indicator in bottom-right corner for the Host
+      if (isHost && resolvedOwner && resolvedOwner !== myUserId) {
+        const displayName = ownerName || 'Attendee';
+        setActiveDrawers((prev) => {
+          const exists = prev.some((d) => d.id === resolvedOwner);
+          if (exists) {
+            return prev.map((d) => (d.id === resolvedOwner ? { ...d, name: displayName } : d));
+          }
+          return [...prev, { id: resolvedOwner, name: displayName }];
+        });
+
+        if (drawerTimersRef.current[resolvedOwner]) {
+          clearTimeout(drawerTimersRef.current[resolvedOwner]);
+        }
+        drawerTimersRef.current[resolvedOwner] = setTimeout(() => {
+          setActiveDrawers((prev) => prev.filter((d) => d.id !== resolvedOwner));
+          delete drawerTimersRef.current[resolvedOwner];
+        }, 2200);
+      }
 
       if (type === 'start-draw') {
         const id = strokeId || `${resolvedOwner || 'peer'}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -457,9 +480,9 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
       let removeIdx = -1;
       if (targetId) {
+        // When a specific strokeId is provided, NEVER fall back to removing another stroke
         removeIdx = strokesRef.current.findIndex((s) => s.id === targetId);
-      }
-      if (removeIdx === -1 && targetOwner) {
+      } else if (targetOwner) {
         for (let i = strokesRef.current.length - 1; i >= 0; i--) {
           if (String(strokesRef.current[i].ownerId) === targetOwner) {
             removeIdx = i;
@@ -494,8 +517,10 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       socket.off('stroke-moved', onStrokeMoved);
       socket.off('clear-board', onClearBoard);
       socket.off('undo-board', onUndoBoard);
+      Object.values(drawerTimersRef.current).forEach((t) => clearTimeout(t));
+      drawerTimersRef.current = {};
     };
-  }, [socket, storageKey, active, meetingId, myUserId]);
+  }, [socket, storageKey, active, meetingId, myUserId, isHost]);
 
   const startDrawing = ({ nativeEvent }) => {
     const canvas = canvasRef.current;
@@ -550,6 +575,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
         type: 'start-draw',
         strokeId,
         ownerId: myUserId,
+        ownerName: myUserName,
         meetingId,
       });
     }
@@ -645,7 +671,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       saveStrokesLocally(strokesRef.current);
 
       if (socket) {
-        socket.emit('draw', { ...segment, strokeId: target.id, ownerId: myUserId, meetingId });
+        socket.emit('draw', { ...segment, strokeId: target.id, ownerId: myUserId, ownerName: myUserName, meetingId });
       }
 
       canvas.lastX = x;
@@ -747,7 +773,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       target.segments.push(segment);
 
       if (socket) {
-        socket.emit('draw', { ...segment, strokeId: target.id, ownerId: myUserId, meetingId });
+        socket.emit('draw', { ...segment, strokeId: target.id, ownerId: myUserId, ownerName: myUserName, meetingId });
       }
     }
 
@@ -1128,6 +1154,16 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
             onMouseLeave={stopDrawing}
             className="absolute inset-0 w-full h-full block"
           />
+
+          {/* Live Drawer Indicator (Host only, bottom-right corner) */}
+          {isHost && activeDrawers.length > 0 && (
+            <div className="absolute bottom-4 right-4 z-20 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-950/90 border border-primary-500/40 backdrop-blur-md shadow-xl shadow-primary-950/30 text-xs font-medium text-slate-100">
+              <span className="truncate max-w-[200px]">
+                {activeDrawers.map((d) => d.name).join(', ')}
+              </span>
+              <PenTool className="w-3.5 h-3.5 text-primary-400 animate-pulse shrink-0" />
+            </div>
+          )}
         </div>
       </div>
     </div>

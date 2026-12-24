@@ -16,6 +16,7 @@ const Dashboard = () => {
   const { isDark, toggleTheme } = useTheme();
   
   const [meetings, setMeetings] = useState([]);
+  const [hasUnreadNotifications, setHasUnreadNotifications] = useState(false);
   const [joinId, setJoinId] = useState('');
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
@@ -61,6 +62,18 @@ const Dashboard = () => {
     };
 
     fetchMeetings();
+
+    const fetchUnreadNotifications = async () => {
+      try {
+        const res = await axios.get('/api/notifications');
+        if (res.data.success && Array.isArray(res.data.notifications)) {
+          setHasUnreadNotifications(res.data.notifications.some((n) => !n.isRead));
+        }
+      } catch {
+        // Ignore transient notification fetch errors
+      }
+    };
+    fetchUnreadNotifications();
 
     // Refresh silently every 10s so auto-ended meetings switch to Ended live
     const pollInterval = setInterval(async () => {
@@ -146,7 +159,9 @@ const Dashboard = () => {
             title="Notifications"
           >
             <Bell className="w-4.5 h-4.5 flex-shrink-0" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-primary-500 rounded-full animate-ping"></span>
+            {hasUnreadNotifications && (
+              <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.9)]"></span>
+            )}
           </Link>
 
           {/* Theme toggle */}
@@ -434,10 +449,6 @@ const Dashboard = () => {
                   })}
                 </div>
               )}
-            </div>
-            
-            <div className="text-[9px] text-slate-400 dark:text-slate-500 pt-3 border-t border-slate-150 dark:border-slate-900 text-center leading-relaxed font-medium">
-              Free mesh peers topology is capped at 40 min / call.
             </div>
           </div>
         </div>

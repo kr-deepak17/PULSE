@@ -1,5 +1,6 @@
 const Message = require('../models/Message');
 const mongoose = require('mongoose');
+const { verifyMeetingAccess } = require('../utils/meetingAccess');
 
 // @desc    Save a new chat message
 // @route   POST /api/messages
@@ -28,6 +29,11 @@ const saveMessage = async (req, res) => {
 
     if (!meetingId || !message) {
       return res.status(400).json({ success: false, message: 'Please provide meetingId and message content' });
+    }
+
+    const access = await verifyMeetingAccess(meetingId, req.user._id);
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
     }
 
     const newMessage = await Message.create({
@@ -73,6 +79,11 @@ const getMessagesByMeeting = async (req, res) => {
           }
         ],
       });
+    }
+
+    const access = await verifyMeetingAccess(req.params.meetingId, req.user._id);
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
     }
 
     const messages = await Message.find({ meetingId: req.params.meetingId })

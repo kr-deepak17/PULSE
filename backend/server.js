@@ -4,6 +4,8 @@ const express = require('express');
 const http = require('http');
 const socketio = require('socket.io');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const fs = require('fs');
 const connectDB = require('./config/db');
 const socketHandler = require('./sockets/socketHandler');
@@ -12,24 +14,84 @@ const socketHandler = require('./sockets/socketHandler');
 const app = express();
 const server = http.createServer(app);
 
-// Initialize Socket.io
+// Build CORS origin allowlist (localhost dev + optional CLIENT_URL env var)
+const allowedOrigins = [
+  'http://localhost:5001',
+  'http://localhost:5173',
+  'http://127.0.0.1:5001',
+  'http://127.0.0.1:5173',
+  ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map((s) => s.trim()).filter(Boolean) : []),
+];
+
+const corsOriginCheck = (origin, callback) => {
+  // Allow same-origin / server-to-server / curl requests with no Origin header
+  if (!origin || allowedOrigins.includes(origin)) {
+    return callback(null, true);
+  }
+  return callback(new Error('Not allowed by CORS policy'));
+};
+
+// Initialize Socket.io with restricted CORS
 const io = socketio(server, {
   cors: {
-    origin: '*',
+    origin: corsOriginCheck,
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
+    credentials: true,
   },
 });
 
 // Connect to MongoDB
 connectDB();
 
-// Middleware
-app.use(cors());
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Security Headers
+app.use(helmet({
+  // Disabled CSP so Google GSI scripts, fonts, and external avatars load smoothly
+  contentSecurityPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
+  crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+}));
 
-// Serve static assets from uploads directory
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Middleware
+app.use(cors({
+  origin: corsOriginCheck,
+  credentials: true,
+}));
+app.use(express.json({ limit: '2mb' }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+
+// Rate Limiting
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many requests, please try again later.' },
+});
+
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many authentication attempts, please try again later.' },
+});
+
+app.use('/api', apiLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/google', authLimiter);
+
+// Serve uploaded static assets safely (block HTML/script execution, force download for non-images)
+const SAFE_INLINE_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+  setHeaders: (res, filePath) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    const ext = path.extname(filePath).toLowerCase();
+    if (!SAFE_INLINE_IMAGE_EXTS.has(ext)) {
+      res.setHeader('Content-Disposition', 'attachment');
+    }
+  },
+}));
 
 // Routes mapping
 app.use('/api/auth', require('./routes/authRoutes'));
@@ -65,6 +127,15 @@ if (fs.existsSync(path.join(frontendDistPath, 'index.html'))) {
     res.json({ success: true, message: 'PULSE Backend API is running smoothly.' });
   });
 }
+
+// Clean error handler (returns JSON for upload/CORS errors, hides stack traces)
+app.use((err, req, res, next) => {
+  if (err && (err.message?.includes('not allowed') || err.code === 'LIMIT_FILE_SIZE')) {
+    return res.status(400).json({ success: false, message: err.message });
+  }
+  console.error(err);
+  return res.status(500).json({ success: false, message: 'Server error' });
+});
 
 // Socket events initialization
 socketHandler(io);

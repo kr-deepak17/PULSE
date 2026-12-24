@@ -19,6 +19,7 @@ const Profile = () => {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
   
@@ -81,6 +82,9 @@ const Profile = () => {
     formData.append('email', email);
     if (password) {
       formData.append('password', password);
+    }
+    if (currentPassword) {
+      formData.append('currentPassword', currentPassword);
     }
     if (selectedFile) {
       formData.append('profileImage', selectedFile);
@@ -268,6 +272,20 @@ const Profile = () => {
                   </div>
 
                   {/* Password field */}
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Current Password (Required for email/password change)</label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
+                      <input
+                        type="password"
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        className="w-full pl-10 pr-4 py-2.5 bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 focus:border-primary-500 focus:ring-1 focus:ring-primary-500 rounded-xl text-xs outline-none transition text-slate-800 dark:text-white"
+                        placeholder="Enter current password if changing email/password"
+                      />
+                    </div>
+                  </div>
+
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">New Password (Optional)</label>
                     <div className="relative">

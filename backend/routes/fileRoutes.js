@@ -6,7 +6,7 @@ const { upload } = require('../middleware/uploadMiddleware');
 const router = express.Router();
 
 router.post('/upload', protect, upload.single('file'), uploadFile);
-router.get('/download/:id', downloadFile);
+router.get('/download/:id', protect, downloadFile);
 router.get('/:meetingId', protect, getFilesByMeeting);
 
 module.exports = router;

@@ -228,14 +228,34 @@ const updateUserProfile = async (req, res) => {
       return res.json({ success: true, user: updatedUser });
     }
 
-    const user = await User.findById(req.user._id);
+    const user = await User.findById(req.user._id).select('+password');
 
     if (!user) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    const isChangingPassword = Boolean(req.body.password);
+    const isChangingEmail = Boolean(req.body.email && req.body.email !== user.email);
+
+    // Require current password verification when changing email or password (if user has a local password)
+    if ((isChangingPassword || isChangingEmail) && user.password) {
+      if (!req.body.currentPassword) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter your current password to change email or password.',
+        });
+      }
+      const matchesCurrent = await user.matchPassword(req.body.currentPassword);
+      if (!matchesCurrent) {
+        return res.status(401).json({
+          success: false,
+          message: 'Current password is incorrect.',
+        });
+      }
+    }
+
     // Check if updating email to one that already exists
-    if (req.body.email && req.body.email !== user.email) {
+    if (isChangingEmail) {
       const emailExists = await User.findOne({ email: req.body.email });
       if (emailExists) {
         return res.status(400).json({ success: false, message: 'Email already in use' });
@@ -304,13 +324,24 @@ const googleAuthUser = async (req, res) => {
       });
     }
 
-    // Verify Google Token with Google API
-    const response = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${token}`);
+    // Verify Google Token with Google API (URL-encoded + audience & email verification)
+    const response = await fetch(
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`
+    );
     if (!response.ok) {
       return res.status(400).json({ success: false, message: 'Invalid Google token' });
     }
 
     const payload = await response.json();
+    const expectedClientId = process.env.GOOGLE_CLIENT_ID;
+    if (expectedClientId && payload.aud !== expectedClientId) {
+      return res.status(401).json({ success: false, message: 'Google token audience mismatch' });
+    }
+    const isEmailVerified = payload.email_verified === true || payload.email_verified === 'true';
+    if (!isEmailVerified) {
+      return res.status(401).json({ success: false, message: 'Google email is not verified' });
+    }
+
     const { sub: googleId, email, name: fullName, picture: profileImage } = payload;
 
     if (!email) {

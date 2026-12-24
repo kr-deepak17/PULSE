@@ -973,6 +973,24 @@ const MeetingRoom = () => {
     }
   };
 
+  // Authenticated file download (sends Bearer token & saves exact original filename)
+  const handleDownloadFile = async (file) => {
+    try {
+      const url = file._id ? `/api/files/download/${file._id}` : file.fileUrl;
+      const res = await axios.get(url, { responseType: 'blob' });
+      const blobUrl = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.setAttribute('download', file.fileName || 'download');
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to download file.');
+    }
+  };
+
   // Host Action: Restrict attendee (revokes remembered approval -> must request again)
   const handleHostRestrict = (targetSocketId, targetUserId, fullName) => {
     if (!window.confirm(`Restrict ${fullName}? They will need your permission again to rejoin this meeting.`)) return;
@@ -1563,14 +1581,14 @@ Action Items:
                             By {file.uploadedBy?.fullName || 'Attendee'}
                           </span>
                         </div>
-                        <a
-                          href={file._id ? `/api/files/download/${file._id}` : file.fileUrl}
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadFile(file)}
                           className="p-1.5 bg-slate-900 border border-slate-850 hover:bg-slate-800 text-primary-400 hover:text-white rounded-lg transition"
-                          download={file.fileName}
                           title={`Download ${file.fileName}`}
                         >
                           <Download className="w-3.5 h-3.5" />
-                        </a>
+                        </button>
                       </div>
                     ))
                   )}
