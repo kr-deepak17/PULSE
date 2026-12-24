@@ -2,7 +2,7 @@ import React, { useRef, useState, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
-import { Edit2, Eraser, Highlighter, Square, Circle, Minus, Trash2, Download, Undo } from 'lucide-react';
+import { Edit2, Eraser, Highlighter, Square, Circle, Minus, Trash2, Download, Undo, Move } from 'lucide-react';
 
 const normalizeStrokes = (rawStrokes) => {
   if (!Array.isArray(rawStrokes)) return [];
@@ -28,6 +28,85 @@ const normalizeStrokes = (rawStrokes) => {
     .filter(Boolean);
 };
 
+// Distance from point (px, py) to segment (x0, y0)-(x1, y1)
+const pointToSegmentDist = (px, py, x0, y0, x1, y1) => {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq === 0) return Math.hypot(px - x0, py - y0);
+  let t = ((px - x0) * dx + (py - y0) * dy) / lenSq;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (x0 + t * dx), py - (y0 + t * dy));
+};
+
+// Compute bounding box for a stroke (used for selection highlight & hit-testing)
+const getStrokeBounds = (stroke) => {
+  if (!stroke || !Array.isArray(stroke.segments) || stroke.segments.length === 0) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+
+  stroke.segments.forEach((seg) => {
+    if (!seg) return;
+    if (seg.type === 'circle') {
+      const r = Math.hypot(seg.x1 - seg.x0, seg.y1 - seg.y0);
+      minX = Math.min(minX, seg.x0 - r);
+      minY = Math.min(minY, seg.y0 - r);
+      maxX = Math.max(maxX, seg.x0 + r);
+      maxY = Math.max(maxY, seg.y0 + r);
+    } else {
+      minX = Math.min(minX, seg.x0, seg.x1);
+      minY = Math.min(minY, seg.y0, seg.y1);
+      maxX = Math.max(maxX, seg.x0, seg.x1);
+      maxY = Math.max(maxY, seg.y0, seg.y1);
+    }
+  });
+
+  if (!Number.isFinite(minX)) return null;
+  return { minX, minY, maxX, maxY };
+};
+
+// Check whether pointer (x, y) hits a stroke
+const hitTestStroke = (stroke, x, y) => {
+  if (!stroke || !Array.isArray(stroke.segments) || stroke.segments.length === 0) return false;
+
+  for (let i = 0; i < stroke.segments.length; i++) {
+    const seg = stroke.segments[i];
+    if (!seg) continue;
+    const pad = Math.max(10, (seg.size || 4) + 6);
+
+    if (seg.type === 'circle') {
+      const r = Math.hypot(seg.x1 - seg.x0, seg.y1 - seg.y0);
+      const dist = Math.hypot(x - seg.x0, y - seg.y0);
+      // Allow clicking anywhere on or inside the circle to grab & move it
+      if (dist <= r + pad) return true;
+    } else if (seg.type === 'rect') {
+      const minX = Math.min(seg.x0, seg.x1) - pad;
+      const maxX = Math.max(seg.x0, seg.x1) + pad;
+      const minY = Math.min(seg.y0, seg.y1) - pad;
+      const maxY = Math.max(seg.y0, seg.y1) + pad;
+      if (x >= minX && x <= maxX && y >= minY && y <= maxY) return true;
+    } else {
+      if (pointToSegmentDist(x, y, seg.x0, seg.y0, seg.x1, seg.y1) <= pad) {
+        return true;
+      }
+    }
+  }
+  return false;
+};
+
+const translateSegments = (segments, dx, dy) =>
+  segments.map((seg) => ({
+    ...seg,
+    x0: seg.x0 + dx,
+    y0: seg.y0 + dy,
+    x1: seg.x1 + dx,
+    y1: seg.y1 + dy,
+  }));
+
+const cloneSegments = (segments) => segments.map((seg) => ({ ...seg }));
+
 const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   const { id: paramMeetingId } = useParams();
   const meetingId = propMeetingId || paramMeetingId;
@@ -39,16 +118,21 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   const myUserId = user?._id ? String(user._id) : 'anon';
 
   const [isDrawing, setIsDrawing] = useState(false);
+  const [isDraggingShape, setIsDraggingShape] = useState(false);
+  const [hoveringShape, setHoveringShape] = useState(false);
   const [color, setColor] = useState('#8b5cf6'); // Default violet
   const [brushSize, setBrushSize] = useState(4);
-  const [tool, setTool] = useState('pencil'); // 'pencil', 'eraser', 'highlighter', 'line', 'rect', 'circle'
+  const [tool, setTool] = useState('pencil'); // 'select', 'pencil', 'eraser', 'highlighter', 'line', 'rect', 'circle'
 
   const startXRef = useRef(0);
   const startYRef = useRef(0);
   const startImageDataRef = useRef(null);
   const currentStrokeIdRef = useRef(null);
+  const selectedStrokeIdRef = useRef(null);
+  const dragOriginalSegmentsRef = useRef(null);
+  const lastMoveEmitRef = useRef(0);
   const strokesRef = useRef([]);
-  const undoStackRef = useRef([]); // [{ kind: 'stroke', strokeId } | { kind: 'clear-mine' | 'clear-all', strokes }]
+  const undoStackRef = useRef([]); // [{ kind: 'stroke', strokeId } | { kind: 'move', strokeId, prevSegments } | { kind: 'clear-mine' | 'clear-all', strokes }]
   const storageKey = `inmeet-whiteboard-v2-${meetingId || 'default'}`;
   const undoStorageKey = `inmeet-whiteboard-undo-v1-${meetingId || 'default'}-${myUserId}`;
 
@@ -122,7 +206,38 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     context.globalAlpha = 1.0; // restore default
   };
 
-  const redrawAll = (strokes = strokesRef.current) => {
+  const drawSelectionBox = (context, stroke) => {
+    const bounds = getStrokeBounds(stroke);
+    if (!bounds) return;
+
+    const pad = 8;
+    const bx = bounds.minX - pad;
+    const by = bounds.minY - pad;
+    const bw = bounds.maxX - bounds.minX + pad * 2;
+    const bh = bounds.maxY - bounds.minY + pad * 2;
+
+    context.save();
+    context.strokeStyle = '#38bdf8';
+    context.lineWidth = 1.5;
+    context.setLineDash([6, 4]);
+    context.strokeRect(bx, by, bw, bh);
+    context.setLineDash([]);
+
+    // Small corner handles
+    context.fillStyle = '#38bdf8';
+    const hs = 5;
+    [
+      [bx, by],
+      [bx + bw, by],
+      [bx, by + bh],
+      [bx + bw, by + bh],
+    ].forEach(([hx, hy]) => {
+      context.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+    });
+    context.restore();
+  };
+
+  const redrawAll = (strokes = strokesRef.current, showSelection = true) => {
     const canvas = canvasRef.current;
     const context = contextRef.current;
     if (!canvas || !context) return;
@@ -141,10 +256,42 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       });
     });
 
+    if (showSelection && tool === 'select' && selectedStrokeIdRef.current) {
+      const sel = strokes.find((s) => s.id === selectedStrokeIdRef.current);
+      if (sel) drawSelectionBox(context, sel);
+    }
+
     context.strokeStyle = prevStroke;
     context.lineWidth = prevWidth;
     context.globalAlpha = prevAlpha;
   };
+
+  const canModifyStroke = (stroke) => {
+    if (!stroke) return false;
+    return isHost || String(stroke.ownerId) === myUserId;
+  };
+
+  const findStrokeAtPoint = (x, y) => {
+    for (let i = strokesRef.current.length - 1; i >= 0; i--) {
+      const stroke = strokesRef.current[i];
+      if (!canModifyStroke(stroke)) continue;
+      if (hitTestStroke(stroke, x, y)) {
+        return stroke;
+      }
+    }
+    return null;
+  };
+
+  useEffect(() => {
+    if (tool !== 'select') {
+      selectedStrokeIdRef.current = null;
+      setHoveringShape(false);
+      setIsDraggingShape(false);
+    }
+    if (active) {
+      redrawAll(strokesRef.current);
+    }
+  }, [tool]);
 
   useEffect(() => {
     if (!active) return;
@@ -266,10 +413,20 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       context.globalAlpha = currentAlpha;
     };
 
+    const onStrokeMoved = ({ strokeId, segments }) => {
+      if (!strokeId || !Array.isArray(segments)) return;
+      const target = strokesRef.current.find((s) => s.id === strokeId);
+      if (!target) return;
+      target.segments = segments;
+      saveStrokesLocally(strokesRef.current);
+      if (active) {
+        redrawAll(strokesRef.current);
+      }
+    };
+
     const onClearBoard = (payload) => {
       const clearAll = payload === undefined ? true : Boolean(payload?.clearAll);
       if (clearAll) {
-        // Save attendee's own strokes so they can undo to restore their own work too
         if (payload?.byUserId && String(payload.byUserId) !== myUserId) {
           const myCleared = strokesRef.current.filter((s) => String(s.ownerId) === myUserId);
           if (myCleared.length > 0) {
@@ -281,10 +438,14 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
           }
         }
         strokesRef.current = [];
+        selectedStrokeIdRef.current = null;
         saveStrokesLocally([]);
       } else if (payload?.ownerId) {
         const targetOwner = String(payload.ownerId);
         strokesRef.current = strokesRef.current.filter((s) => String(s.ownerId) !== targetOwner);
+        if (selectedStrokeIdRef.current && !strokesRef.current.some((s) => s.id === selectedStrokeIdRef.current)) {
+          selectedStrokeIdRef.current = null;
+        }
         saveStrokesLocally(strokesRef.current);
       }
       redrawAll(strokesRef.current);
@@ -308,7 +469,10 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       }
 
       if (removeIdx !== -1) {
-        strokesRef.current.splice(removeIdx, 1);
+        const [removed] = strokesRef.current.splice(removeIdx, 1);
+        if (selectedStrokeIdRef.current === removed.id) {
+          selectedStrokeIdRef.current = null;
+        }
         saveStrokesLocally(strokesRef.current);
         redrawAll(strokesRef.current);
       }
@@ -316,6 +480,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
     socket.on('board-sync', onBoardSync);
     socket.on('draw', onDraw);
+    socket.on('stroke-moved', onStrokeMoved);
     socket.on('clear-board', onClearBoard);
     socket.on('undo-board', onUndoBoard);
 
@@ -326,6 +491,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     return () => {
       socket.off('board-sync', onBoardSync);
       socket.off('draw', onDraw);
+      socket.off('stroke-moved', onStrokeMoved);
       socket.off('clear-board', onClearBoard);
       socket.off('undo-board', onUndoBoard);
     };
@@ -339,6 +505,24 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     const rect = canvas.getBoundingClientRect();
     const x = nativeEvent.clientX - rect.left;
     const y = nativeEvent.clientY - rect.top;
+
+    // Select & Move tool mode
+    if (tool === 'select') {
+      const hit = findStrokeAtPoint(x, y);
+      if (hit) {
+        selectedStrokeIdRef.current = hit.id;
+        dragOriginalSegmentsRef.current = cloneSegments(hit.segments);
+        startXRef.current = x;
+        startYRef.current = y;
+        setIsDraggingShape(true);
+        redrawAll(strokesRef.current);
+      } else {
+        selectedStrokeIdRef.current = null;
+        dragOriginalSegmentsRef.current = null;
+        redrawAll(strokesRef.current);
+      }
+      return;
+    }
 
     setIsDrawing(true);
     startXRef.current = x;
@@ -382,8 +566,6 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   };
 
   const draw = ({ nativeEvent }) => {
-    if (!isDrawing) return;
-
     const canvas = canvasRef.current;
     const context = contextRef.current;
     if (!canvas || !context) return;
@@ -391,6 +573,43 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     const rect = canvas.getBoundingClientRect();
     const x = nativeEvent.clientX - rect.left;
     const y = nativeEvent.clientY - rect.top;
+
+    // Select & Move tool dragging / hover feedback
+    if (tool === 'select') {
+      if (!isDraggingShape) {
+        setHoveringShape(Boolean(findStrokeAtPoint(x, y)));
+        return;
+      }
+
+      const selectedId = selectedStrokeIdRef.current;
+      const origSegs = dragOriginalSegmentsRef.current;
+      if (!selectedId || !origSegs) return;
+
+      const target = strokesRef.current.find((s) => s.id === selectedId);
+      if (!target) return;
+
+      const dx = x - startXRef.current;
+      const dy = y - startYRef.current;
+      const movedSegments = translateSegments(origSegs, dx, dy);
+      target.segments = movedSegments;
+      redrawAll(strokesRef.current);
+
+      // Throttle live drag sync over Socket.io
+      const now = Date.now();
+      if (socket && now - lastMoveEmitRef.current > 35) {
+        lastMoveEmitRef.current = now;
+        socket.emit('move-stroke', {
+          meetingId,
+          userId: myUserId,
+          strokeId: target.id,
+          segments: movedSegments,
+          commit: false,
+        });
+      }
+      return;
+    }
+
+    if (!isDrawing) return;
 
     const activeColor = tool === 'eraser' ? '#020617' : color;
 
@@ -440,12 +659,61 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   };
 
   const stopDrawing = ({ nativeEvent }) => {
-    if (!isDrawing) return;
-    setIsDrawing(false);
-
     const canvas = canvasRef.current;
     const context = contextRef.current;
     if (!canvas || !context) return;
+
+    // Finalize shape move & push undo entry
+    if (tool === 'select') {
+      if (!isDraggingShape) return;
+      setIsDraggingShape(false);
+
+      const selectedId = selectedStrokeIdRef.current;
+      const origSegs = dragOriginalSegmentsRef.current;
+      const target = selectedId ? strokesRef.current.find((s) => s.id === selectedId) : null;
+
+      if (target && origSegs) {
+        const rect = canvas.getBoundingClientRect();
+        const x = nativeEvent.clientX - rect.left;
+        const y = nativeEvent.clientY - rect.top;
+        const dx = x - startXRef.current;
+        const dy = y - startYRef.current;
+
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+          const finalSegments = translateSegments(origSegs, dx, dy);
+          target.segments = finalSegments;
+          saveStrokesLocally(strokesRef.current);
+
+          undoStackRef.current.push({
+            kind: 'move',
+            strokeId: target.id,
+            prevSegments: origSegs,
+          });
+          if (undoStackRef.current.length > 50) {
+            undoStackRef.current.shift();
+          }
+          saveUndoStackLocally(undoStackRef.current);
+
+          if (socket) {
+            socket.emit('move-stroke', {
+              meetingId,
+              userId: myUserId,
+              strokeId: target.id,
+              segments: finalSegments,
+              prevSegments: origSegs,
+              commit: true,
+            });
+          }
+        }
+        redrawAll(strokesRef.current);
+      }
+
+      dragOriginalSegmentsRef.current = null;
+      return;
+    }
+
+    if (!isDrawing) return;
+    setIsDrawing(false);
 
     const strokeId = currentStrokeIdRef.current;
 
@@ -503,9 +771,29 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     startImageDataRef.current = null;
   };
 
-  // Undo latest personal action (restores cleared drawings if latest action was Clear Mine / Clear All)
+  // Undo latest personal action (stroke, move, Clear Mine, or Clear All)
   const handleUndo = () => {
     const latest = undoStackRef.current.length > 0 ? undoStackRef.current[undoStackRef.current.length - 1] : null;
+
+    if (latest && latest.kind === 'move') {
+      undoStackRef.current.pop();
+      saveUndoStackLocally(undoStackRef.current);
+
+      const target = strokesRef.current.find((s) => s.id === latest.strokeId);
+      if (target && Array.isArray(latest.prevSegments)) {
+        target.segments = latest.prevSegments;
+        saveStrokesLocally(strokesRef.current);
+        redrawAll(strokesRef.current);
+      }
+
+      if (socket) {
+        socket.emit('undo-board', {
+          meetingId,
+          userId: myUserId,
+        });
+      }
+      return;
+    }
 
     if (latest && (latest.kind === 'clear-mine' || latest.kind === 'clear-all')) {
       undoStackRef.current.pop();
@@ -536,6 +824,9 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     if (removeIdx === -1) return;
 
     const [removed] = strokesRef.current.splice(removeIdx, 1);
+    if (selectedStrokeIdRef.current === removed.id) {
+      selectedStrokeIdRef.current = null;
+    }
     for (let i = undoStackRef.current.length - 1; i >= 0; i--) {
       if (undoStackRef.current[i].kind === 'stroke' && undoStackRef.current[i].strokeId === removed.id) {
         undoStackRef.current.splice(i, 1);
@@ -568,6 +859,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     saveUndoStackLocally(undoStackRef.current);
 
     strokesRef.current = strokesRef.current.filter((s) => String(s.ownerId) !== myUserId);
+    selectedStrokeIdRef.current = null;
     saveStrokesLocally(strokesRef.current);
     redrawAll(strokesRef.current);
 
@@ -594,6 +886,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     }
 
     strokesRef.current = [];
+    selectedStrokeIdRef.current = null;
     saveStrokesLocally([]);
     redrawAll([]);
 
@@ -610,11 +903,23 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    // Export clean canvas without selection box overlay
+    redrawAll(strokesRef.current, false);
     const link = document.createElement('a');
     link.download = `whiteboard-${meetingId || 'canvas'}-${Date.now()}.png`;
     link.href = canvas.toDataURL('image/png');
     link.click();
+    redrawAll(strokesRef.current, true);
   };
+
+  const cursorClass =
+    tool === 'select'
+      ? isDraggingShape
+        ? 'cursor-grabbing'
+        : hoveringShape
+        ? 'cursor-grab'
+        : 'cursor-default'
+      : 'cursor-crosshair';
 
   return (
     <div ref={containerRef} className={`${active ? 'flex' : 'hidden'} relative w-full h-full min-h-[500px] bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex-col shadow-2xl`}>
@@ -627,7 +932,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
         {/* Colors & Brush controls */}
         <div className="flex items-center gap-4">
-          {tool !== 'eraser' && (
+          {tool !== 'eraser' && tool !== 'select' && (
             <div className="flex items-center gap-2">
               <span className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Colors</span>
               <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 p-1.5 rounded-xl">
@@ -647,19 +952,24 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
             </div>
           )}
 
-          {/* Stroke Slider */}
-          <div className="flex items-center gap-2.5 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
-            <span className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Size</span>
-            <input
-              type="range"
-              min="2"
-              max="24"
-              value={brushSize}
-              onChange={(e) => setBrushSize(Number(e.target.value))}
-              className="w-20 accent-primary-500 bg-slate-700 rounded-lg cursor-pointer h-1.5"
-            />
-            <span className="text-xs text-slate-300 font-mono w-6 text-right font-bold">{brushSize}px</span>
-          </div>
+          {tool === 'select' ? (
+            <span className="text-[11px] font-medium text-sky-400 bg-sky-950/40 border border-sky-900/60 px-3 py-1 rounded-xl">
+              Drag any {isHost ? 'shape' : 'of your shapes'} to move it
+            </span>
+          ) : (
+            <div className="flex items-center gap-2.5 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
+              <span className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Size</span>
+              <input
+                type="range"
+                min="2"
+                max="24"
+                value={brushSize}
+                onChange={(e) => setBrushSize(Number(e.target.value))}
+                className="w-20 accent-primary-500 bg-slate-700 rounded-lg cursor-pointer h-1.5"
+              />
+              <span className="text-xs text-slate-300 font-mono w-6 text-right font-bold">{brushSize}px</span>
+            </div>
+          )}
         </div>
 
         {/* Actions buttons */}
@@ -668,7 +978,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
             type="button"
             onClick={handleUndo}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white rounded-xl transition text-xs font-semibold"
-            title="Undo your last drawing"
+            title="Undo your last action"
           >
             <Undo className="w-3.5 h-3.5" />
             Undo
@@ -711,6 +1021,21 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       <div className="flex-1 flex min-h-0 relative">
         {/* Left Vertical Tools Bar */}
         <div className="w-16 bg-slate-950/40 border-r border-slate-800 flex flex-col items-center py-4 gap-3 select-none z-10 shrink-0">
+          {/* Select / Move Tool */}
+          <button
+            onClick={() => setTool('select')}
+            className={`p-2.5 rounded-xl transition-all duration-200 ${
+              tool === 'select'
+                ? 'bg-sky-600 text-white shadow-lg shadow-sky-950/30'
+                : 'hover:bg-slate-800 text-slate-400 hover:text-white'
+            }`}
+            title="Select & Move Shape"
+          >
+            <Move className="w-4.5 h-4.5" />
+          </button>
+
+          <div className="w-8 h-[1px] bg-slate-800 my-0.5"></div>
+
           <button
             onClick={() => setTool('pencil')}
             className={`p-2.5 rounded-xl transition-all duration-200 ${
@@ -747,7 +1072,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
             <Eraser className="w-4.5 h-4.5" />
           </button>
 
-          <div className="w-8 h-[1px] bg-slate-800 my-1"></div>
+          <div className="w-8 h-[1px] bg-slate-800 my-0.5"></div>
 
           {/* Shape Tools */}
           <button
@@ -788,7 +1113,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
         </div>
 
         {/* Drawing Workspace */}
-        <div className="flex-1 relative bg-slate-950 overflow-hidden cursor-crosshair">
+        <div className={`flex-1 relative bg-slate-950 overflow-hidden ${cursorClass}`}>
           {/* Subtle grid pattern background */}
           <div className="absolute inset-0 opacity-15 pointer-events-none" style={{
             backgroundImage: 'radial-gradient(#6366f1 1px, transparent 1px)',

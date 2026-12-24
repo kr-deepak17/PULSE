@@ -1,4 +1,4 @@
-const CACHE_NAME = 'inmeet-v15';
+const CACHE_NAME = 'inmeet-v16';
 const ASSETS_TO_CACHE = [
   '/manifest.json',
   '/pwa-192x192.png',

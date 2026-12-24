@@ -563,10 +563,15 @@ const MeetingRoom = () => {
       markWhiteboardUnread(payload?.ownerId);
     };
 
+    const onBoardMoveNotice = (payload) => {
+      markWhiteboardUnread(payload?.ownerId);
+    };
+
     socket.on('poll-created', onPollCreatedNotice);
     socket.on('sync-polls', onSyncPollsNotice);
     socket.on('poll-deleted', onPollDeletedNotice);
     socket.on('draw', onBoardDrawNotice);
+    socket.on('stroke-moved', onBoardMoveNotice);
     socket.on('clear-board', onBoardClearNotice);
     socket.on('undo-board', onBoardUndoNotice);
 
@@ -579,6 +584,7 @@ const MeetingRoom = () => {
       socket.off('sync-polls', onSyncPollsNotice);
       socket.off('poll-deleted', onPollDeletedNotice);
       socket.off('draw', onBoardDrawNotice);
+      socket.off('stroke-moved', onBoardMoveNotice);
       socket.off('clear-board', onBoardClearNotice);
       socket.off('undo-board', onBoardUndoNotice);
       if (pollToastTimerRef.current) {

@@ -1,6 +1,32 @@
 const jwt = require('jsonwebtoken');
+const path = require('path');
 const User = require('../models/User');
 const mongoose = require('mongoose');
+const { isCloudinaryActive } = require('../middleware/uploadMiddleware');
+
+const resolveUploadedImageUrl = (file) => {
+  if (!file) return '';
+  if (isCloudinaryActive && file.path && /^https?:\/\//i.test(file.path)) {
+    return file.path;
+  }
+  return `/uploads/${file.filename}`;
+};
+
+const normalizeProfileImageUrl = (rawUrl) => {
+  if (!rawUrl) return '';
+  if (/^https?:\/\//i.test(rawUrl) || rawUrl.startsWith('data:')) {
+    return rawUrl;
+  }
+  const uploadsMarker = `${path.sep}uploads${path.sep}`;
+  const idx = rawUrl.lastIndexOf(uploadsMarker);
+  if (idx !== -1) {
+    return `/uploads/${path.basename(rawUrl)}`;
+  }
+  if (rawUrl.startsWith('/uploads/')) {
+    return rawUrl;
+  }
+  return rawUrl;
+};
 
 // Generate JWT Token
 const generateToken = (id) => {
@@ -46,13 +72,7 @@ const registerUser = async (req, res) => {
     let profileImage = '';
     // Handle profile image upload
     if (req.file) {
-      if (req.file.path) {
-        // Cloudinary path
-        profileImage = req.file.path;
-      } else {
-        // Local fallback path
-        profileImage = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
-      }
+      profileImage = resolveUploadedImageUrl(req.file);
     } else {
       // Set a premium placeholder image based on name initials
       profileImage = `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName)}&background=7c3aed&color=fff&size=200`;
@@ -74,7 +94,7 @@ const registerUser = async (req, res) => {
           _id: user._id,
           fullName: user.fullName,
           email: user.email,
-          profileImage: user.profileImage,
+          profileImage: normalizeProfileImageUrl(user.profileImage),
           role: user.role,
         },
       });
@@ -134,7 +154,7 @@ const loginUser = async (req, res) => {
         _id: user._id,
         fullName: user.fullName,
         email: user.email,
-        profileImage: user.profileImage,
+        profileImage: normalizeProfileImageUrl(user.profileImage),
         role: user.role,
       },
     });
@@ -173,7 +193,7 @@ const getUserProfile = async (req, res) => {
           _id: user._id,
           fullName: user.fullName,
           email: user.email,
-          profileImage: user.profileImage,
+          profileImage: normalizeProfileImageUrl(user.profileImage),
           role: user.role,
           createdAt: user.createdAt,
         },
@@ -200,8 +220,8 @@ const updateUserProfile = async (req, res) => {
         fullName: req.body.fullName || 'Demo User',
         email: req.body.email || 'demo@example.com',
         profileImage: req.file 
-          ? (req.file.path || `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`)
-          : (req.user?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'),
+          ? resolveUploadedImageUrl(req.file)
+          : (normalizeProfileImageUrl(req.user?.profileImage) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'),
         role: 'user',
         createdAt: new Date(),
       };
@@ -229,11 +249,7 @@ const updateUserProfile = async (req, res) => {
 
     // Handle new profile image upload
     if (req.file) {
-      if (req.file.path) {
-        user.profileImage = req.file.path;
-      } else {
-        user.profileImage = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
-      }
+      user.profileImage = resolveUploadedImageUrl(req.file);
     }
 
     // Update password if provided
@@ -249,7 +265,7 @@ const updateUserProfile = async (req, res) => {
         _id: user._id,
         fullName: user.fullName,
         email: user.email,
-        profileImage: user.profileImage,
+        profileImage: normalizeProfileImageUrl(user.profileImage),
         role: user.role,
         createdAt: user.createdAt,
       },
@@ -330,7 +346,7 @@ const googleAuthUser = async (req, res) => {
         _id: user._id,
         fullName: user.fullName,
         email: user.email,
-        profileImage: user.profileImage,
+        profileImage: normalizeProfileImageUrl(user.profileImage),
         role: user.role,
       },
     });

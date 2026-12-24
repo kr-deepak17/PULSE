@@ -336,9 +336,24 @@ module.exports = (io) => {
       if (!requesterId) return;
 
       const userStack = getUserUndoStack(board, requesterId);
+      const latestAction = userStack.length > 0 ? userStack[userStack.length - 1] : null;
+
+      // If requester explicitly asked to undo a move
+      if (latestAction && latestAction.kind === 'move') {
+        userStack.pop();
+        const target = board.strokes.find((s) => s.id === latestAction.strokeId);
+        if (target && Array.isArray(latestAction.prevSegments)) {
+          target.segments = latestAction.prevSegments;
+          io.to(roomId).emit('stroke-moved', {
+            strokeId: target.id,
+            segments: target.segments,
+            ownerId: requesterId,
+          });
+        }
+        return;
+      }
 
       // If requester explicitly asked to undo a clear, or their latest action on stack is a clear
-      const latestAction = userStack.length > 0 ? userStack[userStack.length - 1] : null;
       if (latestAction && (latestAction.kind === 'clear-mine' || latestAction.kind === 'clear-all')) {
         if (latestAction.kind === 'clear-all') {
           const hostAllowed = await isMeetingHost(roomId, requesterId);
@@ -378,6 +393,47 @@ module.exports = (io) => {
         }
         io.to(roomId).emit('undo-board', { strokeId: removed.id, ownerId: requesterId });
       }
+    });
+
+    // Move/reposition an existing shape or stroke (owner or host)
+    socket.on('move-stroke', async (payload) => {
+      const roomId = socket.meetingId || payload?.meetingId;
+      if (!roomId || !payload?.strokeId || !Array.isArray(payload?.segments)) return;
+      if (!socket.meetingId) {
+        socket.meetingId = roomId;
+        socket.join(roomId);
+      }
+
+      const board = getBoardState(roomId);
+      board.initialized = true;
+      const requesterId = String(socket.user?._id || payload?.userId || '');
+      const target = board.strokes.find((s) => s.id === payload.strokeId);
+      if (!target) return;
+
+      const isOwner = requesterId && String(target.ownerId) === requesterId;
+      if (!isOwner) {
+        const hostAllowed = await isMeetingHost(roomId, requesterId);
+        if (!hostAllowed) return;
+      }
+
+      if (payload.commit && Array.isArray(payload.prevSegments) && requesterId) {
+        const userStack = getUserUndoStack(board, requesterId);
+        userStack.push({
+          kind: 'move',
+          strokeId: target.id,
+          prevSegments: payload.prevSegments,
+        });
+        if (userStack.length > 50) {
+          userStack.shift();
+        }
+      }
+
+      target.segments = payload.segments;
+      socket.to(roomId).emit('stroke-moved', {
+        strokeId: target.id,
+        segments: target.segments,
+        ownerId: requesterId,
+      });
     });
 
     // File Upload sync notice
