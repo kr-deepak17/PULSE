@@ -120,10 +120,23 @@ const getMeetingById = async (req, res) => {
     }
     const meeting = await Meeting.findOne({ meetingId: req.params.id })
       .populate('host', 'fullName email profileImage')
-      .populate('participants', 'fullName email profileImage');
+      .populate('participants', 'fullName email profileImage')
+      .populate('blockedUsers', 'fullName email profileImage');
 
     if (!meeting) {
       return res.status(404).json({ success: false, message: 'Meeting not found' });
+    }
+
+    const REJOIN_GRACE_MS = 30 * 1000; // 30 seconds after End for Everyone
+    if (meeting.endTime) {
+      const elapsedSinceEnd = Date.now() - new Date(meeting.endTime).getTime();
+      if (elapsedSinceEnd > REJOIN_GRACE_MS) {
+        return res.status(410).json({
+          success: false,
+          ended: true,
+          message: 'This meeting has ended and can no longer be joined.',
+        });
+      }
     }
 
     // Check if meeting has expired (started more than 24 hours ago)
@@ -137,8 +150,23 @@ const getMeetingById = async (req, res) => {
       return res.status(400).json({ success: false, message: 'This meeting has expired after 24 hours.' });
     }
 
+    const userIdStr = req.user._id.toString();
+    const isHost = meeting.host._id.toString() === userIdStr;
+    const isBlocked = (meeting.blockedUsers || []).some((u) => u._id.toString() === userIdStr);
+
+    if (!isHost && isBlocked) {
+      return res.status(403).json({
+        success: false,
+        blocked: true,
+        message: 'You have been blocked from joining this meeting by the host.',
+      });
+    }
+
+    const isApproved =
+      isHost || (meeting.approvedUsers || []).some((id) => id.toString() === userIdStr);
+
     // Add user as a participant if not already in list
-    if (!meeting.participants.some(p => p._id.toString() === req.user._id.toString())) {
+    if (!meeting.participants.some(p => p._id.toString() === userIdStr)) {
       meeting.participants.push(req.user._id);
       await Meeting.updateOne(
         { _id: meeting._id },
@@ -148,6 +176,7 @@ const getMeetingById = async (req, res) => {
 
     res.json({
       success: true,
+      isApproved,
       meeting,
     });
   } catch (error) {

@@ -1,42 +1,95 @@
 import React, { useState, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
 import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
 import { Plus, Trash, CheckCircle2, BarChart2 } from 'lucide-react';
 
-const PollSystem = ({ active, isHost }) => {
+const PollSystem = ({ active, isHost, meetingId: propMeetingId }) => {
+  const { id: paramMeetingId } = useParams();
+  const meetingId = propMeetingId || paramMeetingId;
   const { socket } = useSocket();
   const { user } = useAuth();
-  
-  const [polls, setPolls] = useState([]);
+  const storageKey = `inmeet-polls-${meetingId || 'default'}`;
+
+  const savePollsLocally = (list) => {
+    try {
+      sessionStorage.setItem(storageKey, JSON.stringify(list));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const loadPollsLocally = () => {
+    try {
+      const saved = sessionStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // Ignore malformed storage data
+    }
+    return [];
+  };
+
+  const [polls, setPolls] = useState(() => loadPollsLocally());
   const [showCreate, setShowCreate] = useState(false);
   const [question, setQuestion] = useState('');
   const [options, setOptions] = useState(['', '']);
+
+  // Keep local sessionStorage aligned whenever polls change
+  useEffect(() => {
+    savePollsLocally(polls);
+  }, [polls, storageKey]);
+
+  // Reload cached polls immediately if meeting changes or panel reopens
+  useEffect(() => {
+    if (!active) return;
+    const cached = loadPollsLocally();
+    if (cached.length > 0) {
+      setPolls(cached);
+    }
+  }, [active, storageKey]);
 
   // Handle socket sync
   useEffect(() => {
     if (!socket) return;
 
-    // Listen to new poll creations
-    socket.on('poll-created', (newPoll) => {
-      setPolls((prev) => [newPoll, ...prev]);
-    });
+    const onPollCreated = (newPoll) => {
+      setPolls((prev) => {
+        if (prev.some((p) => p.id === newPoll.id)) return prev;
+        return [newPoll, ...prev];
+      });
+    };
 
-    // Listen to poll updates (votes count change)
-    socket.on('poll-updated', (updatedPoll) => {
+    const onPollUpdated = (updatedPoll) => {
       setPolls((prev) => prev.map((p) => (p.id === updatedPoll.id ? updatedPoll : p)));
-    });
+    };
 
-    // Sync previous polls when joining
-    socket.on('sync-polls', (syncedPolls) => {
-      setPolls(syncedPolls);
-    });
+    const onPollDeleted = ({ pollId }) => {
+      setPolls((prev) => prev.filter((p) => p.id !== pollId));
+    };
+
+    const onSyncPolls = (syncedPolls) => {
+      if (Array.isArray(syncedPolls)) {
+        setPolls(syncedPolls);
+      }
+    };
+
+    socket.on('poll-created', onPollCreated);
+    socket.on('poll-updated', onPollUpdated);
+    socket.on('poll-deleted', onPollDeleted);
+    socket.on('sync-polls', onSyncPolls);
+
+    socket.emit('request-polls-sync', { meetingId });
 
     return () => {
-      socket.off('poll-created');
-      socket.off('poll-updated');
-      socket.off('sync-polls');
+      socket.off('poll-created', onPollCreated);
+      socket.off('poll-updated', onPollUpdated);
+      socket.off('poll-deleted', onPollDeleted);
+      socket.off('sync-polls', onSyncPolls);
     };
-  }, [socket]);
+  }, [socket, meetingId, active]);
 
   const handleAddOption = () => {
     setOptions((prev) => [...prev, '']);
@@ -66,6 +119,9 @@ const PollSystem = ({ active, isHost }) => {
       socket.emit('create-poll', {
         question: question.trim(),
         options: filteredOptions,
+        meetingId,
+        creatorName: user?.fullName || 'Someone',
+        creatorId: user?._id || '',
       });
     }
 
@@ -80,7 +136,16 @@ const PollSystem = ({ active, isHost }) => {
         pollId,
         optionIndex,
         userId: user?._id,
+        meetingId,
       });
+    }
+  };
+
+  const handleRemovePoll = (pollId) => {
+    if (!window.confirm('Are you sure you want to remove this poll?')) return;
+    setPolls((prev) => prev.filter((p) => p.id !== pollId));
+    if (socket) {
+      socket.emit('delete-poll', { pollId, meetingId });
     }
   };
 
@@ -225,8 +290,18 @@ const PollSystem = ({ active, isHost }) => {
                     );
                   })}
                 </div>
-                <div className="text-[10px] text-slate-500 flex justify-between">
+                <div className="text-[10px] text-slate-500 flex items-center justify-between pt-1 border-t border-slate-800/80">
                   <span>Total votes cast: {totalVotes}</span>
+                  {isHost && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePoll(poll.id)}
+                      className="flex items-center gap-1 px-2 py-1 bg-red-950/40 hover:bg-red-900 border border-red-900/60 text-red-400 hover:text-white rounded-lg text-[10px] font-semibold transition"
+                    >
+                      <Trash className="w-3 h-3" />
+                      Remove Poll
+                    </button>
+                  )}
                 </div>
               </div>
             );

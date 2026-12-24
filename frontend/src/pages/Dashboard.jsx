@@ -61,6 +61,20 @@ const Dashboard = () => {
     };
 
     fetchMeetings();
+
+    // Refresh silently every 10s so auto-ended meetings switch to Ended live
+    const pollInterval = setInterval(async () => {
+      try {
+        const res = await axios.get('/api/meetings');
+        if (res.data.success) {
+          setMeetings(res.data.meetings);
+        }
+      } catch {
+        // Ignore transient background refresh errors
+      }
+    }, 10000);
+
+    return () => clearInterval(pollInterval);
   }, []);
 
   const handleCreateMeeting = async (isInstant = true) => {
@@ -344,7 +358,15 @@ const Dashboard = () => {
                     const isHost = m.host?._id === user?._id;
                     const dateStr = new Date(m.startTime).toLocaleDateString([], { month: 'short', day: 'numeric' });
                     const timeStr = new Date(m.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-                    const isEnded = Date.now() - new Date(m.startTime || m.createdAt).getTime() > 24 * 60 * 60 * 1000;
+                    const nowMs = time.getTime();
+                    const REJOIN_GRACE_MS = 30 * 1000;
+                    const endTimeMs = m.endTime ? new Date(m.endTime).getTime() : null;
+                    const rejoinSecondsLeft = endTimeMs
+                      ? Math.max(0, Math.ceil((endTimeMs + REJOIN_GRACE_MS - nowMs) / 1000))
+                      : 0;
+                    const isExpired24h = nowMs - new Date(m.startTime || m.createdAt).getTime() > 24 * 60 * 60 * 1000;
+                    const isRejoinWindow = Boolean(endTimeMs && rejoinSecondsLeft > 0 && !isExpired24h);
+                    const isEnded = isExpired24h || Boolean(endTimeMs && rejoinSecondsLeft === 0);
 
                     return (
                       <div key={m._id} className="py-3 flex items-center justify-between hover:bg-slate-100/50 dark:hover:bg-slate-900/20 px-2 rounded-xl transition duration-200">
@@ -367,6 +389,10 @@ const Dashboard = () => {
                               {isEnded ? (
                                 <span className="px-1 py-0.2 text-[8px] font-semibold bg-red-100 dark:bg-red-950/50 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/60 rounded">
                                   Ended
+                                </span>
+                              ) : isRejoinWindow ? (
+                                <span className="px-1 py-0.2 text-[8px] font-semibold bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded font-mono">
+                                  Closing {rejoinSecondsLeft}s
                                 </span>
                               ) : (
                                 <span className="px-1 py-0.2 text-[8px] font-semibold bg-emerald-100 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60 rounded">

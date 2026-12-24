@@ -1,9 +1,10 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const http = require('http');
 const socketio = require('socket.io');
 const cors = require('cors');
-const path = require('path');
+const fs = require('fs');
 const connectDB = require('./config/db');
 const socketHandler = require('./sockets/socketHandler');
 
@@ -38,15 +39,38 @@ app.use('/api/files', require('./routes/fileRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
 
 // Basic Healthcheck API
-app.get('/', (req, res) => {
+app.get('/api/health', (req, res) => {
   res.json({ success: true, message: 'InMEET Backend API is running smoothly.' });
 });
+
+// Serve built frontend when available so the full app runs on port 5001
+const frontendDistPath = path.join(__dirname, '..', 'frontend', 'dist');
+if (fs.existsSync(path.join(frontendDistPath, 'index.html'))) {
+  app.use(express.static(frontendDistPath, {
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('sw.js') || filePath.endsWith('index.html')) {
+        res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      }
+    },
+  }));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/uploads')) {
+      return next();
+    }
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    return res.sendFile(path.join(frontendDistPath, 'index.html'));
+  });
+} else {
+  app.get('/', (req, res) => {
+    res.json({ success: true, message: 'InMEET Backend API is running smoothly.' });
+  });
+}
 
 // Socket events initialization
 socketHandler(io);
 
 // Start server
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 5001;
 server.listen(PORT, () => {
   console.log(`Server running in production-ready mode on port ${PORT}`);
 });

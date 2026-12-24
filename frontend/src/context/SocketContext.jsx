@@ -21,7 +21,7 @@ export const SocketProvider = ({ children }) => {
 
     // Determine backend socket endpoint dynamically
     const socketUrl = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
-      ? 'http://localhost:5000'
+      ? 'http://localhost:5001'
       : (import.meta.env.VITE_API_URL || window.location.origin);
 
     const socketInstance = io(socketUrl, {

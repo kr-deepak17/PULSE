@@ -57,6 +57,32 @@ const MeetingRoom = () => {
   // Panels visibility
   const [activePanel, setActivePanel] = useState('chat'); // 'chat', 'participants', 'polls', 'none'
   const [whiteboardActive, setWhiteboardActive] = useState(false);
+  const [hasUnreadWhiteboard, setHasUnreadWhiteboard] = useState(false);
+  const [hasUnreadPoll, setHasUnreadPoll] = useState(false);
+  const [pollToast, setPollToast] = useState(null);
+  const whiteboardActiveRef = useRef(false);
+  const activePanelRef = useRef('chat');
+  const pollToastTimerRef = useRef(null);
+  const seenPollIdsRef = useRef(new Set());
+  const latestPollsRef = useRef([]);
+
+  useEffect(() => {
+    whiteboardActiveRef.current = whiteboardActive;
+    if (whiteboardActive) {
+      setHasUnreadWhiteboard(false);
+    }
+  }, [whiteboardActive]);
+
+  useEffect(() => {
+    activePanelRef.current = activePanel;
+    if (activePanel === 'polls') {
+      latestPollsRef.current.forEach((p) => {
+        if (p?.id) seenPollIdsRef.current.add(p.id);
+      });
+      setHasUnreadPoll(false);
+      setPollToast(null);
+    }
+  }, [activePanel]);
 
   // WebRTC mesh state: peers list
   // Structure: { socketId, user, stream, isRaised, audioMuted, videoMuted, activeEmoji }
@@ -69,6 +95,7 @@ const MeetingRoom = () => {
   // Waiting Room state
   const [inWaitingRoom, setInWaitingRoom] = useState(false);
   const [joinRequests, setJoinRequests] = useState([]); // List of users requesting to join (host view)
+  const [blockedUsers, setBlockedUsers] = useState([]);
 
   // Hand raise and emoji triggers
   const [isHandRaised, setIsHandRaised] = useState(false);
@@ -102,20 +129,24 @@ const MeetingRoom = () => {
         const res = await axios.get(`/api/meetings/${meetingId}`);
         if (res.data.success) {
           setMeeting(res.data.meeting);
-          
+          setBlockedUsers(res.data.meeting.blockedUsers || []);
+
           // Decide if user needs to wait in Waiting Room
-          // Rule: If host joins, enter immediately. If attendee joins, go to Waiting Room.
+          // Rule: Host or previously approved attendee enters immediately; others wait for approval.
           const isUserHost = res.data.meeting.host._id === user?._id;
-          if (!isUserHost) {
+          const isAlreadyApproved = isUserHost || Boolean(res.data.isApproved);
+          if (!isAlreadyApproved) {
             setInWaitingRoom(true);
           } else {
-            // Host joins, initialize WebRTC & Socket
+            // Host or approved user joins directly, initialize WebRTC & Socket
             initMeetingRoom();
 
             // Auto open invite modal if it was created as an instant meeting
-            const queryParams = new URLSearchParams(window.location.search);
-            if (queryParams.get('instant') === 'true') {
-              setShowInviteModal(true);
+            if (isUserHost) {
+              const queryParams = new URLSearchParams(window.location.search);
+              if (queryParams.get('instant') === 'true') {
+                setShowInviteModal(true);
+              }
             }
           }
         }
@@ -371,6 +402,29 @@ const MeetingRoom = () => {
       navigate('/dashboard');
     });
 
+    socket.on('admittance-blocked', ({ message }) => {
+      alert(message || 'You have been blocked from joining this meeting by the host.');
+      navigate('/dashboard');
+    });
+
+    socket.on('restricted-command', ({ message }) => {
+      alert(message || 'The host restricted your access. You will need permission to rejoin.');
+      closeAllConnections();
+      navigate('/dashboard');
+    });
+
+    socket.on('blocked-command', ({ message }) => {
+      alert(message || 'You have been blocked from this meeting by the host.');
+      closeAllConnections();
+      navigate('/dashboard');
+    });
+
+    socket.on('blocked-users-updated', (updatedList) => {
+      if (Array.isArray(updatedList)) {
+        setBlockedUsers(updatedList);
+      }
+    });
+
     // Moderator Commands
     socket.on('mute-command', ({ trackType, muteState }) => {
       if (trackType === 'audio') {
@@ -403,14 +457,141 @@ const MeetingRoom = () => {
       socket.off('waiting-user-join-request');
       socket.off('admittance-approved');
       socket.off('admittance-rejected');
+      socket.off('admittance-blocked');
+      socket.off('restricted-command');
+      socket.off('blocked-command');
+      socket.off('blocked-users-updated');
       socket.off('mute-command');
       socket.off('kick-command');
       socket.off('meeting-ended');
     };
   }, [socket, inWaitingRoom, localStream]);
 
+  // Dedicated Poll toast + Poll/Canvas unread light listeners (survives reconnects & independent of localStream)
+  useEffect(() => {
+    if (!socket || inWaitingRoom || !meetingId) return;
+
+    const myId = user?._id ? String(user._id) : '';
+
+    const onPollCreatedNotice = (newPoll) => {
+      if (!newPoll) return;
+      if (!latestPollsRef.current.some((p) => p.id === newPoll.id)) {
+        latestPollsRef.current = [newPoll, ...latestPollsRef.current];
+      }
+
+      const isCreator =
+        (newPoll?.creatorId && myId && String(newPoll.creatorId) === myId) ||
+        (newPoll?.creatorSocketId && newPoll.creatorSocketId === socket.id);
+
+      if (isCreator) {
+        if (newPoll.id) seenPollIdsRef.current.add(newPoll.id);
+        return;
+      }
+
+      if (activePanelRef.current === 'polls') {
+        if (newPoll.id) seenPollIdsRef.current.add(newPoll.id);
+        setHasUnreadPoll(false);
+        return;
+      }
+
+      setHasUnreadPoll(true);
+      const creatorName = newPoll?.creatorName || 'Someone';
+      setPollToast({
+        id: newPoll?.id || Date.now().toString(),
+        message: `${creatorName} created a poll`,
+        question: newPoll?.question || '',
+      });
+
+      if (pollToastTimerRef.current) {
+        clearTimeout(pollToastTimerRef.current);
+      }
+      pollToastTimerRef.current = setTimeout(() => {
+        setPollToast(null);
+      }, 6000);
+    };
+
+    const onSyncPollsNotice = (syncedPolls) => {
+      if (!Array.isArray(syncedPolls)) return;
+      latestPollsRef.current = syncedPolls;
+
+      if (activePanelRef.current === 'polls') {
+        syncedPolls.forEach((p) => {
+          if (p?.id) seenPollIdsRef.current.add(p.id);
+        });
+        setHasUnreadPoll(false);
+        return;
+      }
+
+      const hasUnseen = syncedPolls.some((p) => {
+        if (!p?.id) return false;
+        const isCreator = p?.creatorId && myId && String(p.creatorId) === myId;
+        return !isCreator && !seenPollIdsRef.current.has(p.id);
+      });
+      setHasUnreadPoll(hasUnseen);
+    };
+
+    const onPollDeletedNotice = ({ pollId }) => {
+      latestPollsRef.current = latestPollsRef.current.filter((p) => p.id !== pollId);
+      seenPollIdsRef.current.delete(pollId);
+
+      const hasUnseen = latestPollsRef.current.some((p) => {
+        const isCreator = p?.creatorId && myId && String(p.creatorId) === myId;
+        return !isCreator && !seenPollIdsRef.current.has(p.id);
+      });
+      setHasUnreadPoll(hasUnseen);
+    };
+
+    // Canvas edited unread light indicator (no toast message)
+    const markWhiteboardUnread = (editorId) => {
+      if (editorId && myId && String(editorId) === myId) return;
+      if (!whiteboardActiveRef.current) {
+        setHasUnreadWhiteboard(true);
+      }
+    };
+
+    const onBoardDrawNotice = (payload) => {
+      if (!payload || payload.type === 'start-draw') return;
+      markWhiteboardUnread(payload.ownerId);
+    };
+
+    const onBoardClearNotice = (payload) => {
+      const editorId = payload?.clearAll ? payload?.byUserId : payload?.ownerId;
+      markWhiteboardUnread(editorId);
+    };
+
+    const onBoardUndoNotice = (payload) => {
+      markWhiteboardUnread(payload?.ownerId);
+    };
+
+    socket.on('poll-created', onPollCreatedNotice);
+    socket.on('sync-polls', onSyncPollsNotice);
+    socket.on('poll-deleted', onPollDeletedNotice);
+    socket.on('draw', onBoardDrawNotice);
+    socket.on('clear-board', onBoardClearNotice);
+    socket.on('undo-board', onBoardUndoNotice);
+
+    // Ensure room membership & pull existing active polls on mount/reconnect
+    socket.emit('request-polls-sync', { meetingId });
+    socket.emit('request-board-sync', { meetingId });
+
+    return () => {
+      socket.off('poll-created', onPollCreatedNotice);
+      socket.off('sync-polls', onSyncPollsNotice);
+      socket.off('poll-deleted', onPollDeletedNotice);
+      socket.off('draw', onBoardDrawNotice);
+      socket.off('clear-board', onBoardClearNotice);
+      socket.off('undo-board', onBoardUndoNotice);
+      if (pollToastTimerRef.current) {
+        clearTimeout(pollToastTimerRef.current);
+      }
+    };
+  }, [socket, inWaitingRoom, meetingId, user?._id]);
+
   // Leave / End Meeting helpers
   const handleLeaveMeeting = () => {
+    if (socket) {
+      socket.emit('leave-room', { meetingId });
+    }
     closeAllConnections();
     navigate('/dashboard');
   };
@@ -422,7 +603,7 @@ const MeetingRoom = () => {
       console.error('Failed to end meeting in database:', err);
     }
     if (socket) {
-      socket.emit('end-meeting');
+      socket.emit('end-meeting', { meetingId });
     }
     closeAllConnections();
     navigate('/dashboard');
@@ -786,17 +967,41 @@ const MeetingRoom = () => {
     }
   };
 
-  // Host Action: Approve wait room attendee
+  // Host Action: Restrict attendee (revokes remembered approval -> must request again)
+  const handleHostRestrict = (targetSocketId, targetUserId, fullName) => {
+    if (!window.confirm(`Restrict ${fullName}? They will need your permission again to rejoin this meeting.`)) return;
+    if (socket) {
+      socket.emit('restrict-participant', { targetSocketId, targetUserId, meetingId });
+    }
+  };
+
+  // Host Action: Block attendee (cannot rejoin this meeting until unblocked)
+  const handleHostBlock = (targetSocketId, targetUserId, fullName) => {
+    if (!window.confirm(`Block ${fullName}? They will NOT be able to join this meeting again.`)) return;
+    if (socket) {
+      socket.emit('block-participant', { targetSocketId, targetUserId, meetingId });
+      setJoinRequests((prev) => prev.filter((item) => item.socketId !== targetSocketId));
+    }
+  };
+
+  // Host Action: Unblock user (still requires permission to join again)
+  const handleHostUnblock = (targetUserId) => {
+    if (socket) {
+      socket.emit('unblock-participant', { targetUserId, meetingId });
+    }
+  };
+
+  // Host Action: Approve wait room attendee (persisted so no repeat approval needed)
   const handleApproveAdmittance = (guestSocketId) => {
     if (socket) {
-      socket.emit('approve-user', { guestSocketId });
+      socket.emit('approve-user', { guestSocketId, meetingId });
       setJoinRequests((prev) => prev.filter((item) => item.socketId !== guestSocketId));
     }
   };
 
   const handleRejectAdmittance = (guestSocketId) => {
     if (socket) {
-      socket.emit('reject-user', { guestSocketId });
+      socket.emit('reject-user', { guestSocketId, meetingId });
       setJoinRequests((prev) => prev.filter((item) => item.socketId !== guestSocketId));
     }
   };
@@ -1038,9 +1243,15 @@ Action Items:
                 </button>
                 <button
                   onClick={() => handleRejectAdmittance(req.socketId)}
-                  className="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-[10px] font-semibold rounded"
+                  className="px-2.5 py-1 bg-amber-600 hover:bg-amber-500 text-[10px] font-semibold rounded"
                 >
                   Deny
+                </button>
+                <button
+                  onClick={() => handleHostBlock(req.socketId, req.user?._id, req.user?.fullName)}
+                  className="px-2.5 py-1 bg-red-600 hover:bg-red-500 text-[10px] font-semibold rounded"
+                >
+                  Block
                 </button>
               </div>
             </div>
@@ -1053,14 +1264,13 @@ Action Items:
         <div className="flex-1 p-4 bg-slate-950 flex flex-col items-center justify-center min-h-0 relative">
           
           {/* Main Display: Whiteboard overlay or Video grids */}
-          {whiteboardActive ? (
-            <div className="w-full h-full flex flex-col lg:flex-row gap-4 p-2 overflow-hidden min-h-0">
-              {/* Left Side: Whiteboard Canvas */}
-              <div className="flex-1 min-w-0 h-full relative">
-                <Whiteboard active={whiteboardActive} />
-              </div>
-              
-              {/* Right Side: Participant Videos Sidebar */}
+          <div className={whiteboardActive ? 'w-full h-full flex flex-col lg:flex-row gap-4 p-2 overflow-hidden min-h-0' : 'hidden'}>
+            {/* Left Side: Persistent Whiteboard Canvas */}
+            <div className="flex-1 min-w-0 h-full relative">
+              <Whiteboard active={whiteboardActive} meetingId={meetingId} isHost={isCurrentUserHost} />
+            </div>
+
+            {whiteboardActive && (
               <div className="w-full lg:w-72 shrink-0 flex flex-row lg:flex-col gap-3 overflow-auto max-h-[22vh] lg:max-h-full pr-1 pb-2 scrollbar-thin">
                 {/* Local Video Frame */}
                 <div key="sidebar-local-frame" className={`peer-video-container aspect-video rounded-xl bg-slate-900 border overflow-hidden relative shadow-lg shrink-0 ${
@@ -1152,8 +1362,10 @@ Action Items:
                   </div>
                 ))}
               </div>
-            </div>
-          ) : (
+            )}
+          </div>
+
+          {!whiteboardActive && (
             <div className="w-full h-full max-w-5xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 items-center justify-center overflow-y-auto">
               
               {/* Local Participant Frame */}
@@ -1263,6 +1475,40 @@ Action Items:
               ))}
             </div>
           )}
+
+          {/* Poll Created Toast Notification */}
+          {pollToast && (
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-sm w-[92%] bg-slate-950/95 border border-primary-500/60 shadow-2xl shadow-primary-950/40 backdrop-blur-md rounded-2xl px-4 py-3 flex items-center gap-3 animate-fade-in">
+              <div className="w-8 h-8 rounded-xl bg-primary-600/20 border border-primary-500/40 flex items-center justify-center shrink-0">
+                <BarChart2 className="w-4 h-4 text-primary-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-semibold text-white truncate">{pollToast.message}</p>
+                {pollToast.question && (
+                  <p className="text-[11px] text-slate-400 truncate">{pollToast.question}</p>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setActivePanel('polls');
+                  setHasUnreadPoll(false);
+                  setPollToast(null);
+                }}
+                className="px-2.5 py-1 bg-primary-600 hover:bg-primary-500 text-white text-[10px] font-semibold rounded-lg transition shrink-0"
+              >
+                View
+              </button>
+              <button
+                type="button"
+                onClick={() => setPollToast(null)}
+                className="text-slate-500 hover:text-white transition shrink-0"
+                title="Dismiss"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Sidebar panels */}
@@ -1277,15 +1523,18 @@ Action Items:
             {activePanel === 'participants' && (
               <ParticipantsList
                 participants={[{ socketId: 'local', user, isRaised: isHandRaised, audioMuted: micMuted, videoMuted: cameraOff }, ...peers]}
+                blockedUsers={blockedUsers}
                 isHost={isCurrentUserHost}
                 hostId={meeting?.host?._id}
                 onMuteParticipant={handleHostMute}
-                onRemoveParticipant={handleHostKick}
+                onRestrictParticipant={handleHostRestrict}
+                onBlockParticipant={handleHostBlock}
+                onUnblockParticipant={handleHostUnblock}
                 active={activePanel === 'participants'}
               />
             )}
 
-            {activePanel === 'polls' && <PollSystem active={activePanel === 'polls'} isHost={isCurrentUserHost} />}
+            {activePanel === 'polls' && <PollSystem active={activePanel === 'polls'} isHost={isCurrentUserHost} meetingId={meetingId} />}
             
             {activePanel === 'files' && (
               <div className="w-80 h-full bg-slate-900 border-l border-slate-800 flex flex-col justify-between text-white transition-all duration-300">
@@ -1309,11 +1558,10 @@ Action Items:
                           </span>
                         </div>
                         <a
-                          href={file.fileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          href={file._id ? `/api/files/download/${file._id}` : file.fileUrl}
                           className="p-1.5 bg-slate-900 border border-slate-850 hover:bg-slate-800 text-primary-400 hover:text-white rounded-lg transition"
-                          download
+                          download={file.fileName}
+                          title={`Download ${file.fileName}`}
                         >
                           <Download className="w-3.5 h-3.5" />
                         </a>
@@ -1383,11 +1631,24 @@ Action Items:
           </button>
 
           <button
-            onClick={() => setActivePanel(activePanel === 'polls' ? 'none' : 'polls')}
-            className={`p-2 rounded-lg transition ${activePanel === 'polls' ? 'bg-slate-850 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-900'}`}
+            onClick={() => {
+              const next = activePanel === 'polls' ? 'none' : 'polls';
+              setActivePanel(next);
+              if (next === 'polls') {
+                setHasUnreadPoll(false);
+                setPollToast(null);
+              }
+            }}
+            className={`relative p-2 rounded-lg transition ${activePanel === 'polls' ? 'bg-slate-850 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-900'}`}
             title="Polls Panel"
           >
             <BarChart2 className="w-4.5 h-4.5" />
+            {hasUnreadPoll && activePanel !== 'polls' && (
+              <span
+                className="absolute top-1 right-1 w-2 h-2 rounded-full bg-red-500 ring-2 ring-slate-950 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.9)]"
+                aria-label="New poll created"
+              />
+            )}
           </button>
 
           <button
@@ -1447,9 +1708,10 @@ Action Items:
               setWhiteboardActive(nextState);
               if (nextState) {
                 setActivePanel('none');
+                setHasUnreadWhiteboard(false);
               }
             }}
-            className={`p-3.5 rounded-2xl border transition shadow-lg ${
+            className={`relative p-3.5 rounded-2xl border transition shadow-lg ${
               whiteboardActive 
                 ? 'bg-primary-600 border-primary-500 text-white shadow-primary-950/20' 
                 : 'bg-slate-950 hover:bg-slate-850 border-slate-800 text-slate-200'
@@ -1457,6 +1719,12 @@ Action Items:
             title="Interactive Whiteboard"
           >
             <Clipboard className="w-5 h-5" />
+            {hasUnreadWhiteboard && !whiteboardActive && (
+              <span
+                className="absolute top-2.5 right-2.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-slate-950 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.9)]"
+                aria-label="Whiteboard updated"
+              />
+            )}
           </button>
         </div>
 

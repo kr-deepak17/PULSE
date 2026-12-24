@@ -1,5 +1,27 @@
 const File = require('../models/File');
 const mongoose = require('mongoose');
+const path = require('path');
+const fs = require('fs');
+const { isCloudinaryActive } = require('../middleware/uploadMiddleware');
+
+const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
+
+// Normalize legacy disk paths (e.g. /Users/.../backend/uploads/file.pdf -> /uploads/file.pdf)
+const normalizeFileUrl = (rawUrl) => {
+  if (!rawUrl) return '';
+  if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
+    return rawUrl;
+  }
+  const uploadsMarker = `${path.sep}uploads${path.sep}`;
+  const idx = rawUrl.lastIndexOf(uploadsMarker);
+  if (idx !== -1) {
+    return `/uploads/${path.basename(rawUrl)}`;
+  }
+  if (rawUrl.startsWith('/uploads/')) {
+    return rawUrl;
+  }
+  return `/uploads/${path.basename(rawUrl)}`;
+};
 
 // @desc    Upload a file in a meeting
 // @route   POST /api/files/upload
@@ -17,12 +39,12 @@ const uploadFile = async (req, res) => {
     }
 
     let fileUrl = '';
-    if (req.file.path) {
-      // Cloudinary path
+    if (isCloudinaryActive && req.file.path && /^https?:\/\//i.test(req.file.path)) {
+      // Cloudinary URL
       fileUrl = req.file.path;
     } else {
-      // Local fallback path
-      fileUrl = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`;
+      // Local disk storage web path (relative so it works across ports/proxies)
+      fileUrl = `/uploads/${req.file.filename}`;
     }
 
     // MongoDB Offline Fallback
@@ -81,9 +103,15 @@ const getFilesByMeeting = async (req, res) => {
       .populate('uploadedBy', 'fullName email profileImage')
       .sort({ uploadedAt: -1 });
 
+    const normalizedFiles = files.map((f) => {
+      const obj = f.toObject();
+      obj.fileUrl = normalizeFileUrl(obj.fileUrl);
+      return obj;
+    });
+
     res.json({
       success: true,
-      files,
+      files: normalizedFiles,
     });
   } catch (error) {
     console.error(error);
@@ -91,7 +119,43 @@ const getFilesByMeeting = async (req, res) => {
   }
 };
 
+// @desc    Download a shared file with its original filename and MIME type
+// @route   GET /api/files/download/:id
+// @access  Public (unguessable ObjectId; direct browser download link)
+const downloadFile = async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid file ID' });
+    }
+
+    const fileRecord = await File.findById(req.params.id);
+    if (!fileRecord) {
+      return res.status(404).json({ success: false, message: 'File not found' });
+    }
+
+    const fileUrl = normalizeFileUrl(fileRecord.fileUrl);
+
+    // Remote Cloudinary file
+    if (/^https?:\/\//i.test(fileUrl)) {
+      return res.redirect(fileUrl);
+    }
+
+    // Local disk file (safe path inside backend/uploads)
+    const safeFilename = path.basename(fileUrl);
+    const localPath = path.join(UPLOADS_DIR, safeFilename);
+    if (!fs.existsSync(localPath)) {
+      return res.status(404).json({ success: false, message: 'File missing on server' });
+    }
+
+    return res.download(localPath, fileRecord.fileName || safeFilename);
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ success: false, message: 'Server Error downloading file' });
+  }
+};
+
 module.exports = {
   uploadFile,
   getFilesByMeeting,
+  downloadFile,
 };

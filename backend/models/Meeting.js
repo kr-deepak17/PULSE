@@ -18,6 +18,18 @@ const MeetingSchema = new mongoose.Schema({
       ref: 'User',
     },
   ],
+  approvedUsers: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+  ],
+  blockedUsers: [
+    {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+    },
+  ],
   startTime: {
     type: Date,
     default: Date.now,

@@ -9,6 +9,82 @@ module.exports = (io) => {
   // Structure: { meetingId: [ { socketId, user } ] }
   const waitingRooms = {};
 
+  // Store whiteboard stroke history + per-user undo snapshots in memory per meeting
+  // Structure: { meetingId: { strokes: [ { id, ownerId, segments } ], undoStacks: { [userId]: [ { kind, strokes } ] }, initialized: boolean } }
+  const whiteboardState = {};
+
+  // Auto-end timers for empty rooms (ends meeting after 1 minute with no participants)
+  const emptyRoomTimers = {};
+  const EMPTY_ROOM_END_MS = 60 * 1000; // 1 minute
+
+  const cancelEmptyRoomEnd = (meetingId) => {
+    if (emptyRoomTimers[meetingId]) {
+      clearTimeout(emptyRoomTimers[meetingId]);
+      delete emptyRoomTimers[meetingId];
+    }
+  };
+
+  const scheduleEmptyRoomEnd = (meetingId) => {
+    if (!meetingId) return;
+    const room = io.sockets.adapter.rooms.get(meetingId);
+    if (room && room.size > 0) return;
+
+    cancelEmptyRoomEnd(meetingId);
+    emptyRoomTimers[meetingId] = setTimeout(async () => {
+      delete emptyRoomTimers[meetingId];
+      const currentRoom = io.sockets.adapter.rooms.get(meetingId);
+      if (currentRoom && currentRoom.size > 0) return;
+
+      try {
+        const meetingDb = await Meeting.findOne({ meetingId }).select('endTime');
+        if (!meetingDb || meetingDb.endTime) return;
+        // Mark ended immediately once the 1-minute empty grace window passes
+        await Meeting.updateOne(
+          { meetingId },
+          { $set: { endTime: new Date(Date.now() - 31 * 1000) } }
+        );
+        console.log(`Auto-ended empty meeting room after 1m: ${meetingId}`);
+      } catch (err) {
+        console.error('Error auto-ending empty meeting:', err);
+      }
+
+      delete activePolls[meetingId];
+      delete waitingRooms[meetingId];
+      delete whiteboardState[meetingId];
+    }, EMPTY_ROOM_END_MS);
+  };
+
+  const getBoardState = (meetingId) => {
+    if (!whiteboardState[meetingId]) {
+      whiteboardState[meetingId] = { strokes: [], undoStacks: {}, initialized: false };
+    }
+    return whiteboardState[meetingId];
+  };
+
+  const getUserUndoStack = (board, userId) => {
+    if (!board.undoStacks[userId]) {
+      board.undoStacks[userId] = [];
+    }
+    return board.undoStacks[userId];
+  };
+
+  const serializeBoardState = (board) => ({
+    strokes: board.strokes,
+    initialized: board.initialized,
+  });
+
+  const isMeetingHost = async (meetingId, userId) => {
+    if (!meetingId || !userId) return false;
+    try {
+      const meetingDb = await Meeting.findOne({ meetingId }).select('host');
+      if (!meetingDb) return false;
+      return meetingDb.host.toString() === userId.toString();
+    } catch (err) {
+      console.error('Error checking meeting host:', err);
+      return false;
+    }
+  };
+
   io.on('connection', (socket) => {
     console.log(`Socket connected: ${socket.id}`);
 
@@ -22,6 +98,7 @@ module.exports = (io) => {
 
       // Join the socket.io room channel
       socket.join(meetingId);
+      cancelEmptyRoomEnd(meetingId);
       console.log(`User ${user.fullName} (${socket.id}) joined room: ${meetingId}`);
 
       // Retrieve all other sockets in this room to establish WebRTC peer mesh
@@ -61,6 +138,9 @@ module.exports = (io) => {
       if (activePolls[meetingId]) {
         socket.emit('sync-polls', activePolls[meetingId]);
       }
+
+      // Synchronize existing whiteboard state for this room to the joining user
+      socket.emit('board-sync', serializeBoardState(getBoardState(meetingId)));
 
       // Check if this joining user is the host
       try {
@@ -110,22 +190,193 @@ module.exports = (io) => {
       }
     });
 
-    // Interactive Whiteboard Draw sync
+    // Interactive Whiteboard Draw sync + persistence
+    socket.on('request-board-sync', (payload) => {
+      const roomId = socket.meetingId || payload?.meetingId;
+      if (roomId) {
+        if (!socket.meetingId) {
+          socket.meetingId = roomId;
+          socket.join(roomId);
+        }
+        socket.emit('board-sync', serializeBoardState(getBoardState(roomId)));
+      }
+    });
+
     socket.on('draw', (drawData) => {
-      if (socket.meetingId) {
-        socket.to(socket.meetingId).emit('draw', drawData);
+      const roomId = socket.meetingId || drawData?.meetingId;
+      if (roomId) {
+        if (!socket.meetingId) {
+          socket.meetingId = roomId;
+          socket.join(roomId);
+        }
+        const board = getBoardState(roomId);
+        board.initialized = true;
+
+        const ownerId = String(socket.user?._id || drawData?.ownerId || 'anon');
+
+        if (drawData.type === 'start-draw') {
+          const strokeId = drawData.strokeId || `${ownerId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          board.strokes.push({
+            id: strokeId,
+            ownerId,
+            segments: [],
+          });
+          if (board.strokes.length > 300) {
+            board.strokes.shift();
+          }
+          const userStack = getUserUndoStack(board, ownerId);
+          userStack.push({ kind: 'stroke', strokeId });
+          if (userStack.length > 50) {
+            userStack.shift();
+          }
+          socket.to(roomId).emit('draw', { ...drawData, strokeId, ownerId });
+          return;
+        }
+
+        let targetStroke = null;
+        if (drawData.strokeId) {
+          targetStroke = board.strokes.find((s) => s.id === drawData.strokeId);
+        }
+        if (!targetStroke) {
+          for (let i = board.strokes.length - 1; i >= 0; i--) {
+            if (board.strokes[i].ownerId === ownerId) {
+              targetStroke = board.strokes[i];
+              break;
+            }
+          }
+        }
+        if (!targetStroke) {
+          const fallbackId = drawData.strokeId || `${ownerId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+          targetStroke = { id: fallbackId, ownerId, segments: [] };
+          board.strokes.push(targetStroke);
+        }
+
+        const { meetingId: _m, ...cleanSegment } = drawData;
+        cleanSegment.strokeId = targetStroke.id;
+        cleanSegment.ownerId = ownerId;
+        targetStroke.segments.push(cleanSegment);
+
+        socket.to(roomId).emit('draw', cleanSegment);
       }
     });
 
-    socket.on('clear-board', () => {
-      if (socket.meetingId) {
-        socket.to(socket.meetingId).emit('clear-board');
+    socket.on('clear-board', async (payload) => {
+      const roomId = socket.meetingId || payload?.meetingId;
+      if (!roomId) return;
+      if (!socket.meetingId) {
+        socket.meetingId = roomId;
+        socket.join(roomId);
+      }
+
+      const board = getBoardState(roomId);
+      board.initialized = true;
+      const requesterId = String(socket.user?._id || payload?.userId || '');
+      const clearAllRequested = Boolean(payload?.clearAll);
+
+      if (clearAllRequested) {
+        const hostAllowed = await isMeetingHost(roomId, requesterId);
+        if (!hostAllowed) {
+          socket.emit('board-sync', serializeBoardState(board));
+          return;
+        }
+        if (board.strokes.length > 0) {
+          // Host can undo the entire board back
+          const hostStack = getUserUndoStack(board, requesterId);
+          hostStack.push({ kind: 'clear-all', strokes: [...board.strokes] });
+          if (hostStack.length > 50) {
+            hostStack.shift();
+          }
+
+          // Each attendee can also undo to restore their own cleared strokes
+          const strokesByOwner = {};
+          board.strokes.forEach((s) => {
+            const owner = String(s.ownerId || '');
+            if (!owner || owner === requesterId) return;
+            if (!strokesByOwner[owner]) {
+              strokesByOwner[owner] = [];
+            }
+            strokesByOwner[owner].push(s);
+          });
+          Object.entries(strokesByOwner).forEach(([ownerId, ownerStrokes]) => {
+            const ownerStack = getUserUndoStack(board, ownerId);
+            ownerStack.push({ kind: 'clear-mine', strokes: ownerStrokes });
+            if (ownerStack.length > 50) {
+              ownerStack.shift();
+            }
+          });
+        }
+        board.strokes = [];
+        io.to(roomId).emit('clear-board', { clearAll: true, byUserId: requesterId });
+      } else {
+        if (!requesterId) return;
+        const removedMine = board.strokes.filter((s) => String(s.ownerId) === requesterId);
+        if (removedMine.length > 0) {
+          const userStack = getUserUndoStack(board, requesterId);
+          userStack.push({ kind: 'clear-mine', strokes: removedMine });
+          if (userStack.length > 50) {
+            userStack.shift();
+          }
+        }
+        board.strokes = board.strokes.filter((s) => String(s.ownerId) !== requesterId);
+        io.to(roomId).emit('clear-board', { clearAll: false, ownerId: requesterId });
       }
     });
 
-    socket.on('undo-board', () => {
-      if (socket.meetingId) {
-        socket.to(socket.meetingId).emit('undo-board');
+    socket.on('undo-board', async (payload) => {
+      const roomId = socket.meetingId || payload?.meetingId;
+      if (!roomId) return;
+      if (!socket.meetingId) {
+        socket.meetingId = roomId;
+        socket.join(roomId);
+      }
+
+      const board = getBoardState(roomId);
+      board.initialized = true;
+      const requesterId = String(socket.user?._id || payload?.userId || '');
+      if (!requesterId) return;
+
+      const userStack = getUserUndoStack(board, requesterId);
+
+      // If requester explicitly asked to undo a clear, or their latest action on stack is a clear
+      const latestAction = userStack.length > 0 ? userStack[userStack.length - 1] : null;
+      if (latestAction && (latestAction.kind === 'clear-mine' || latestAction.kind === 'clear-all')) {
+        if (latestAction.kind === 'clear-all') {
+          const hostAllowed = await isMeetingHost(roomId, requesterId);
+          if (!hostAllowed) return;
+        }
+        userStack.pop();
+        const existingIds = new Set(board.strokes.map((s) => s.id));
+        const restored = latestAction.strokes.filter((s) => s && !existingIds.has(s.id));
+        board.strokes.push(...restored);
+        io.to(roomId).emit('board-sync', serializeBoardState(board));
+        return;
+      }
+
+      let removeIdx = -1;
+      if (payload?.strokeId) {
+        removeIdx = board.strokes.findIndex(
+          (s) => s.id === payload.strokeId && String(s.ownerId) === requesterId
+        );
+      }
+      if (removeIdx === -1) {
+        for (let i = board.strokes.length - 1; i >= 0; i--) {
+          if (String(board.strokes[i].ownerId) === requesterId) {
+            removeIdx = i;
+            break;
+          }
+        }
+      }
+
+      if (removeIdx !== -1) {
+        const [removed] = board.strokes.splice(removeIdx, 1);
+        // Remove matching entry from user undo stack if present
+        for (let i = userStack.length - 1; i >= 0; i--) {
+          if (userStack[i].kind === 'stroke' && userStack[i].strokeId === removed.id) {
+            userStack.splice(i, 1);
+            break;
+          }
+        }
+        io.to(roomId).emit('undo-board', { strokeId: removed.id, ownerId: requesterId });
       }
     });
 
@@ -174,9 +425,23 @@ module.exports = (io) => {
     });
 
     // Polls controls
-    socket.on('create-poll', (pollData) => {
-      const meetingId = socket.meetingId;
+    socket.on('request-polls-sync', (payload) => {
+      const meetingId = socket.meetingId || payload?.meetingId;
       if (!meetingId) return;
+      if (!socket.meetingId) {
+        socket.meetingId = meetingId;
+        socket.join(meetingId);
+      }
+      socket.emit('sync-polls', activePolls[meetingId] || []);
+    });
+
+    socket.on('create-poll', (pollData) => {
+      const meetingId = socket.meetingId || pollData?.meetingId;
+      if (!meetingId) return;
+      if (!socket.meetingId) {
+        socket.meetingId = meetingId;
+        socket.join(meetingId);
+      }
 
       if (!activePolls[meetingId]) {
         activePolls[meetingId] = [];
@@ -187,18 +452,20 @@ module.exports = (io) => {
         question: pollData.question,
         options: pollData.options.map(opt => ({ text: opt, votes: [] })),
         creatorSocketId: socket.id,
+        creatorId: String(pollData.creatorId || socket.user?._id || ''),
+        creatorName: pollData.creatorName || socket.user?.fullName || 'Someone',
       };
 
-      activePolls[meetingId].push(newPoll);
+      activePolls[meetingId].unshift(newPoll);
       io.to(meetingId).emit('poll-created', newPoll);
     });
 
-    socket.on('cast-vote', ({ pollId, optionIndex, userId }) => {
-      const meetingId = socket.meetingId;
+    socket.on('cast-vote', ({ pollId, optionIndex, userId, meetingId: payloadMeetingId }) => {
+      const meetingId = socket.meetingId || payloadMeetingId;
       if (!meetingId || !activePolls[meetingId]) return;
 
       const poll = activePolls[meetingId].find(p => p.id === pollId);
-      if (poll) {
+      if (poll && poll.options[optionIndex]) {
         // Remove vote from other options if user already voted (single choice poll)
         poll.options.forEach(opt => {
           opt.votes = opt.votes.filter(id => id !== userId);
@@ -209,24 +476,60 @@ module.exports = (io) => {
       }
     });
 
-    // Waiting Room requests
+    socket.on('delete-poll', ({ pollId, meetingId: payloadMeetingId }) => {
+      const meetingId = socket.meetingId || payloadMeetingId;
+      if (!meetingId || !activePolls[meetingId]) return;
+
+      activePolls[meetingId] = activePolls[meetingId].filter(p => p.id !== pollId);
+      io.to(meetingId).emit('poll-deleted', { pollId });
+    });
+
+    // Waiting Room requests (respects remembered approval & block list)
     socket.on('request-admittance', async ({ meetingId, user }) => {
-      // Register socket details for approval phase
+      if (!meetingId || !user) return;
       socket.meetingId = meetingId;
       socket.user = user;
 
-      console.log(`User ${user.fullName} requesting admittance to room ${meetingId}`);
-      if (!waitingRooms[meetingId]) {
-        waitingRooms[meetingId] = [];
-      }
-      waitingRooms[meetingId].push({ socketId: socket.id, user });
+      const userIdStr = user._id ? String(user._id) : '';
 
-      // Find the meeting in the database to identify the host user ID
       try {
         const meetingDb = await Meeting.findOne({ meetingId });
         if (meetingDb) {
           const hostId = meetingDb.host.toString();
-          // Find the active host socket in the meeting room
+          const REJOIN_GRACE_MS = 30 * 1000;
+          if (meetingDb.endTime && Date.now() - new Date(meetingDb.endTime).getTime() > REJOIN_GRACE_MS) {
+            socket.emit('admittance-blocked', {
+              message: 'This meeting has ended and can no longer be joined.',
+            });
+            return;
+          }
+          const isBlocked = (meetingDb.blockedUsers || []).some((id) => id.toString() === userIdStr);
+          const isApproved =
+            userIdStr === hostId ||
+            (meetingDb.approvedUsers || []).some((id) => id.toString() === userIdStr);
+
+          if (isBlocked) {
+            socket.emit('admittance-blocked', {
+              message: 'You have been blocked from joining this meeting by the host.',
+            });
+            return;
+          }
+
+          if (isApproved) {
+            socket.emit('admittance-approved');
+            return;
+          }
+
+          console.log(`User ${user.fullName} requesting admittance to room ${meetingId}`);
+          if (!waitingRooms[meetingId]) {
+            waitingRooms[meetingId] = [];
+          }
+          // Avoid duplicate waiting entry for same socket
+          if (!waitingRooms[meetingId].some((w) => w.socketId === socket.id)) {
+            waitingRooms[meetingId].push({ socketId: socket.id, user });
+          }
+
+          // Alert active host socket(s) in the room
           const clients = io.sockets.adapter.rooms.get(meetingId);
           if (clients) {
             clients.forEach((clientSocketId) => {
@@ -239,30 +542,194 @@ module.exports = (io) => {
               }
             });
           }
+          return;
         }
       } catch (err) {
-        console.error('Error finding meeting host for waiting room:', err);
+        console.error('Error checking meeting admittance rules:', err);
+      }
+
+      if (!waitingRooms[meetingId]) {
+        waitingRooms[meetingId] = [];
+      }
+      if (!waitingRooms[meetingId].some((w) => w.socketId === socket.id)) {
+        waitingRooms[meetingId].push({ socketId: socket.id, user });
       }
     });
 
-    socket.on('approve-user', ({ guestSocketId }) => {
-      const meetingId = socket.meetingId;
+    const emitBlockedUsersToHost = async (meetingId) => {
+      try {
+        const updated = await Meeting.findOne({ meetingId })
+          .select('host blockedUsers')
+          .populate('blockedUsers', 'fullName email profileImage');
+        if (!updated) return;
+
+        const hostId = updated.host.toString();
+        const clients = io.sockets.adapter.rooms.get(meetingId);
+        if (clients) {
+          clients.forEach((clientSocketId) => {
+            const clientSocket = io.sockets.sockets.get(clientSocketId);
+            if (clientSocket && clientSocket.user && clientSocket.user._id.toString() === hostId) {
+              io.to(clientSocketId).emit('blocked-users-updated', updated.blockedUsers || []);
+            }
+          });
+        }
+      } catch (err) {
+        console.error('Error broadcasting blocked users list:', err);
+      }
+    };
+
+    socket.on('approve-user', async ({ guestSocketId, meetingId: payloadMeetingId }) => {
+      const meetingId = socket.meetingId || payloadMeetingId;
+      if (!meetingId) return;
+
+      const requesterId = socket.user?._id ? String(socket.user._id) : '';
+      const hostAllowed = await isMeetingHost(meetingId, requesterId);
+      if (!hostAllowed) return;
+
+      let guestUserId = null;
       if (waitingRooms[meetingId]) {
+        const entry = waitingRooms[meetingId].find((item) => item.socketId === guestSocketId);
+        if (entry?.user?._id) {
+          guestUserId = String(entry.user._id);
+        }
         waitingRooms[meetingId] = waitingRooms[meetingId].filter(
-          item => item.socketId !== guestSocketId
+          (item) => item.socketId !== guestSocketId
         );
       }
+      if (!guestUserId) {
+        const guestSocket = io.sockets.sockets.get(guestSocketId);
+        if (guestSocket?.user?._id) {
+          guestUserId = String(guestSocket.user._id);
+        }
+      }
+
+      // Persist approval in DB so user won't need permission again for this meeting
+      if (guestUserId) {
+        try {
+          await Meeting.updateOne(
+            { meetingId },
+            {
+              $addToSet: { approvedUsers: guestUserId },
+              $pull: { blockedUsers: guestUserId },
+            }
+          );
+          await emitBlockedUsersToHost(meetingId);
+        } catch (err) {
+          console.error('Error saving approved user:', err);
+        }
+      }
+
       io.to(guestSocketId).emit('admittance-approved');
     });
 
-    socket.on('reject-user', ({ guestSocketId }) => {
-      const meetingId = socket.meetingId;
+    socket.on('reject-user', ({ guestSocketId, meetingId: payloadMeetingId }) => {
+      const meetingId = socket.meetingId || payloadMeetingId;
       if (waitingRooms[meetingId]) {
         waitingRooms[meetingId] = waitingRooms[meetingId].filter(
           item => item.socketId !== guestSocketId
         );
       }
       io.to(guestSocketId).emit('admittance-rejected');
+    });
+
+    // Host Action: Restrict participant (revoke remembered permission -> must ask again)
+    socket.on('restrict-participant', async ({ targetSocketId, targetUserId, meetingId: payloadMeetingId }) => {
+      const meetingId = socket.meetingId || payloadMeetingId;
+      if (!meetingId) return;
+
+      const requesterId = socket.user?._id ? String(socket.user._id) : '';
+      const hostAllowed = await isMeetingHost(meetingId, requesterId);
+      if (!hostAllowed) return;
+
+      let userIdToRestrict = targetUserId ? String(targetUserId) : null;
+      if (!userIdToRestrict && targetSocketId) {
+        const targetSocket = io.sockets.sockets.get(targetSocketId);
+        if (targetSocket?.user?._id) {
+          userIdToRestrict = String(targetSocket.user._id);
+        }
+      }
+
+      if (userIdToRestrict) {
+        try {
+          await Meeting.updateOne(
+            { meetingId },
+            { $pull: { approvedUsers: userIdToRestrict } }
+          );
+        } catch (err) {
+          console.error('Error restricting user:', err);
+        }
+      }
+
+      if (targetSocketId) {
+        io.to(targetSocketId).emit('restricted-command', {
+          message: 'The host restricted your access. You will need permission to rejoin this meeting.',
+        });
+      }
+    });
+
+    // Host Action: Block participant permanently from this meeting
+    socket.on('block-participant', async ({ targetSocketId, targetUserId, meetingId: payloadMeetingId }) => {
+      const meetingId = socket.meetingId || payloadMeetingId;
+      if (!meetingId) return;
+
+      const requesterId = socket.user?._id ? String(socket.user._id) : '';
+      const hostAllowed = await isMeetingHost(meetingId, requesterId);
+      if (!hostAllowed) return;
+
+      let userIdToBlock = targetUserId ? String(targetUserId) : null;
+      if (!userIdToBlock && targetSocketId) {
+        const targetSocket = io.sockets.sockets.get(targetSocketId);
+        if (targetSocket?.user?._id) {
+          userIdToBlock = String(targetSocket.user._id);
+        }
+      }
+
+      if (waitingRooms[meetingId]) {
+        waitingRooms[meetingId] = waitingRooms[meetingId].filter(
+          (item) => item.socketId !== targetSocketId && String(item.user?._id) !== String(userIdToBlock)
+        );
+      }
+
+      if (userIdToBlock) {
+        try {
+          await Meeting.updateOne(
+            { meetingId },
+            {
+              $addToSet: { blockedUsers: userIdToBlock },
+              $pull: { approvedUsers: userIdToBlock },
+            }
+          );
+          await emitBlockedUsersToHost(meetingId);
+        } catch (err) {
+          console.error('Error blocking user:', err);
+        }
+      }
+
+      if (targetSocketId) {
+        io.to(targetSocketId).emit('blocked-command', {
+          message: 'You have been blocked from this meeting by the host.',
+        });
+      }
+    });
+
+    // Host Action: Unblock user (they will still need permission to join again)
+    socket.on('unblock-participant', async ({ targetUserId, meetingId: payloadMeetingId }) => {
+      const meetingId = socket.meetingId || payloadMeetingId;
+      if (!meetingId || !targetUserId) return;
+
+      const requesterId = socket.user?._id ? String(socket.user._id) : '';
+      const hostAllowed = await isMeetingHost(meetingId, requesterId);
+      if (!hostAllowed) return;
+
+      try {
+        await Meeting.updateOne(
+          { meetingId },
+          { $pull: { blockedUsers: String(targetUserId) } }
+        );
+        await emitBlockedUsersToHost(meetingId);
+      } catch (err) {
+        console.error('Error unblocking user:', err);
+      }
     });
 
     // Moderator Controls
@@ -275,14 +742,50 @@ module.exports = (io) => {
     });
 
     // End meeting for everyone handler (Host action)
-    socket.on('end-meeting', () => {
-      const meetingId = socket.meetingId;
-      if (meetingId) {
-        console.log(`Host ended meeting room: ${meetingId}`);
-        io.to(meetingId).emit('meeting-ended');
-        delete activePolls[meetingId];
-        delete waitingRooms[meetingId];
+    socket.on('end-meeting', async (payload) => {
+      const meetingId = socket.meetingId || payload?.meetingId;
+      if (!meetingId) return;
+
+      const requesterId = socket.user?._id ? String(socket.user._id) : '';
+      const hostAllowed = requesterId ? await isMeetingHost(meetingId, requesterId) : true;
+      if (!hostAllowed) return;
+
+      try {
+        await Meeting.updateOne(
+          { meetingId },
+          { $set: { endTime: new Date() } }
+        );
+      } catch (err) {
+        console.error('Error setting endTime on end-meeting:', err);
       }
+
+      console.log(`Host ended meeting room: ${meetingId}`);
+      cancelEmptyRoomEnd(meetingId);
+      io.to(meetingId).emit('meeting-ended');
+      delete activePolls[meetingId];
+      delete waitingRooms[meetingId];
+      delete whiteboardState[meetingId];
+    });
+
+    // Explicit leave-room handler (e.g. "Just Leave" without closing tab)
+    socket.on('leave-room', (payload) => {
+      const meetingId = socket.meetingId || payload?.meetingId;
+      if (!meetingId) return;
+
+      socket.leave(meetingId);
+      socket.to(meetingId).emit('user-left', {
+        socketId: socket.id,
+        user: socket.user,
+      });
+
+      if (waitingRooms[meetingId]) {
+        waitingRooms[meetingId] = waitingRooms[meetingId].filter(
+          (item) => item.socketId !== socket.id
+        );
+      }
+
+      socket.meetingId = null;
+      scheduleEmptyRoomEnd(meetingId);
     });
 
     // Client disconnection handler
@@ -303,6 +806,9 @@ module.exports = (io) => {
             item => item.socketId !== socket.id
           );
         }
+
+        // Start 1-minute auto-end countdown if room is now empty
+        scheduleEmptyRoomEnd(meetingId);
       }
     });
   });

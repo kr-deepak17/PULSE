@@ -1,7 +1,5 @@
-const CACHE_NAME = 'inmeet-v1';
+const CACHE_NAME = 'inmeet-v15';
 const ASSETS_TO_CACHE = [
-  '/',
-  '/index.html',
   '/manifest.json',
   '/pwa-192x192.png',
   '/pwa-512x512.png',
@@ -36,24 +34,31 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// Fetch Event - Stale-while-revalidate for static assets, network-first for API & sockets
+// Fetch Event - Network-first for HTML/JS/CSS so new builds apply immediately
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
-  // Skip WebSocket connections, socket.io requests, and non-GET requests
+  // Skip WebSocket connections, socket.io requests, API calls, and non-GET requests
   if (
     event.request.method !== 'GET' ||
     url.pathname.startsWith('/socket.io/') ||
     url.pathname.startsWith('/api/') ||
+    url.pathname === '/sw.js' ||
     url.protocol === 'ws:' ||
     url.protocol === 'wss:'
   ) {
     return;
   }
 
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      const fetchPromise = fetch(event.request)
+  // Always prefer fresh network response for navigations and app bundles
+  if (
+    event.request.mode === 'navigate' ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('.html')
+  ) {
+    event.respondWith(
+      fetch(event.request)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
             const responseToCache = networkResponse.clone();
@@ -63,14 +68,14 @@ self.addEventListener('fetch', (event) => {
           }
           return networkResponse;
         })
-        .catch(() => {
-          // If offline and request is HTML document, return cached index.html
-          if (event.request.mode === 'navigate') {
-            return caches.match('/index.html');
-          }
-        });
+        .catch(() => caches.match(event.request).then((res) => res || caches.match('/index.html')))
+    );
+    return;
+  }
 
-      return cachedResponse || fetchPromise;
+  event.respondWith(
+    caches.match(event.request).then((cachedResponse) => {
+      return cachedResponse || fetch(event.request);
     })
   );
 });
