@@ -133,3 +133,49 @@
   animation: spin-slow 20s linear infinite;
 }
 
+/* Soft Frosted Twilight Glass Utilities (PULSE Home Trial) */
+.frost-pill {
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  box-shadow: 0 10px 30px rgba(44, 42, 74, 0.14);
+  transition: background 0.6s ease, border-color 0.6s ease, box-shadow 0.6s ease, color 0.4s ease;
+}
+
+.dark .frost-pill {
+  background: rgba(11, 18, 36, 0.64);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.45);
+}
+
+.frost-card {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 24px 60px rgba(32, 34, 64, 0.22);
+  transition: background 0.6s ease, border-color 0.6s ease, box-shadow 0.6s ease, transform 0.3s ease;
+}
+
+.dark .frost-card {
+  background: rgba(12, 19, 38, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 232, 185, 0.08);
+}
+
+.frost-card-tinted {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.34), rgba(145, 152, 198, 0.3));
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255, 255, 255, 0.42);
+  box-shadow: 0 24px 60px rgba(24, 26, 54, 0.28);
+  transition: background 0.6s ease, border-color 0.6s ease, box-shadow 0.6s ease;
+}
+
+.dark .frost-card-tinted {
+  background: linear-gradient(145deg, rgba(28, 36, 62, 0.52), rgba(12, 18, 34, 0.68));
+  border: 1px solid rgba(251, 191, 36, 0.24);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 42px rgba(245, 185, 99, 0.1);
+}
+
