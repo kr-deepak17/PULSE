@@ -1621,14 +1621,6 @@ Action Items:
         {/* Left Side: Layout status */}
         <div className="flex items-center gap-1 bg-slate-950 border border-slate-850 p-1 rounded-xl">
           <button
-            onClick={() => setActivePanel(activePanel === 'chat' ? 'none' : 'chat')}
-            className={`p-2 rounded-lg transition ${activePanel === 'chat' ? 'bg-slate-850 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-900'}`}
-            title="Chat Panel"
-          >
-            <MessageSquare className="w-4.5 h-4.5" />
-          </button>
-          
-          <button
             onClick={() => setActivePanel(activePanel === 'participants' ? 'none' : 'participants')}
             className={`p-2 rounded-lg transition ${activePanel === 'participants' ? 'bg-slate-850 text-white' : 'text-slate-400 hover:text-white hover:bg-slate-900'}`}
             title="Participants List"
@@ -1736,16 +1728,18 @@ Action Items:
 
         {/* Right: Raise hand, reactions picker & leave */}
         <div className="flex items-center gap-3">
-          {/* Advanced: Background Blur */}
+          {/* Chat toggle */}
           <button
-            onClick={() => setBlurBackground(!blurBackground)}
-            className={`p-2 px-3 text-xs font-semibold rounded-xl border transition ${
-              blurBackground 
-                ? 'bg-primary-600/30 text-primary-300 border-primary-800' 
+            onClick={() => setActivePanel(activePanel === 'chat' ? 'none' : 'chat')}
+            className={`p-2 px-3 text-xs font-semibold rounded-xl border transition flex items-center gap-1.5 ${
+              activePanel === 'chat'
+                ? 'bg-primary-600/30 text-primary-300 border-primary-800'
                 : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
             }`}
+            title="Chat Panel"
           >
-            Blur BG
+            <MessageSquare className="w-4 h-4" />
+            Chat
           </button>
 
           {/* Raise hand */}
