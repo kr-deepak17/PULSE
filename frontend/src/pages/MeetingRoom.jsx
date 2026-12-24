@@ -107,6 +107,10 @@ const MeetingRoom = () => {
 
   // Advanced features: AI Notes & Captions
   const [aiNotes, setAiNotes] = useState('');
+  const [aiNotesMeta, setAiNotesMeta] = useState(null);
+  const [aiNotesInput, setAiNotesInput] = useState('');
+  const [aiNotesCopied, setAiNotesCopied] = useState(false);
+  const [showAiNotesModal, setShowAiNotesModal] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
   const [liveCaptions, setLiveCaptions] = useState([]);
   const [captionsActive, setCaptionsActive] = useState(false);
@@ -1072,27 +1076,145 @@ const MeetingRoom = () => {
     }
   };
 
-  // Advanced features: AI Meeting Notes generator (Mock API fallback)
-  const generateAINotes = () => {
+  // Capture whiteboard canvas or active screen share as a compact JPEG for AI Vision notes
+  const captureScreenSnapshot = () => {
+    try {
+      // Priority 1: Active whiteboard canvas (if visible and non-empty)
+      const wbCanvas = document.querySelector('.whiteboard-canvas');
+      if (wbCanvas && wbCanvas.width > 0 && wbCanvas.height > 0 && whiteboardActiveRef.current) {
+        const probe = document.createElement('canvas');
+        probe.width = 64;
+        probe.height = 64;
+        const pCtx = probe.getContext('2d');
+        pCtx.drawImage(wbCanvas, 0, 0, 64, 64);
+        const px = pCtx.getImageData(0, 0, 64, 64).data;
+        let hasInk = false;
+        for (let i = 3; i < px.length; i += 4) {
+          if (px[i] > 10) {
+            hasInk = true;
+            break;
+          }
+        }
+        if (hasInk) {
+          const maxW = 1024;
+          const scale = Math.min(1, maxW / wbCanvas.width);
+          const out = document.createElement('canvas');
+          out.width = Math.max(1, Math.round(wbCanvas.width * scale));
+          out.height = Math.max(1, Math.round(wbCanvas.height * scale));
+          const oCtx = out.getContext('2d');
+          oCtx.fillStyle = '#0f172a';
+          oCtx.fillRect(0, 0, out.width, out.height);
+          oCtx.drawImage(wbCanvas, 0, 0, out.width, out.height);
+          return { dataUrl: out.toDataURL('image/jpeg', 0.72), source: 'whiteboard' };
+        }
+      }
+
+      // Priority 2: Active shared screen video frame
+      if (localScreenStreamRef.current && localVideoRef.current && localVideoRef.current.videoWidth > 0) {
+        const video = localVideoRef.current;
+        const maxW = 1024;
+        const scale = Math.min(1, maxW / video.videoWidth);
+        const out = document.createElement('canvas');
+        out.width = Math.max(1, Math.round(video.videoWidth * scale));
+        out.height = Math.max(1, Math.round(video.videoHeight * scale));
+        out.getContext('2d').drawImage(video, 0, 0, out.width, out.height);
+        return { dataUrl: out.toDataURL('image/jpeg', 0.72), source: 'screen' };
+      }
+
+      // Priority 3: Whiteboard even if closed, as long as it has strokes drawn
+      if (wbCanvas && wbCanvas.width > 0 && wbCanvas.height > 0) {
+        const probe = document.createElement('canvas');
+        probe.width = 64;
+        probe.height = 64;
+        const pCtx = probe.getContext('2d');
+        pCtx.drawImage(wbCanvas, 0, 0, 64, 64);
+        const px = pCtx.getImageData(0, 0, 64, 64).data;
+        let hasInk = false;
+        for (let i = 3; i < px.length; i += 4) {
+          if (px[i] > 10) {
+            hasInk = true;
+            break;
+          }
+        }
+        if (hasInk) {
+          const maxW = 1024;
+          const scale = Math.min(1, maxW / wbCanvas.width);
+          const out = document.createElement('canvas');
+          out.width = Math.max(1, Math.round(wbCanvas.width * scale));
+          out.height = Math.max(1, Math.round(wbCanvas.height * scale));
+          const oCtx = out.getContext('2d');
+          oCtx.fillStyle = '#0f172a';
+          oCtx.fillRect(0, 0, out.width, out.height);
+          oCtx.drawImage(wbCanvas, 0, 0, out.width, out.height);
+          return { dataUrl: out.toDataURL('image/jpeg', 0.72), source: 'whiteboard' };
+        }
+      }
+    } catch (e) {
+      console.warn('Could not capture canvas/screen snapshot:', e);
+    }
+    return { dataUrl: '', source: '' };
+  };
+
+  // Real AI Meeting Notes generator (Gemini Vision + smart meeting fallback)
+  const generateAINotes = async (customText = aiNotesInput) => {
     setGeneratingNotes(true);
-    setTimeout(() => {
-      setAiNotes(`
-=== PULSE AI TRANSCRIPT SUMMARY ===
-Meeting ID: ${meetingId}
-Time: ${new Date().toLocaleDateString()}
+    setShowAiNotesModal(true);
+    setAiNotesCopied(false);
 
-Key Discussion Nodes:
-1. Architecture Setup: Established standard mesh signaling routing.
-2. WebRTC Peer streams: Synced 1-to-many audio/video streams.
-3. Whiteboard Sync: Verified canvas paths transmission.
+    try {
+      const snap = captureScreenSnapshot();
+      const participantNames = [
+        user?.fullName,
+        ...peers.map((p) => p?.user?.fullName),
+      ].filter(Boolean);
 
-Action Items:
-- Alex Carter to verify local uploads directories.
-- Sarah Jenkins to configure Tailwind color schemas.
-      `);
+      const res = await axios.post(`/api/meetings/${meetingId}/ai-notes`, {
+        canvasImage: snap.dataUrl,
+        captureSource: snap.source || 'whiteboard',
+        screenText: customText || '',
+        captions: liveCaptions,
+        polls: latestPollsRef.current || [],
+        participants: participantNames,
+      });
+
+      if (res.data?.success) {
+        setAiNotes(res.data.notes);
+        setAiNotesMeta({
+          source: res.data.source,
+          model: res.data.model,
+          capturedImage: res.data.capturedImage,
+          captureSource: res.data.captureSource,
+        });
+      } else {
+        setAiNotes('Could not generate notes. Please try again.');
+      }
+    } catch (err) {
+      console.error('AI Notes generation error:', err);
+      setAiNotes(err.response?.data?.message || 'Error generating AI notes. Please try again.');
+      setAiNotesMeta(null);
+    } finally {
       setGeneratingNotes(false);
-      setActivePanel('chat'); // switch panel to show notes
-    }, 2000);
+    }
+  };
+
+  const handleCopyAiNotes = () => {
+    if (!aiNotes) return;
+    navigator.clipboard.writeText(aiNotes);
+    setAiNotesCopied(true);
+    setTimeout(() => setAiNotesCopied(false), 2000);
+  };
+
+  const handleDownloadAiNotes = () => {
+    if (!aiNotes) return;
+    const blob = new Blob([aiNotes], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PULSE-notes-${meetingId}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   };
 
   // Speech Recognition Captions toggle
@@ -1224,26 +1346,6 @@ Action Items:
           >
             <UserPlus className="w-3.5 h-3.5" />
             Invite
-          </button>
-
-          <button
-            onClick={toggleCaptions}
-            className={`px-3 py-1.5 rounded-lg border transition ${
-              captionsActive 
-                ? 'bg-primary-600 text-white border-primary-500' 
-                : 'bg-slate-950 border-slate-800 hover:border-slate-700 text-slate-300'
-            }`}
-          >
-            CC
-          </button>
-
-          <button
-            onClick={generateAINotes}
-            disabled={generatingNotes}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-950/40 border border-indigo-900 text-indigo-400 rounded-lg hover:bg-indigo-900 hover:text-white transition"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            {generatingNotes ? 'Thinking...' : 'AI Notes'}
           </button>
         </div>
       </header>
@@ -1613,22 +1715,93 @@ Action Items:
       </div>
 
       {/* AI Notes Drawer panel overlay */}
-      {aiNotes && (
-        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-6">
-          <div className="max-w-xl w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 relative flex flex-col max-h-[80vh] overflow-hidden">
-            <button
-              onClick={() => setAiNotes('')}
-              className="absolute top-4 right-4 p-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-lg text-slate-400 hover:text-white"
-            >
-              <X className="w-4.5 h-4.5" />
-            </button>
-            <h3 className="text-sm font-semibold tracking-wider text-slate-200 uppercase mb-4 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary-400 animate-pulse" />
-              AI Summary Notes
-            </h3>
-            <pre className="flex-1 overflow-y-auto p-4 bg-slate-950 rounded-2xl text-xs text-slate-300 font-mono leading-relaxed whitespace-pre-wrap select-text">
-              {aiNotes}
-            </pre>
+      {showAiNotesModal && (
+        <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 sm:p-6">
+          <div className="max-w-xl w-full bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-2xl space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="text-sm font-semibold tracking-wider text-slate-200 uppercase flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-primary-400" />
+                  AI Summary Notes
+                </h3>
+                {aiNotesMeta && (
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                      aiNotesMeta.source === 'gemini'
+                        ? 'bg-emerald-950/60 border-emerald-700/60 text-emerald-300'
+                        : 'bg-amber-950/60 border-amber-700/60 text-amber-300'
+                    }`}
+                  >
+                    {aiNotesMeta.source === 'gemini' ? 'Gemini AI' : 'Smart Summary'}
+                  </span>
+                )}
+                {aiNotesMeta?.capturedImage && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-950/60 border border-indigo-700/60 text-indigo-300">
+                    {aiNotesMeta.captureSource === 'screen' ? 'Screen captured' : 'Canvas captured'}
+                  </span>
+                )}
+              </div>
+              <button
+                onClick={() => setShowAiNotesModal(false)}
+                className="p-1.5 bg-slate-950 hover:bg-slate-800 border border-slate-800 rounded-lg text-slate-400 hover:text-white transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Optional quick screen text / topic input */}
+            <div className="flex flex-col sm:flex-row gap-2">
+              <textarea
+                rows={2}
+                value={aiNotesInput}
+                onChange={(e) => setAiNotesInput(e.target.value)}
+                placeholder="Paste text written on screen / notes here for short AI bullet summary (optional)..."
+                className="flex-1 px-3.5 py-2.5 bg-slate-950 border border-slate-800 focus:border-primary-500 rounded-xl text-xs text-slate-200 placeholder-slate-500 focus:outline-none resize-none"
+              />
+              <button
+                type="button"
+                onClick={() => generateAINotes(aiNotesInput)}
+                disabled={generatingNotes}
+                className="px-4 py-2 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-white text-xs font-semibold rounded-xl transition shrink-0 flex items-center justify-center gap-1.5"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                {generatingNotes ? 'Summarizing...' : 'Summarize'}
+              </button>
+            </div>
+
+            {/* Generated notes */}
+            {generatingNotes ? (
+              <div className="flex-1 min-h-[160px] flex flex-col items-center justify-center gap-3 bg-slate-950 rounded-2xl p-6 text-slate-400 text-xs">
+                <div className="w-7 h-7 border-2 border-t-primary-400 border-slate-700 rounded-full animate-spin" />
+                <span>Reading screen/canvas, chat &amp; polls...</span>
+              </div>
+            ) : (
+              <pre className="flex-1 min-h-[140px] overflow-y-auto p-4 bg-slate-950 border border-slate-800/80 rounded-2xl text-xs text-slate-200 font-mono leading-relaxed whitespace-pre-wrap select-text">
+                {aiNotes}
+              </pre>
+            )}
+
+            {/* Actions footer */}
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={handleCopyAiNotes}
+                disabled={!aiNotes || generatingNotes}
+                className="px-3.5 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 disabled:opacity-40 text-slate-200 text-xs font-semibold rounded-xl transition flex items-center gap-1.5"
+              >
+                {aiNotesCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                {aiNotesCopied ? 'Copied' : 'Copy'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadAiNotes}
+                disabled={!aiNotes || generatingNotes}
+                className="px-3.5 py-2 bg-slate-950 hover:bg-slate-800 border border-slate-800 disabled:opacity-40 text-slate-200 text-xs font-semibold rounded-xl transition flex items-center gap-1.5"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Download .txt
+              </button>
+            </div>
           </div>
         </div>
       )}
