@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Video, Mail, Lock, ShieldAlert, ArrowRight } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
+import FrostBackdrop from '../components/FrostBackdrop';
+import { Video, Mail, Lock, ShieldAlert, ArrowRight, Sun, Moon, ArrowLeft } from 'lucide-react';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -10,6 +12,7 @@ const Login = () => {
   const [loadingForm, setLoadingForm] = useState(false);
 
   const { login, loginWithGoogle } = useAuth();
+  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const handleGoogleCallback = async (response) => {
@@ -28,16 +31,20 @@ const Login = () => {
   useEffect(() => {
     const initializeGoogle = () => {
       const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-      if (window.google && clientId) {
+      const btnContainer = document.getElementById('googleSignInBtn');
+      if (window.google && clientId && btnContainer) {
         window.google.accounts.id.initialize({
           client_id: clientId,
           callback: handleGoogleCallback,
         });
 
-        window.google.accounts.id.renderButton(
-          document.getElementById('googleSignInBtn'),
-          { theme: 'dark', size: 'large', width: '100%', shape: 'pill' }
-        );
+        btnContainer.innerHTML = '';
+        window.google.accounts.id.renderButton(btnContainer, {
+          theme: isDark ? 'filled_black' : 'outline',
+          size: 'large',
+          width: '100%',
+          shape: 'pill',
+        });
       }
     };
 
@@ -51,7 +58,7 @@ const Login = () => {
     }, 500);
 
     return () => clearInterval(interval);
-  }, []);
+  }, [isDark]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -74,109 +81,129 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col lg:flex-row selection:bg-primary-500 selection:text-white overflow-hidden transition-colors duration-300">
-      {/* Left Panel - Branding & Visuals (Visible on lg screens only) */}
-      <div className="hidden lg:flex lg:w-[40%] bg-gradient-to-br from-slate-900 via-slate-950 to-primary-950 p-12 flex-col justify-between border-r border-slate-200 dark:border-slate-900 relative overflow-hidden shrink-0">
-        {/* Decorative background gradients */}
-        <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-primary-600/10 blur-[120px] pointer-events-none" />
-        <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-indigo-600/10 blur-[120px] pointer-events-none" />
-        
-        {/* Top Header */}
-        <div className="flex items-center gap-2.5 z-10">
-          <Link to="/" className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg shadow-primary-900/35">
-            <Video className="w-5 h-5 text-white" />
-          </Link>
-          <span className="text-lg font-bold tracking-tight text-white">PULSE</span>
-        </div>
+    <div className="min-h-screen relative text-[#262544] dark:text-slate-100 flex flex-col justify-between p-4 sm:p-6 lg:p-8 selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-[#11172a] overflow-x-hidden transition-colors duration-700">
+      <FrostBackdrop />
 
-        {/* Center visual copy */}
-        <div className="space-y-6 z-10 max-w-sm my-auto">
-          <h1 className="text-3xl font-extrabold tracking-tight leading-tight text-white">
-            Connect, Collaborate, and Create in Real-Time.
+      {/* Top Floating Pill Navigation */}
+      <header className="relative z-20 max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
+        <Link
+          to="/"
+          className="frost-pill px-4 py-2.5 rounded-full flex items-center gap-2.5 text-[#262544] dark:text-white hover:bg-white dark:hover:bg-[#101a33]/80 transition shrink-0"
+        >
+          <span className="w-7 h-7 rounded-full bg-[#3d3969] dark:bg-gradient-to-br dark:from-amber-300 dark:to-amber-500 text-white dark:text-[#11172a] flex items-center justify-center shadow-sm transition-colors duration-500">
+            <Video className="w-3.5 h-3.5" />
+          </span>
+          <span className="text-sm font-extrabold tracking-tight">PULSE</span>
+        </Link>
+
+        <div className="frost-pill p-1.5 rounded-full flex items-center gap-1 shrink-0">
+          <Link
+            to="/"
+            className="px-3.5 py-2 rounded-full text-xs font-semibold text-[#2e2c52] dark:text-slate-200 hover:bg-white/80 dark:hover:bg-white/10 transition flex items-center gap-1.5"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Home</span>
+          </Link>
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${
+              isDark
+                ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40 shadow-[0_0_14px_rgba(251,191,36,0.35)] hover:bg-amber-400/30'
+                : 'text-[#4a4c73] hover:bg-white/80'
+            }`}
+            title={isDark ? 'Switch to Day' : 'Switch to Night'}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Centered Split Composition */}
+      <main className="relative z-10 max-w-6xl mx-auto w-full flex-1 flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-10 py-8">
+        {/* Left Floating Copy (desktop) */}
+        <div className="hidden lg:flex flex-col space-y-6 max-w-md">
+          <div className="flex items-center gap-3 text-[11px] font-bold tracking-[0.22em] text-white/90 dark:text-amber-200/90 uppercase drop-shadow-sm transition-colors duration-500">
+            <span>Welcome Back</span>
+            <span className="w-12 h-px bg-white/60 dark:bg-amber-300/50" />
+          </div>
+
+          <h1 className="text-4xl xl:text-5xl font-bold tracking-tight text-white leading-[1.08] drop-shadow-[0_4px_24px_rgba(32,34,64,0.32)] dark:drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)]">
+            Step Back Into
+            <br />
+            Your Calm Room.
           </h1>
-          <p className="text-slate-400 text-xs leading-relaxed">
-            Experience high-fidelity audio/video meetings with shared whiteboards, real-time chats, group polls, and AI-powered transcripts.
+
+          <p className="text-white/90 dark:text-slate-200/90 text-sm leading-relaxed drop-shadow-sm">
+            Pick up right where you left off with HD peer-to-peer calls, persisted whiteboards, live polls, and secure cloud file sharing.
           </p>
-          
-          {/* Small feature badges */}
+
           <div className="grid grid-cols-2 gap-3 pt-2">
             {[
-              { title: "HD Video Calls", desc: "Low-latency WebRTC mesh" },
-              { title: "Interactive Board", desc: "Collaborative vector sync" },
-              { title: "Instant Chat & Polls", desc: "Real-time active engagement" },
-              { title: "AI Notes Summaries", desc: "Automated transcripts" }
+              { title: 'HD Video Calls', desc: 'Low-latency WebRTC mesh' },
+              { title: 'Moveable Canvas', desc: 'Persisted vector sync' },
+              { title: 'Polls & Chat', desc: 'Real-time alerts' },
+              { title: 'Hardened Guard', desc: 'JWT socket auth' },
             ].map((feat, idx) => (
-              <div key={idx} className="p-3 bg-white/5 dark:bg-slate-900/30 border border-slate-800/50 rounded-xl">
-                <span className="font-bold text-[11px] text-slate-200 block">{feat.title}</span>
-                <span className="text-[9px] text-slate-500 mt-0.5 block">{feat.desc}</span>
+              <div key={idx} className="frost-card-tinted p-3.5 rounded-2xl text-white">
+                <span className="font-bold text-[11px] block">{feat.title}</span>
+                <span className="text-[10px] text-white/75 mt-0.5 block">{feat.desc}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Bottom Footer */}
-        <div className="text-[10px] text-slate-600 z-10">
-          &copy; {new Date().getFullYear()} PULSE. All rights reserved.
-        </div>
-      </div>
-
-      {/* Right Panel - Form (Centered container) */}
-      <div className="flex-1 flex flex-col justify-center items-center p-6 sm:p-12 relative bg-slate-50 dark:bg-slate-950 overflow-y-auto transition-colors duration-300">
-        {/* Mobile Header (Hidden on lg screens) */}
-        <div className="absolute top-8 left-8 lg:hidden flex items-center gap-2">
-          <Link to="/" className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
-            <Video className="w-4 h-4 text-white" />
-          </Link>
-          <span className="text-sm font-bold text-slate-900 dark:text-white">PULSE</span>
-        </div>
-
-        {/* Container Card */}
-        <div className="max-w-md w-full glass-premium p-8 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-6 shadow-2xl relative animate-fade-in my-8 bg-white/60 dark:bg-slate-900/40">
-          {/* Logo banner */}
+        {/* Right Floating Frosted Form Card */}
+        <div className="max-w-md w-full frost-card p-7 sm:p-8 rounded-[32px] space-y-6 animate-fade-in">
           <div className="flex flex-col items-center text-center space-y-2">
-            <Link to="/" className="w-12 h-12 bg-primary-600 rounded-2xl flex items-center justify-center shadow-lg shadow-primary-900/30">
-              <Video className="w-6 h-6 text-white" />
+            <Link
+              to="/"
+              className="w-12 h-12 rounded-2xl bg-[#3d3969] dark:bg-gradient-to-br dark:from-amber-300 dark:to-amber-500 text-white dark:text-[#11172a] flex items-center justify-center shadow-lg transition-colors duration-500"
+            >
+              <Video className="w-6 h-6" />
             </Link>
-            <h2 className="text-xl font-bold tracking-wide mt-2 text-slate-900 dark:text-white">Welcome Back</h2>
-            <p className="text-slate-500 dark:text-slate-400 text-xs">Enter credentials to join meetings room</p>
+            <h2 className="text-2xl font-bold tracking-tight text-[#232240] dark:text-white mt-1">Sign In</h2>
+            <p className="text-[#6f7293] dark:text-slate-300 text-xs">Enter your credentials to access PULSE rooms</p>
           </div>
 
-          {/* Errors display */}
           {errorMsg && (
-            <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 rounded-xl flex items-center gap-2.5 text-xs text-red-600 dark:text-red-400">
+            <div className="p-3 bg-red-50/90 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 rounded-2xl flex items-center gap-2.5 text-xs text-red-600 dark:text-red-300">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
           )}
 
-          {/* Signin Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <label className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 tracking-wider uppercase">Email Address</label>
+              <label className="text-[10px] font-bold text-[#5e6284] dark:text-slate-300 tracking-wider uppercase pl-1">
+                Email Address
+              </label>
               <div className="relative">
-                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8286a6] dark:text-slate-400" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full pl-10 pr-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white rounded-xl focus:outline-none focus:border-primary-500 transition placeholder-slate-400 dark:placeholder-slate-600 shadow-sm"
+                  className="w-full pl-11 pr-4 py-3 bg-[#f3f5fc] dark:bg-[#070c1a]/80 border border-[#dce2f2] dark:border-white/15 text-xs text-[#262544] dark:text-white rounded-full focus:outline-none focus:ring-2 focus:ring-[#3d3969]/25 dark:focus:ring-amber-400/30 focus:border-[#3d3969] dark:focus:border-amber-400/60 transition placeholder-[#8286a6] dark:placeholder-slate-400"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-[10px] font-semibold text-slate-600 dark:text-slate-400 tracking-wider uppercase">Password</label>
+              <label className="text-[10px] font-bold text-[#5e6284] dark:text-slate-300 tracking-wider uppercase pl-1">
+                Password
+              </label>
               <div className="relative">
-                <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 dark:text-slate-500" />
+                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8286a6] dark:text-slate-400" />
                 <input
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full pl-10 pr-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white rounded-xl focus:outline-none focus:border-primary-500 transition placeholder-slate-400 dark:placeholder-slate-600 shadow-sm"
+                  className="w-full pl-11 pr-4 py-3 bg-[#f3f5fc] dark:bg-[#070c1a]/80 border border-[#dce2f2] dark:border-white/15 text-xs text-[#262544] dark:text-white rounded-full focus:outline-none focus:ring-2 focus:ring-[#3d3969]/25 dark:focus:ring-amber-400/30 focus:border-[#3d3969] dark:focus:border-amber-400/60 transition placeholder-[#8286a6] dark:placeholder-slate-400"
                 />
               </div>
             </div>
@@ -184,10 +211,10 @@ const Login = () => {
             <button
               type="submit"
               disabled={loadingForm}
-              className="w-full py-3 bg-primary-600 hover:bg-primary-500 text-xs font-semibold rounded-xl transition shadow-lg shadow-primary-900/25 disabled:opacity-50 flex items-center justify-center gap-1.5 text-white"
+              className="w-full py-3.5 bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-xs font-semibold rounded-full transition shadow-lg dark:shadow-[0_10px_28px_rgba(251,191,36,0.28)] disabled:opacity-50 flex items-center justify-center gap-1.5 text-white dark:text-[#11172a]"
             >
               {loadingForm ? (
-                <span className="w-4 h-4 border-2 border-t-transparent border-white rounded-full animate-spin"></span>
+                <span className="w-4 h-4 border-2 border-t-transparent border-current rounded-full animate-spin" />
               ) : (
                 <>
                   Sign In
@@ -197,24 +224,27 @@ const Login = () => {
             </button>
           </form>
 
-          {/* Divider */}
-          <div className="relative flex items-center justify-center my-4">
-            <div className="border-t border-slate-200 dark:border-slate-800 w-full"></div>
-            <span className="bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 rounded-full px-3 py-0.5 text-[10px] text-slate-500 dark:text-slate-400 font-semibold tracking-wider uppercase absolute">Or continue with</span>
+          <div className="relative flex items-center justify-center">
+            <div className="border-t border-[#262544]/10 dark:border-white/15 w-full" />
+            <span className="bg-white/95 dark:bg-[#111930] border border-[#262544]/10 dark:border-white/15 rounded-full px-3 py-0.5 text-[10px] text-[#6f7293] dark:text-slate-300 font-semibold tracking-wider uppercase absolute">
+              Or continue with
+            </span>
           </div>
 
-          {/* Google Button */}
-          <div id="googleSignInBtn" className="w-full flex justify-center"></div>
+          <div id="googleSignInBtn" className="w-full flex justify-center" />
 
-          {/* Register router redirection */}
-          <div className="text-center text-xs text-slate-600 dark:text-slate-400 border-t border-slate-200 dark:border-slate-900 pt-4">
+          <div className="text-center text-xs text-[#5e6284] dark:text-slate-300 border-t border-[#262544]/10 dark:border-white/10 pt-4">
             Don't have an account?{' '}
-            <Link to="/register" className="text-primary-600 dark:text-primary-400 font-semibold hover:underline">
+            <Link to="/register" className="text-[#3d3969] dark:text-amber-300 font-bold hover:underline">
               Sign up for free
             </Link>
           </div>
         </div>
-      </div>
+      </main>
+
+      <footer className="relative z-10 text-center text-[11px] font-medium text-white/80 dark:text-slate-400">
+        &copy; {new Date().getFullYear()} PULSE. All rights reserved.
+      </footer>
     </div>
   );
 };
