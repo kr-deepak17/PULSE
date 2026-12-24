@@ -16,7 +16,7 @@ const Home = () => {
             <Video className="w-5 h-5" />
           </div>
           <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
-            InMEET
+            PULSE
           </span>
         </div>
         
@@ -61,7 +61,7 @@ const Home = () => {
           </h1>
           
           <p className="text-slate-400 text-sm sm:text-base leading-relaxed max-w-lg">
-            InMEET provides crystal clear video conferencing, collaborative whiteboarding, file sharing, and live voting in one secured platform.
+            PULSE provides crystal clear video conferencing, collaborative whiteboarding, file sharing, and live voting in one secured platform.
           </p>
 
           <div className="flex flex-wrap gap-4 pt-2">
@@ -179,7 +179,7 @@ const Home = () => {
           <div className="text-center max-w-xl mx-auto space-y-3 mb-16">
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">Everything You Need to Connect</h2>
             <p className="text-slate-400 text-xs sm:text-sm">
-              InMEET delivers production-grade collaborative features built for secure, enterprise-level sessions.
+              PULSE delivers production-grade collaborative features built for secure, enterprise-level sessions.
             </p>
           </div>
 
@@ -223,7 +223,7 @@ const Home = () => {
 
       {/* Footer */}
       <footer className="border-t border-slate-900 py-8 bg-slate-950/80 text-center text-xs text-slate-600">
-        <p>&copy; {new Date().getFullYear()} InMEET. All rights reserved. Built by Deepak Kumar.</p>
+        <p>&copy; {new Date().getFullYear()} PULSE. All rights reserved. Built by Deepak Kumar.</p>
       </footer>
     </div>
   );

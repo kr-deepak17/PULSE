@@ -134,7 +134,7 @@ const Dashboard = () => {
             <Video className="w-5 h-5 text-white" />
           </div>
           <span className="text-lg font-bold tracking-tight bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-400 bg-clip-text text-transparent transition-colors flex-shrink-0">
-            InMEET
+            PULSE
           </span>
         </div>
 
@@ -491,7 +491,7 @@ const Dashboard = () => {
                 <div className="grid grid-cols-3 gap-2">
                   {/* WhatsApp */}
                   <a
-                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Join my InMEET video call:\n${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`)}`}
+                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Join my PULSE video call:\n${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="py-2.5 px-3 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-900 rounded-xl text-center font-semibold text-emerald-600 dark:text-emerald-450 transition flex items-center justify-center gap-1.5"
@@ -501,7 +501,7 @@ const Dashboard = () => {
                   
                   {/* Telegram */}
                   <a
-                    href={`https://t.me/share/url?url=${encodeURIComponent(createdMeeting.inviteUrl)}&text=${encodeURIComponent(`Join my InMEET video call!`)}`}
+                    href={`https://t.me/share/url?url=${encodeURIComponent(createdMeeting.inviteUrl)}&text=${encodeURIComponent(`Join my PULSE video call!`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="py-2.5 px-3 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/40 border border-sky-200 dark:border-sky-900 rounded-xl text-center font-semibold text-sky-600 dark:text-sky-450 transition flex items-center justify-center gap-1.5"
@@ -515,12 +515,12 @@ const Dashboard = () => {
                     onClick={() => {
                       if (navigator.share) {
                         navigator.share({
-                          title: 'InMEET Conference',
-                          text: `Join my InMEET video call:\nDirect Link: ${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`,
+                          title: 'PULSE Conference',
+                          text: `Join my PULSE video call:\nDirect Link: ${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`,
                           url: createdMeeting.inviteUrl
                         }).catch(err => console.log('Error sharing:', err));
                       } else {
-                        const text = `Join my InMEET video call:\nDirect Link: ${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`;
+                        const text = `Join my PULSE video call:\nDirect Link: ${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`;
                         navigator.clipboard.writeText(text);
                         setCopied(true);
                         setTimeout(() => setCopied(false), 2000);

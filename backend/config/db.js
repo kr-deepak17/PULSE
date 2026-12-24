@@ -21,7 +21,7 @@ const connectDB = async () => {
     console.log(`\n========================================================================`);
     console.log(`💡 [Database Notice] MongoDB Atlas/Local connection failed.`);
     console.log(`💡 Error Details: ${error.message || error}`);
-    console.log(`💡 InMEET has automatically switched to Offline Demo Mode!`);
+    console.log(`💡 PULSE has automatically switched to Offline Demo Mode!`);
     console.log(`⚡ Express & Socket.io WebRTC signaling servers are fully active!`);
     console.log(`========================================================================\n`);
   }

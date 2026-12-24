@@ -119,7 +119,7 @@ const Register = () => {
           <Link to="/" className="w-10 h-10 bg-primary-600 rounded-xl flex items-center justify-center shadow-lg shadow-primary-900/35">
             <Video className="w-5 h-5 text-white" />
           </Link>
-          <span className="text-lg font-bold tracking-tight text-white">InMEET</span>
+          <span className="text-lg font-bold tracking-tight text-white">PULSE</span>
         </div>
 
         {/* Center visual copy */}
@@ -149,7 +149,7 @@ const Register = () => {
 
         {/* Bottom Footer */}
         <div className="text-[10px] text-slate-600 z-10">
-          &copy; {new Date().getFullYear()} InMEET. All rights reserved.
+          &copy; {new Date().getFullYear()} PULSE. All rights reserved.
         </div>
       </div>
 
@@ -160,7 +160,7 @@ const Register = () => {
           <Link to="/" className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center">
             <Video className="w-4 h-4 text-white" />
           </Link>
-          <span className="text-sm font-bold text-slate-900 dark:text-white">InMEET</span>
+          <span className="text-sm font-bold text-slate-900 dark:text-white">PULSE</span>
         </div>
 
         {/* Container Card */}
@@ -171,7 +171,7 @@ const Register = () => {
               <Video className="w-6 h-6 text-white" />
             </Link>
             <h2 className="text-xl font-bold tracking-wide mt-2 text-slate-900 dark:text-white">Create Account</h2>
-            <p className="text-slate-500 dark:text-slate-400 text-xs font-medium">Join InMEET workspace and collaborate</p>
+            <p className="text-slate-500 dark:text-slate-400 text-xs font-medium">Join PULSE workspace and collaborate</p>
           </div>
 
           {/* Errors display */}

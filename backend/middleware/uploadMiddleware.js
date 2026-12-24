@@ -16,7 +16,7 @@ if (isCloudinaryActive) {
   storage = new CloudinaryStorage({
     cloudinary: cloudinary,
     params: {
-      folder: 'inmeet',
+      folder: 'pulse',
       resource_type: 'auto',
       allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'txt', 'zip', 'mp4', 'mp3'],
     },

@@ -1,7 +1,7 @@
-# 🌐 InMEET — MERN Real-Time Communication Platform
+# 🌐 PULSE — MERN Real-Time Communication Platform
 
 <p align="center">
-  <img src="./inmeet_preview.png" alt="InMEET Preview Screen" width="90%" style="border-radius: 10px; box-shadow: 0px 4px 20px rgba(0, 0, 0, 0.25);" />
+  <img src="./pulse_preview.png" alt="PULSE Preview Screen" width="90%" style="border-radius: 10px; box-shadow: 0px 4px 20px rgba(0, 0, 0, 0.25);" />
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
 
 ## 🚀 Key Features
 
-InMEET is packed with collaboration and moderation features designed to deliver a complete workspace environment:
+PULSE is packed with collaboration and moderation features designed to deliver a complete workspace environment:
 
 | Feature | Description |
 | :--- | :--- |
@@ -48,7 +48,7 @@ InMEET is packed with collaboration and moderation features designed to deliver 
 ## 📂 Project Structure
 
 ```text
-InMEET/
+PULSE/
 ├── backend/
 │   ├── config/          # Database connector & Cloudinary API configuration.
 │   ├── controllers/     # Controller logic (authentication, meetings, messages, uploads).
@@ -128,7 +128,7 @@ InMEET/
 
 ## 🛰️ Architecture & Signaling Flow
 
-InMEET implements a fully decentralized **peer-to-peer Mesh Topology** for audio and video transmission. Socket.io serves as the orchestrator for exchanging peer configuration offers, answers, and candidates:
+PULSE implements a fully decentralized **peer-to-peer Mesh Topology** for audio and video transmission. Socket.io serves as the orchestrator for exchanging peer configuration offers, answers, and candidates:
 
 ```mermaid
 sequenceDiagram

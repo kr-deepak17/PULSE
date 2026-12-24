@@ -40,7 +40,7 @@ app.use('/api/notifications', require('./routes/notificationRoutes'));
 
 // Basic Healthcheck API
 app.get('/api/health', (req, res) => {
-  res.json({ success: true, message: 'InMEET Backend API is running smoothly.' });
+  res.json({ success: true, message: 'PULSE Backend API is running smoothly.' });
 });
 
 // Serve built frontend when available so the full app runs on port 5001
@@ -62,7 +62,7 @@ if (fs.existsSync(path.join(frontendDistPath, 'index.html'))) {
   });
 } else {
   app.get('/', (req, res) => {
-    res.json({ success: true, message: 'InMEET Backend API is running smoothly.' });
+    res.json({ success: true, message: 'PULSE Backend API is running smoothly.' });
   });
 }
 

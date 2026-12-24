@@ -902,7 +902,7 @@ const MeetingRoom = () => {
         document.body.appendChild(a);
         a.style = 'display: none';
         a.href = url;
-        a.download = `InMEET_Meeting_${meetingId}_${new Date().toISOString().slice(0, 10)}.webm`;
+        a.download = `PULSE_Meeting_${meetingId}_${new Date().toISOString().slice(0, 10)}.webm`;
         a.click();
         window.URL.revokeObjectURL(url);
         document.body.removeChild(a);
@@ -1059,7 +1059,7 @@ const MeetingRoom = () => {
     setGeneratingNotes(true);
     setTimeout(() => {
       setAiNotes(`
-=== InMEET AI TRANSCRIPT SUMMARY ===
+=== PULSE AI TRANSCRIPT SUMMARY ===
 Meeting ID: ${meetingId}
 Time: ${new Date().toLocaleDateString()}
 
@@ -1083,7 +1083,7 @@ Action Items:
     if (!captionsActive) {
       // Mock captions addition every few seconds
       const sampleCaptions = [
-        "Welcome to InMEET collaboration platform.",
+        "Welcome to PULSE collaboration platform.",
         "Please feel free to share your whiteboard sketches.",
         "Let's review the sprint board next."
       ];
@@ -1173,7 +1173,7 @@ Action Items:
                   {copied ? <Check className="w-3.5 h-3.5 text-green-500 animate-pulse" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
-              <span className="text-[10px] text-slate-500 mt-0.5">InMEET Conference</span>
+              <span className="text-[10px] text-slate-500 mt-0.5">PULSE Conference</span>
             </div>
           </div>
 
@@ -1813,7 +1813,7 @@ Action Items:
             </h3>
             
             <div className="space-y-4 text-xs">
-              <p className="text-slate-500 dark:text-slate-400">Share the credentials below to invite peers to this InMEET conference.</p>
+              <p className="text-slate-500 dark:text-slate-400">Share the credentials below to invite peers to this PULSE conference.</p>
               
               {/* Meeting Code Box */}
               <div className="p-4 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-850 rounded-2xl space-y-2">
@@ -1855,7 +1855,7 @@ Action Items:
                 <div className="grid grid-cols-3 gap-2">
                   {/* WhatsApp */}
                   <a
-                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Join my InMEET video call:\n${window.location.origin}/meeting/${meetingId}\nMeeting ID: ${meetingId}`)}`}
+                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Join my PULSE video call:\n${window.location.origin}/meeting/${meetingId}\nMeeting ID: ${meetingId}`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="py-2.5 px-3 bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 border border-emerald-200 dark:border-emerald-900 rounded-xl text-center font-semibold text-emerald-600 dark:text-emerald-450 transition flex items-center justify-center gap-1.5"
@@ -1865,7 +1865,7 @@ Action Items:
                   
                   {/* Telegram */}
                   <a
-                    href={`https://t.me/share/url?url=${encodeURIComponent(window.location.origin + `/meeting/${meetingId}`)}&text=${encodeURIComponent(`Join my InMEET video call!`)}`}
+                    href={`https://t.me/share/url?url=${encodeURIComponent(window.location.origin + `/meeting/${meetingId}`)}&text=${encodeURIComponent(`Join my PULSE video call!`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="py-2.5 px-3 bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 dark:hover:bg-sky-900/40 border border-sky-200 dark:border-sky-900 rounded-xl text-center font-semibold text-sky-600 dark:text-sky-450 transition flex items-center justify-center gap-1.5"
@@ -1879,12 +1879,12 @@ Action Items:
                       const inviteUrl = window.location.origin + `/meeting/${meetingId}`;
                       if (navigator.share) {
                         navigator.share({
-                          title: 'InMEET Conference',
-                          text: `Join my InMEET video call:\nDirect Link: ${inviteUrl}\nMeeting ID: ${meetingId}`,
+                          title: 'PULSE Conference',
+                          text: `Join my PULSE video call:\nDirect Link: ${inviteUrl}\nMeeting ID: ${meetingId}`,
                           url: inviteUrl
                         }).catch(err => console.log('Error sharing:', err));
                       } else {
-                        const text = `Join my InMEET video call:\nDirect Link: ${inviteUrl}\nMeeting ID: ${meetingId}`;
+                        const text = `Join my PULSE video call:\nDirect Link: ${inviteUrl}\nMeeting ID: ${meetingId}`;
                         navigator.clipboard.writeText(text);
                         setCopied(true);
                         setTimeout(() => setCopied(false), 2000);
@@ -1900,7 +1900,7 @@ Action Items:
               {/* Copy Invitation Button */}
               <button
                 onClick={() => {
-                  const text = `Join my InMEET video call:\nDirect Link: ${window.location.origin}/meeting/${meetingId}\nMeeting ID: ${meetingId}`;
+                  const text = `Join my PULSE video call:\nDirect Link: ${window.location.origin}/meeting/${meetingId}\nMeeting ID: ${meetingId}`;
                   navigator.clipboard.writeText(text);
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);

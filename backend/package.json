@@ -1,7 +1,7 @@
 {
-  "name": "inmeet-backend",
+  "name": "pulse-backend",
   "version": "1.0.0",
-  "description": "Backend services for InMEET real-time communication platform",
+  "description": "Backend services for PULSE real-time communication platform",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

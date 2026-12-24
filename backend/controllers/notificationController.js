@@ -19,7 +19,7 @@ const getNotifications = async (req, res) => {
               profileImage: 'https://ui-avatars.com/api/?name=System+Admin',
             },
             type: 'alert',
-            message: 'Welcome! InMEET is running in offline demo mode. You can test all communication features live!',
+            message: 'Welcome! PULSE is running in offline demo mode. You can test all communication features live!',
             isRead: false,
             createdAt: new Date(),
           }

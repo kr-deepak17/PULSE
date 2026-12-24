@@ -73,13 +73,13 @@ const InstallPwaBanner = () => {
       <div className="flex items-start gap-3.5">
         <img
           src="/pwa-192x192.png"
-          alt="InMEET Logo"
+          alt="PULSE Logo"
           className="w-12 h-12 rounded-xl border border-primary-300 dark:border-primary-800 object-cover shrink-0 shadow-md"
         />
 
         <div className="flex-1 min-w-0 pr-4">
           <div className="flex items-center gap-1.5">
-            <h4 className="text-xs font-bold text-slate-900 dark:text-white tracking-wide">Install InMEET App</h4>
+            <h4 className="text-xs font-bold text-slate-900 dark:text-white tracking-wide">Install PULSE App</h4>
             <span className="px-1.5 py-0.5 text-[9px] font-extrabold bg-primary-100 dark:bg-primary-950 text-primary-600 dark:text-primary-400 rounded-md border border-primary-200 dark:border-primary-900">
               PWA
             </span>
@@ -87,7 +87,7 @@ const InstallPwaBanner = () => {
 
           <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-snug">
             {isIOS
-              ? "Install InMEET on your iPhone/iPad: tap the Share icon below and select 'Add to Home Screen'."
+              ? "Install PULSE on your iPhone/iPad: tap the Share icon below and select 'Add to Home Screen'."
               : "Get the fast, full-screen mobile app experience on your phone."}
           </p>
 

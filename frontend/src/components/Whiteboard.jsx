@@ -133,8 +133,8 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   const lastMoveEmitRef = useRef(0);
   const strokesRef = useRef([]);
   const undoStackRef = useRef([]); // [{ kind: 'stroke', strokeId } | { kind: 'move', strokeId, prevSegments } | { kind: 'clear-mine' | 'clear-all', strokes }]
-  const storageKey = `inmeet-whiteboard-v2-${meetingId || 'default'}`;
-  const undoStorageKey = `inmeet-whiteboard-undo-v1-${meetingId || 'default'}-${myUserId}`;
+  const storageKey = `pulse-whiteboard-v2-${meetingId || 'default'}`;
+  const undoStorageKey = `pulse-whiteboard-undo-v1-${meetingId || 'default'}-${myUserId}`;
 
   const saveUndoStackLocally = (stack) => {
     try {
@@ -927,7 +927,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       <div className="h-16 flex items-center justify-between px-4 bg-slate-950/80 backdrop-blur border-b border-slate-800 select-none z-10">
         <div className="flex items-center gap-2">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span className="text-xs font-bold tracking-wider text-slate-300 uppercase">InMEET Interactive Canvas</span>
+          <span className="text-xs font-bold tracking-wider text-slate-300 uppercase">PULSE Interactive Canvas</span>
         </div>
 
         {/* Colors & Brush controls */}

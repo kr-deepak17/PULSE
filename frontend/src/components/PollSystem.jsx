@@ -9,7 +9,7 @@ const PollSystem = ({ active, isHost, meetingId: propMeetingId }) => {
   const meetingId = propMeetingId || paramMeetingId;
   const { socket } = useSocket();
   const { user } = useAuth();
-  const storageKey = `inmeet-polls-${meetingId || 'default'}`;
+  const storageKey = `pulse-polls-${meetingId || 'default'}`;
 
   const savePollsLocally = (list) => {
     try {
