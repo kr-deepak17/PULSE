@@ -62,7 +62,7 @@ InMEET/
 ├── frontend/
 │   ├── src/
 │   │   ├── components/  # Core widgets (ChatPanel, ParticipantsList, PollSystem, Whiteboard, WaitingRoom).
-│   │   ├── context/     # Global React Contexts (AuthContext, SocketContext, ThemeContext)
+│   │   ├── context/     # Global React Contexts (AuthContext, SocketContext, ThemeContext).
 │   │   ├── pages/       # Layout pages (Home, Login, Register, Dashboard, MeetingRoom, Profile)
 │   │   ├── App.jsx      # Navigation routing and layout definitions
 │   │   └── main.jsx     # Virtual DOM mount point
