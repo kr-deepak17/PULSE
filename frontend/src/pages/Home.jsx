@@ -32,6 +32,8 @@ const Home = () => {
   const { token } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [introDone, setIntroDone] = useState(false);
+  const [activeRail, setActiveRail] = useState(0);
+  const [themeSpin, setThemeSpin] = useState(false);
   const [roomCode, setRoomCode] = useState('');
   const [topRoomCode, setTopRoomCode] = useState('');
   const [creatingMeeting, setCreatingMeeting] = useState(false);
@@ -124,13 +126,27 @@ const Home = () => {
     }
   };
 
-  const scrollToFeatures = () => {
+  const scrollToFeatureStep = (stepIdx) => {
     const el = document.getElementById('pulse-features');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    if (!el) return;
+    const totalScrollable = el.offsetHeight - window.innerHeight;
+    if (totalScrollable <= 0) {
+      el.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    const sectionTop = el.getBoundingClientRect().top + window.scrollY;
+    const target = sectionTop + ((stepIdx + 0.12) / 5) * totalScrollable;
+    window.scrollTo({ top: target, behavior: 'smooth' });
+  };
+
+  const handleThemeToggle = () => {
+    setThemeSpin(true);
+    toggleTheme();
+    setTimeout(() => setThemeSpin(false), 500);
   };
 
   return (
-    <div className="min-h-screen bg-[#dfe5f5] dark:bg-[#080d1a] text-[#262544] dark:text-slate-100 flex flex-col selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-[#11172a] overflow-x-hidden transition-colors duration-700">
+    <div className="min-h-screen bg-[#dfe5f5] dark:bg-[#080d1a] text-[#262544] dark:text-slate-100 flex flex-col selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-[#11172a] overflow-x-clip transition-colors duration-700">
       <PulseIntroLoader onComplete={() => setIntroDone(true)} />
 
       {/* Full-bleed Twilight / Night Hero Canvas */}
@@ -178,8 +194,9 @@ const Home = () => {
 
         {/* Interactive 3D Rotating Globe with Laptop Hub Nodes (drag to spin in place!) */}
         <div
-          className={`hidden md:block absolute right-0 lg:right-[1%] xl:right-[3%] top-[47%] -translate-y-1/2 w-[54vw] max-w-[680px] h-[54vw] max-h-[680px] z-[5] transition-all duration-1000 ease-out ${
-            introDone ? 'opacity-100 scale-100' : 'opacity-0 scale-90'
+          data-pulse-globe
+          className={`hidden md:block absolute right-0 lg:right-[1%] xl:right-[3%] top-[47%] -translate-y-1/2 w-[54vw] max-w-[680px] h-[54vw] max-h-[680px] z-[5] transition-opacity duration-700 ease-out ${
+            introDone ? 'opacity-100' : 'opacity-0'
           }`}
         >
           <InteractiveGlobe className="w-full h-full" />
@@ -305,68 +322,126 @@ const Home = () => {
 
         {/* Main Hero Composition */}
         <div className="relative z-10 max-w-7xl mx-auto w-full flex-1 flex items-center py-8 pointer-events-none">
-          {/* Left Floating Vertical Icon Rail */}
-          <aside className="hidden lg:flex flex-col items-center gap-2 frost-pill py-3 px-2 rounded-full mr-8 self-center pointer-events-auto">
-            <button
-              type="button"
-              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-              className="w-10 h-10 rounded-full bg-white dark:bg-white/15 text-[#262544] dark:text-white shadow-md flex items-center justify-center transition"
-              title="Home"
-            >
-              <HomeIcon className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate(token ? '/dashboard' : '/login')}
-              className="w-10 h-10 rounded-full text-[#4a4c73] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 flex items-center justify-center transition"
-              title="Meetings"
-            >
-              <Video className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={scrollToFeatures}
-              className="w-10 h-10 rounded-full text-[#4a4c73] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 flex items-center justify-center transition"
-              title="Whiteboard"
-            >
-              <Clipboard className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={scrollToFeatures}
-              className="w-10 h-10 rounded-full text-[#4a4c73] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 flex items-center justify-center transition"
-              title="Polls"
-            >
-              <BarChart2 className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={scrollToFeatures}
-              className="w-10 h-10 rounded-full text-[#4a4c73] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 flex items-center justify-center transition"
-              title="Shared Files"
-            >
-              <FileText className="w-4 h-4" />
-            </button>
+          {/* Left Floating Vertical Icon Rail with springy sliding pill & distinct actions */}
+          <aside className="hidden lg:flex flex-col items-center gap-2 frost-pill py-3 px-2 rounded-full lg:ml-14 mr-8 self-center pointer-events-auto">
+            {/* Top 5 Navigation Buttons with shared animated sliding active pill */}
+            <div className="relative flex flex-col items-center gap-2">
+              <span
+                aria-hidden="true"
+                style={{
+                  transform: `translateY(${activeRail * 48}px)`,
+                  transition: 'transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)',
+                }}
+                className="pointer-events-none absolute top-0 left-0 w-10 h-10 rounded-full bg-white dark:bg-amber-400/20 dark:ring-1 dark:ring-amber-300/45 shadow-md dark:shadow-[0_0_20px_rgba(251,191,36,0.28)]"
+              />
+
+              {[
+                {
+                  label: 'Home',
+                  tip: 'Home',
+                  icon: HomeIcon,
+                  action: () => {
+                    setActiveRail(0);
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  },
+                },
+                {
+                  label: 'HD Video Call',
+                  tip: 'Video',
+                  icon: Video,
+                  action: () => {
+                    setActiveRail(1);
+                    setTimeout(() => scrollToFeatureStep(0), 110);
+                  },
+                },
+                {
+                  label: 'Collaborative Canvas',
+                  tip: 'Canvas',
+                  icon: Clipboard,
+                  action: () => {
+                    setActiveRail(2);
+                    setTimeout(() => scrollToFeatureStep(1), 110);
+                  },
+                },
+                {
+                  label: 'Live Polls',
+                  tip: 'Polls',
+                  icon: BarChart2,
+                  action: () => {
+                    setActiveRail(3);
+                    setTimeout(() => scrollToFeatureStep(2), 110);
+                  },
+                },
+                {
+                  label: 'File Sharing',
+                  tip: 'Files',
+                  icon: FileText,
+                  action: () => {
+                    setActiveRail(4);
+                    setTimeout(() => scrollToFeatureStep(3), 110);
+                  },
+                },
+              ].map((item, idx) => {
+                const Icon = item.icon;
+                const isActive = activeRail === idx;
+                return (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={item.action}
+                    className={`group relative z-10 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${
+                      isActive
+                        ? 'text-[#262544] dark:text-amber-300 scale-105'
+                        : 'text-[#4a4c73] dark:text-slate-300 hover:text-[#262544] dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/[0.06]'
+                    }`}
+                    aria-label={item.label}
+                  >
+                    <Icon className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
+                    {/* Sliding hover tooltip pill (left side, short 1-word label so it never clips) */}
+                    <span className="pointer-events-none absolute right-11 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-[#1a1932] dark:bg-amber-400 text-white dark:text-[#0b1120] shadow-lg opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200">
+                      {item.tip}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
             <span className="w-6 h-px bg-[#262544]/10 dark:bg-white/15 my-1" />
+
+            {/* Settings button (rotates gear on hover) */}
             <button
               type="button"
               onClick={() => navigate(token ? '/profile' : '/login')}
-              className="w-10 h-10 rounded-full text-[#4a4c73] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-white/10 flex items-center justify-center transition"
-              title="Profile & Settings"
+              className="group relative w-10 h-10 rounded-full text-[#4a4c73] dark:text-slate-300 hover:text-[#262544] dark:hover:text-white hover:bg-white/80 dark:hover:bg-white/10 flex items-center justify-center transition-all duration-200 active:scale-90"
+              aria-label="Profile & Settings"
             >
-              <Settings className="w-4 h-4" />
+              <Settings className="w-4 h-4 transition-transform duration-500 group-hover:rotate-90" />
+              <span className="pointer-events-none absolute right-11 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-[#1a1932] dark:bg-amber-400 text-white dark:text-[#0b1120] shadow-lg opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200">
+                Settings
+              </span>
             </button>
+
+            {/* Day / Night toggle (smooth spin morph) */}
             <button
               type="button"
-              onClick={toggleTheme}
-              className={`w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 ${
+              onClick={handleThemeToggle}
+              className={`group relative w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 active:scale-90 ${
                 isDark
                   ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40 shadow-[0_0_18px_rgba(251,191,36,0.35)] hover:bg-amber-400/30'
                   : 'text-[#4a4c73] hover:bg-white/80'
               }`}
-              title={isDark ? 'Switch to Day' : 'Switch to Night'}
+              aria-label={isDark ? 'Switch to Day' : 'Switch to Night'}
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              <span
+                className={`inline-flex transition-transform duration-500 ${
+                  themeSpin ? 'rotate-[360deg] scale-110' : 'rotate-0 scale-100'
+                }`}
+              >
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </span>
+              <span className="pointer-events-none absolute right-11 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-[#1a1932] dark:bg-amber-400 text-white dark:text-[#0b1120] shadow-lg opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200">
+                {isDark ? 'Day' : 'Night'}
+              </span>
             </button>
           </aside>
 
@@ -384,16 +459,16 @@ const Home = () => {
               </div>
 
               <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.1] drop-shadow-[0_4px_24px_rgba(32,34,64,0.3)] dark:drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)]">
-                GOOGLE MEET?
+                MEET TOGETHER.
                 <br />
-                CHECK YOUR{' '}
+                LIVE ON{' '}
                 <span className="text-amber-300 dark:text-amber-400 dark:drop-shadow-[0_0_24px_rgba(251,191,36,0.35)]">
                   PULSE!
                 </span>
               </h1>
 
               <p className="text-white/90 dark:text-slate-200/90 text-sm sm:text-base leading-relaxed max-w-md drop-shadow-sm transition-colors duration-500">
-                Crystal-clear video calls, synced whiteboards, live polls, and secure file sharing crafted in one calm workspace.
+                Crystal-clear video calls, collaborative canvas, live polls, and secure file sharing crafted in one calm workspace.
               </p>
             </div>
 
@@ -453,7 +528,7 @@ const Home = () => {
                   </div>
                   <div className="text-right">
                     <div className="text-lg font-extrabold text-[#232240] dark:text-white leading-none transition-colors duration-500">
-                      HD P2P
+                      HD Video
                     </div>
                     <div className="text-[11px] font-medium text-[#6f7293] dark:text-slate-300 mt-0.5 transition-colors duration-500">
                       Synced &amp; Secured
