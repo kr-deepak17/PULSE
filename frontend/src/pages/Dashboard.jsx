@@ -147,7 +147,7 @@ const Dashboard = () => {
       <header className="sticky top-0 z-30 border-b border-[#1a1932]/12 dark:border-white/10 bg-[#e7eaf6]/80 dark:bg-[#070c18]/80 backdrop-blur-xl transition-colors duration-700">
         <div className="max-w-7xl mx-auto w-full px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3 flex-shrink-0 group">
-            <span className="w-8 h-8 bg-[#3d3969] dark:bg-amber-400 text-white dark:text-[#0c1324] flex items-center justify-center transition-transform group-hover:scale-105">
+            <span className="w-8 h-8 rounded-lg bg-[#3d3969] dark:bg-amber-400 text-white dark:text-[#0c1324] flex items-center justify-center transition-transform group-hover:scale-105">
               <Video className="w-4 h-4" />
             </span>
             <span className="text-sm font-black tracking-[0.12em] uppercase">PULSE</span>
@@ -165,13 +165,13 @@ const Dashboard = () => {
               <Bell className="w-4 h-4" />
               <span className="hidden md:inline">Inbox</span>
               {hasUnreadNotifications && (
-                <span className="w-1.5 h-1.5 bg-rose-500 animate-pulse shadow-[0_0_8px_rgba(244,63,94,0.9)]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse shadow-[0_0_8px_rgba(244,63,94,0.9)]" />
               )}
             </Link>
 
             <button
               onClick={toggleTheme}
-              className={`w-9 h-9 border transition-all duration-300 flex items-center justify-center ${
+              className={`w-9 h-9 rounded-lg border transition-all duration-300 flex items-center justify-center ${
                 isDark
                   ? 'border-amber-400/40 text-amber-300 hover:bg-amber-400/15'
                   : 'border-[#1a1932]/15 text-[#3d3969] hover:bg-white/60'
@@ -183,12 +183,12 @@ const Dashboard = () => {
 
             <Link
               to="/profile"
-              className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 border border-[#1a1932]/15 dark:border-white/15 hover:border-[#3d3969] dark:hover:border-amber-400/60 transition"
+              className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-lg border border-[#1a1932]/15 dark:border-white/15 hover:border-[#3d3969] dark:hover:border-amber-400/60 transition"
             >
               <img
                 src={user?.profileImage}
                 alt="User"
-                className="w-6 h-6 object-cover"
+                className="w-6 h-6 rounded-md object-cover"
               />
               <span className="font-mono text-[11px] font-bold uppercase tracking-wider hidden sm:inline">
                 {user?.fullName?.split(' ')[0]}
@@ -197,7 +197,7 @@ const Dashboard = () => {
 
             <button
               onClick={logout}
-              className="px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition flex items-center gap-1.5"
+              className="px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition flex items-center gap-1.5"
               title="Log Out"
             >
               <LogOut className="w-3.5 h-3.5" />
@@ -213,7 +213,7 @@ const Dashboard = () => {
         <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#1a1932]/15 dark:border-white/15">
           <div className="space-y-2">
             <div className="font-mono text-[11px] font-bold tracking-[0.24em] uppercase text-[#4f4b86] dark:text-amber-300 flex items-center gap-2">
-              <span className="w-1.5 h-1.5 bg-emerald-500 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               01 / Live Command Desk
             </div>
             <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.035em] leading-[1.05]">
@@ -223,7 +223,7 @@ const Dashboard = () => {
               </span>
             </h1>
             <p className="text-xs sm:text-sm text-[#585c7e] dark:text-slate-400">
-              Launch an encrypted room or jump straight into an active meeting code.
+              Start a private meeting room or jump straight in with a meeting code.
             </p>
           </div>
 
@@ -245,23 +245,23 @@ const Dashboard = () => {
           {/* Left 7 cols: Host/Join Console + Open Metric Strip */}
           <div className="lg:col-span-7 space-y-10">
             {errorMessage && (
-              <div className="p-3.5 border border-rose-500/50 bg-rose-500/10 flex items-center gap-2.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
+              <div className="p-3.5 rounded-xl border border-rose-500/50 bg-rose-500/10 flex items-center gap-2.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMessage}</span>
               </div>
             )}
 
-            {/* Open Sharp Action Split (divided purely by 1px hairline!) */}
-            <div className="grid grid-cols-1 md:grid-cols-2 border border-[#1a1932]/15 dark:border-white/15 bg-white/55 dark:bg-[#091022]/70 backdrop-blur-md divide-y md:divide-y-0 md:divide-x divide-[#1a1932]/15 dark:divide-white/15">
+            {/* Softly curved hairline Action Console */}
+            <div className="grid grid-cols-1 md:grid-cols-2 rounded-2xl overflow-hidden border border-[#1a1932]/15 dark:border-white/15 bg-white/55 dark:bg-[#091022]/70 backdrop-blur-md divide-y md:divide-y-0 md:divide-x divide-[#1a1932]/15 dark:divide-white/15">
               {/* Host a Meeting */}
               <div className="p-7 flex flex-col justify-between gap-8">
                 <div className="space-y-3">
                   <div className="font-mono text-[10px] font-bold tracking-[0.22em] uppercase text-[#4f4b86] dark:text-amber-300">
-                    01 / Create Room
+                    01 / Start Meeting Room
                   </div>
                   <h2 className="text-2xl font-bold tracking-tight">Host Instant Call</h2>
                   <p className="text-xs text-[#585c7e] dark:text-slate-400 leading-relaxed">
-                    Start a live WebRTC room with canvas, polls, and direct file share — zero 60-min limit.
+                    Start a live meeting room with canvas, polls, and direct file share — zero 60-min limit.
                   </p>
                 </div>
 
@@ -270,7 +270,7 @@ const Dashboard = () => {
                     type="button"
                     onClick={() => handleCreateMeeting(true)}
                     disabled={loadingAction}
-                    className="w-full py-3.5 bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-2 disabled:opacity-60"
+                    className="w-full py-3.5 rounded-xl bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <Plus className="w-4 h-4" />
                     {loadingAction ? 'Initializing...' : 'Start Meeting Now'}
@@ -279,7 +279,7 @@ const Dashboard = () => {
                     type="button"
                     onClick={() => handleCreateMeeting(false)}
                     disabled={loadingAction}
-                    className="w-full py-3 border border-[#1a1932]/20 dark:border-white/15 hover:border-[#3d3969] dark:hover:border-amber-400 font-mono text-[11px] font-bold uppercase tracking-wider transition flex items-center justify-center gap-2 disabled:opacity-60"
+                    className="w-full py-3 rounded-xl border border-[#1a1932]/20 dark:border-white/15 hover:border-[#3d3969] dark:hover:border-amber-400 font-mono text-[11px] font-bold uppercase tracking-wider transition flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <Link2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     Create Link for Later
@@ -293,7 +293,7 @@ const Dashboard = () => {
                   <div className="font-mono text-[10px] font-bold tracking-[0.22em] uppercase text-[#4f4b86] dark:text-sky-300">
                     02 / Enter Code
                   </div>
-                  <h2 className="text-2xl font-bold tracking-tight">Join Active Room</h2>
+                  <h2 className="text-2xl font-bold tracking-tight">Join Meeting Room</h2>
                   <p className="text-xs text-[#585c7e] dark:text-slate-400 leading-relaxed">
                     Paste your meeting code or room link to drop right into the waiting room or call.
                   </p>
@@ -313,9 +313,9 @@ const Dashboard = () => {
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-3.5 bg-[#1a1932] hover:bg-[#3d3969] dark:bg-white/10 dark:hover:bg-amber-400 text-white dark:hover:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-2"
+                    className="w-full py-3.5 rounded-xl bg-[#1a1932] hover:bg-[#3d3969] dark:bg-white/10 dark:hover:bg-amber-400 text-white dark:hover:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-2"
                   >
-                    Enter Room
+                    Enter Meeting Room
                     <ArrowUpRight className="w-4 h-4" />
                   </button>
                 </form>
@@ -348,7 +348,7 @@ const Dashboard = () => {
                 <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em]">
                   Activity Ledger
                 </span>
-                <span className="w-1.5 h-1.5 bg-emerald-500 animate-pulse" />
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               </div>
               <span className="font-mono text-[10px] uppercase tracking-wider text-[#5e6284] dark:text-slate-400">
                 Live Sync
@@ -387,7 +387,7 @@ const Dashboard = () => {
                   return (
                     <div
                       key={m._id}
-                      className="py-4 flex items-center justify-between gap-3 hover:bg-black/[0.025] dark:hover:bg-white/[0.03] px-2 -mx-2 transition"
+                      className="py-4 rounded-xl flex items-center justify-between gap-3 hover:bg-black/[0.025] dark:hover:bg-white/[0.03] px-2 -mx-2 transition"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2">
@@ -417,7 +417,7 @@ const Dashboard = () => {
                         <button
                           onClick={() => navigate(`/meeting/${m.meetingId}`)}
                           title="Rejoin meeting"
-                          className="font-mono text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 border border-[#1a1932]/20 dark:border-amber-400/40 text-[#3d3969] dark:text-amber-300 hover:bg-[#3d3969] dark:hover:bg-amber-400 hover:text-white dark:hover:text-[#0c1324] transition flex items-center gap-1 shrink-0"
+                          className="font-mono text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg border border-[#1a1932]/20 dark:border-amber-400/40 text-[#3d3969] dark:text-amber-300 hover:bg-[#3d3969] dark:hover:bg-amber-400 hover:text-white dark:hover:text-[#0c1324] transition flex items-center gap-1 shrink-0"
                         >
                           Join
                           <ArrowUpRight className="w-3 h-3" />
@@ -435,23 +435,23 @@ const Dashboard = () => {
       {/* Sharp Editorial Share Modal */}
       {showShareModal && createdMeeting && (
         <div className="fixed inset-0 bg-[#050914]/75 backdrop-blur-md z-50 flex items-center justify-center p-6 animate-fade-slide">
-          <div className="max-w-md w-full border border-[#1a1932]/20 dark:border-white/20 bg-white dark:bg-[#091022] p-7 relative space-y-5 shadow-2xl">
+          <div className="max-w-md w-full rounded-2xl border border-[#1a1932]/20 dark:border-white/20 bg-white dark:bg-[#091022] p-7 relative space-y-5 shadow-2xl">
             <button
               type="button"
               onClick={() => setShowShareModal(false)}
-              className="absolute top-5 right-5 w-8 h-8 border border-[#1a1932]/15 dark:border-white/15 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition"
+              className="absolute top-5 right-5 w-8 h-8 rounded-lg border border-[#1a1932]/15 dark:border-white/15 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition"
             >
               <X className="w-4 h-4" />
             </button>
 
             <div className="space-y-1">
               <div className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#3d3969] dark:text-amber-400">
-                Room Ready
+                Meeting Room Ready
               </div>
               <h3 className="text-xl font-bold tracking-tight">Meeting Link Created</h3>
             </div>
 
-            <div className="p-4 bg-[#f3f5fc] dark:bg-[#050914] border border-[#1a1932]/15 dark:border-white/15 flex items-center justify-between gap-3">
+            <div className="p-4 rounded-xl bg-[#f3f5fc] dark:bg-[#050914] border border-[#1a1932]/15 dark:border-white/15 flex items-center justify-between gap-3">
               <span className="text-[11px] font-mono truncate select-all">{createdMeeting.inviteUrl}</span>
               <button
                 type="button"
@@ -472,7 +472,7 @@ const Dashboard = () => {
                 href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Join my PULSE video call:\n${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="py-2.5 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 text-center transition"
+                className="py-2.5 rounded-lg border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 text-center transition"
               >
                 WhatsApp
               </a>
@@ -480,7 +480,7 @@ const Dashboard = () => {
                 href={`https://t.me/share/url?url=${encodeURIComponent(createdMeeting.inviteUrl)}&text=${encodeURIComponent('Join my PULSE video call!')}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="py-2.5 border border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 text-center transition"
+                className="py-2.5 rounded-lg border border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 text-center transition"
               >
                 Telegram
               </a>
@@ -499,7 +499,7 @@ const Dashboard = () => {
                     setTimeout(() => setCopied(false), 2000);
                   }
                 }}
-                className="py-2.5 border border-[#1a1932]/20 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/10 transition"
+                className="py-2.5 rounded-lg border border-[#1a1932]/20 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/10 transition"
               >
                 {navigator.share ? 'Share' : copied ? 'Copied' : 'Copy'}
               </button>
@@ -509,7 +509,7 @@ const Dashboard = () => {
               <button
                 type="button"
                 onClick={() => setShowShareModal(false)}
-                className="flex-1 py-3 border border-[#1a1932]/20 dark:border-white/15 font-mono text-[11px] font-bold uppercase tracking-wider hover:bg-black/5 dark:hover:bg-white/10 transition"
+                className="flex-1 py-3 rounded-xl border border-[#1a1932]/20 dark:border-white/15 font-mono text-[11px] font-bold uppercase tracking-wider hover:bg-black/5 dark:hover:bg-white/10 transition"
               >
                 Close
               </button>
@@ -519,7 +519,7 @@ const Dashboard = () => {
                   setShowShareModal(false);
                   navigate(`/meeting/${createdMeeting.meetingId}`);
                 }}
-                className="flex-1 py-3 bg-[#3d3969] dark:bg-amber-400 text-white dark:text-[#0c1324] font-mono text-[11px] font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5"
+                className="flex-1 py-3 rounded-xl bg-[#3d3969] dark:bg-amber-400 text-white dark:text-[#0c1324] font-mono text-[11px] font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5"
               >
                 Join Now
                 <ExternalLink className="w-3.5 h-3.5" />

@@ -76,7 +76,7 @@ const Notifications = () => {
           <button
             type="button"
             onClick={toggleTheme}
-            className={`w-9 h-9 border transition-all duration-300 flex items-center justify-center ${
+            className={`w-9 h-9 rounded-lg border transition-all duration-300 flex items-center justify-center ${
               isDark
                 ? 'border-amber-400/40 text-amber-300 hover:bg-amber-400/15'
                 : 'border-[#1a1932]/15 text-[#3d3969] hover:bg-white/60'
@@ -119,7 +119,7 @@ const Notifications = () => {
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#1a1932]/12 dark:divide-white/12 border-b border-[#1a1932]/12 dark:border-white/12">
+          <div className="space-y-3">
             {notifications.map((notif) => {
               const dateStr = new Date(notif.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' });
               const timeStr = new Date(notif.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -127,22 +127,28 @@ const Notifications = () => {
               return (
                 <div
                   key={notif._id}
-                  className={`py-5 flex items-center justify-between gap-4 px-3 -mx-3 transition ${
+                  className={`relative overflow-hidden py-4 px-5 rounded-xl flex items-center justify-between gap-4 border transition ${
                     notif.isRead
-                      ? 'opacity-55'
-                      : 'border-l-2 border-[#3d3969] dark:border-amber-400 bg-black/[0.02] dark:bg-amber-400/[0.04]'
+                      ? 'opacity-55 border-[#1a1932]/10 dark:border-white/[0.08] bg-transparent'
+                      : 'border-[#3d3969]/25 dark:border-amber-400/25 bg-black/[0.025] dark:bg-amber-400/[0.04]'
                   }`}
                 >
+                  {!notif.isRead && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 top-0 bottom-0 w-1 bg-[#3d3969] dark:bg-amber-400"
+                    />
+                  )}
                   <div className="flex items-center gap-4 min-w-0">
                     <div className="relative shrink-0">
                       {notif.sender ? (
                         <img
                           src={notif.sender.profileImage}
                           alt={notif.sender.fullName}
-                          className="w-10 h-10 object-cover border border-[#1a1932]/20 dark:border-white/20"
+                          className="w-10 h-10 rounded-xl object-cover border border-[#1a1932]/20 dark:border-white/20"
                         />
                       ) : (
-                        <div className="w-10 h-10 border border-[#1a1932]/15 dark:border-white/15 flex items-center justify-center">
+                        <div className="w-10 h-10 rounded-xl border border-[#1a1932]/15 dark:border-white/15 flex items-center justify-center">
                           {getIcon(notif.type)}
                         </div>
                       )}
@@ -161,7 +167,7 @@ const Notifications = () => {
                   {!notif.isRead && (
                     <button
                       onClick={() => handleMarkAsRead(notif._id)}
-                      className="font-mono text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 border border-[#1a1932]/20 dark:border-amber-400/40 text-[#3d3969] dark:text-amber-300 hover:bg-[#3d3969] dark:hover:bg-amber-400 hover:text-white dark:hover:text-[#0c1324] transition flex items-center gap-1.5 shrink-0"
+                      className="font-mono text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-lg border border-[#1a1932]/20 dark:border-amber-400/40 text-[#3d3969] dark:text-amber-300 hover:bg-[#3d3969] dark:hover:bg-amber-400 hover:text-white dark:hover:text-[#0c1324] transition flex items-center gap-1.5 shrink-0"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       Read

@@ -131,7 +131,7 @@ const Login = () => {
           <h1 className="text-4xl xl:text-5xl font-bold tracking-tight text-white leading-[1.08] drop-shadow-[0_4px_24px_rgba(32,34,64,0.32)] dark:drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)]">
             Step Back Into
             <br />
-            Your Calm Room.
+            Your Meeting Room.
           </h1>
 
           <p className="text-white/90 dark:text-slate-200/90 text-sm leading-relaxed drop-shadow-sm">
@@ -140,10 +140,10 @@ const Login = () => {
 
           <div className="grid grid-cols-2 gap-3 pt-2">
             {[
-              { title: 'HD Video Calls', desc: 'Low-latency WebRTC mesh' },
-              { title: 'Moveable Canvas', desc: 'Persisted vector sync' },
+              { title: 'HD Video Calls', desc: 'Crystal-clear HD video' },
+              { title: 'Collaborative Canvas', desc: 'Real-time shared canvas' },
               { title: 'Polls & Chat', desc: 'Real-time alerts' },
-              { title: 'Hardened Guard', desc: 'JWT socket auth' },
+              { title: 'Host Controls', desc: 'Private host-controlled access' },
             ].map((feat, idx) => (
               <div key={idx} className="frost-card-tinted p-3.5 rounded-2xl text-white">
                 <span className="font-bold text-[11px] block">{feat.title}</span>
@@ -163,7 +163,7 @@ const Login = () => {
               <Video className="w-6 h-6" />
             </Link>
             <h2 className="text-2xl font-bold tracking-tight text-[#232240] dark:text-white mt-1">Sign In</h2>
-            <p className="text-[#6f7293] dark:text-slate-300 text-xs">Enter your credentials to access PULSE rooms</p>
+            <p className="text-[#6f7293] dark:text-slate-300 text-xs">Enter your credentials to access PULSE meeting rooms</p>
           </div>
 
           {errorMsg && (

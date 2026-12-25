@@ -137,7 +137,7 @@ const Profile = () => {
           <button
             type="button"
             onClick={toggleTheme}
-            className={`w-9 h-9 border transition-all duration-300 flex items-center justify-center ${
+            className={`w-9 h-9 rounded-lg border transition-all duration-300 flex items-center justify-center ${
               isDark
                 ? 'border-amber-400/40 text-amber-300 hover:bg-amber-400/15'
                 : 'border-[#1a1932]/15 text-[#3d3969] hover:bg-white/60'
@@ -152,12 +152,12 @@ const Profile = () => {
       {/* Main Open Editorial Profile Layout */}
       <main className="flex-1 max-w-5xl mx-auto w-full px-5 sm:px-8 py-12 space-y-12 animate-fade-slide">
         {submitSuccess && (
-          <div className="p-4 border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-bold uppercase tracking-wider">
+          <div className="p-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-bold uppercase tracking-wider">
             ✓ {submitSuccess}
           </div>
         )}
         {submitError && (
-          <div className="p-4 border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 font-mono text-xs font-bold">
+          <div className="p-4 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 font-mono text-xs font-bold">
             {submitError}
           </div>
         )}
@@ -167,7 +167,7 @@ const Profile = () => {
           {!isEditing ? (
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-8">
               <div className="flex flex-col sm:flex-row items-start sm:items-center gap-7">
-                <div className="w-24 h-24 sm:w-28 sm:h-28 overflow-hidden border border-[#1a1932]/20 dark:border-amber-400/40 bg-[#0c1324] shrink-0">
+                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border border-[#1a1932]/20 dark:border-amber-400/40 bg-[#0c1324] shrink-0">
                   <img
                     src={user?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'}
                     alt={user?.fullName}
@@ -198,7 +198,7 @@ const Profile = () => {
 
               <button
                 onClick={handleStartEdit}
-                className="self-start md:self-end px-6 py-3 bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition flex items-center gap-2 shrink-0"
+                className="self-start md:self-end px-6 py-3 rounded-xl bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition flex items-center gap-2 shrink-0"
               >
                 <Edit3 className="w-3.5 h-3.5" />
                 Edit Profile
@@ -219,7 +219,7 @@ const Profile = () => {
                 <button
                   type="button"
                   onClick={() => setIsEditing(false)}
-                  className="px-4 py-2 border border-[#1a1932]/20 dark:border-white/15 font-mono text-[11px] font-bold uppercase tracking-wider hover:bg-black/5 dark:hover:bg-white/10 transition flex items-center gap-1.5"
+                  className="px-4 py-2 rounded-lg border border-[#1a1932]/20 dark:border-white/15 font-mono text-[11px] font-bold uppercase tracking-wider hover:bg-black/5 dark:hover:bg-white/10 transition flex items-center gap-1.5"
                 >
                   <X className="w-3.5 h-3.5" />
                   Cancel
@@ -227,7 +227,7 @@ const Profile = () => {
               </div>
 
               <div className="flex flex-col md:flex-row items-start gap-10">
-                <div className="relative group w-28 h-28 overflow-hidden border border-[#1a1932]/20 dark:border-amber-400/40 bg-[#0c1324] shrink-0">
+                <div className="relative group w-28 h-28 rounded-2xl overflow-hidden border border-[#1a1932]/20 dark:border-amber-400/40 bg-[#0c1324] shrink-0">
                   <img
                     src={previewUrl || 'https://ui-avatars.com/api/?name=User&background=3d3969&color=fff&size=200'}
                     alt="Preview"
@@ -300,14 +300,14 @@ const Profile = () => {
                     <button
                       type="button"
                       onClick={() => setIsEditing(false)}
-                      className="px-6 py-3 border border-[#1a1932]/20 dark:border-white/15 font-mono text-xs font-bold uppercase tracking-wider hover:bg-black/5 dark:hover:bg-white/10 transition"
+                      className="px-6 py-3 rounded-xl border border-[#1a1932]/20 dark:border-white/15 font-mono text-xs font-bold uppercase tracking-wider hover:bg-black/5 dark:hover:bg-white/10 transition"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
                       disabled={saving}
-                      className="flex items-center gap-2 px-7 py-3 bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition disabled:opacity-60"
+                      className="flex items-center gap-2 px-7 py-3 rounded-xl bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition disabled:opacity-60"
                     >
                       <Save className="w-3.5 h-3.5" />
                       {saving ? 'Saving...' : 'Save Changes'}
@@ -323,14 +323,14 @@ const Profile = () => {
         <section className="space-y-6">
           <div className="font-mono text-[11px] font-bold tracking-[0.24em] uppercase text-[#4f4b86] dark:text-amber-300 flex items-center gap-2">
             <BarChart2 className="w-4 h-4" />
-            Meeting Telemetry
+            Meeting Stats
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 border-y border-[#1a1932]/15 dark:border-white/15 divide-y sm:divide-y-0 sm:divide-x divide-[#1a1932]/15 dark:divide-white/15">
             {[
               { count: totalMeetings, label: 'Total Calls Logged', desc: 'All conference events', color: 'text-[#3d3969] dark:text-amber-400' },
-              { count: hostedMeetings, label: 'Meetings Hosted', desc: 'Rooms created by you', color: 'text-emerald-600 dark:text-emerald-400' },
-              { count: joinedMeetings, label: 'Meetings Joined', desc: 'Rooms joined by code', color: 'text-indigo-600 dark:text-sky-400' },
+              { count: hostedMeetings, label: 'Meetings Hosted', desc: 'Meeting rooms created by you', color: 'text-emerald-600 dark:text-emerald-400' },
+              { count: joinedMeetings, label: 'Meetings Joined', desc: 'Meeting rooms joined by code', color: 'text-indigo-600 dark:text-sky-400' },
             ].map((stat) => (
               <div key={stat.label} className="py-8 sm:px-8 first:sm:pl-0 last:sm:pr-0 space-y-1.5">
                 <div className={`font-mono text-5xl font-bold tracking-tight tabular-nums ${stat.color}`}>

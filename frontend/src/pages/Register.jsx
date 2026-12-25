@@ -168,15 +168,15 @@ const Register = () => {
           </h1>
 
           <p className="text-white/90 dark:text-slate-200/90 text-sm leading-relaxed drop-shadow-sm">
-            Host meetings with waiting room approvals, synced moveable canvas, persistent polls, and secure file sharing in seconds.
+            Host meetings with waiting room approvals, synced collaborative canvas, persistent polls, and secure file sharing in seconds.
           </p>
 
           <div className="grid grid-cols-2 gap-3 pt-2">
             {[
-              { title: 'HD Video Calls', desc: 'Low-latency WebRTC mesh' },
-              { title: 'Moveable Canvas', desc: 'Persisted vector sync' },
+              { title: 'HD Video Calls', desc: 'Crystal-clear HD video' },
+              { title: 'Collaborative Canvas', desc: 'Real-time shared canvas' },
               { title: 'Polls & Chat', desc: 'Real-time alerts' },
-              { title: 'Hardened Guard', desc: 'JWT socket auth' },
+              { title: 'Host Controls', desc: 'Private host-controlled access' },
             ].map((feat, idx) => (
               <div key={idx} className="frost-card-tinted p-3.5 rounded-2xl text-white">
                 <span className="font-bold text-[11px] block">{feat.title}</span>
