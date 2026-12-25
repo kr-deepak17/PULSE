@@ -5,9 +5,17 @@ import { useTheme } from '../context/ThemeContext';
 // but skips when returning to "/" via in-app React Router navigation.
 let introPlayedThisLoad = false;
 
+const FEATURES = [
+  ['MEETING', 'ROOM'],
+  ['COLLABORATIVE', 'CANVAS'],
+  ['LIVE', 'POLLS'],
+  ['FILE', 'SHARING'],
+];
+
 const PulseIntroLoader = ({ onComplete }) => {
   const { isDark } = useTheme();
   const canvasRef = useRef(null);
+  const bgRef = useRef(null);
   const [visible, setVisible] = useState(() => {
     if (introPlayedThisLoad) return false;
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -16,7 +24,7 @@ const PulseIntroLoader = ({ onComplete }) => {
     return true;
   });
   const [progress, setProgress] = useState(0);
-  const [exiting, setExiting] = useState(false);
+  const [morphing, setMorphing] = useState(false);
 
   useEffect(() => {
     if (!visible) {
@@ -54,87 +62,134 @@ const PulseIntroLoader = ({ onComplete }) => {
     resize();
     window.addEventListener('resize', resize);
 
-    // 3D particle swarm forming a converging orbital hyperspace tunnel -> sphere
-    const PARTICLE_COUNT = 320;
+    // 3D particle swarm forming a converging orbital sphere that morphs directly into InteractiveGlobe
+    const PARTICLE_COUNT = 380;
     const particles = Array.from({ length: PARTICLE_COUNT }, (_, i) => {
       const phi = Math.acos(1 - (2 * (i + 0.5)) / PARTICLE_COUNT);
       const theta = Math.PI * (1 + Math.sqrt(5)) * i;
-      const spread = 1.6 + (i % 7) * 0.28;
+      const spread = 1.55 + (i % 7) * 0.26;
       return {
         sx: Math.sin(phi) * Math.cos(theta),
         sy: Math.sin(phi) * Math.sin(theta),
         sz: Math.cos(phi),
         spread,
-        hue: i % 3 === 0 ? 'amber' : 'cyan',
-        size: 1.0 + (i % 3) * 0.6,
+        hue: i % 4 === 0 ? 'amber' : 'cyan',
+        size: 1.0 + (i % 3) * 0.55,
       };
     });
 
-    // 3 tilted 3D gyroscope rings
+    // 3 tilted 3D gyroscope rings that align & dissolve as the sphere lands on the globe
     const rings = [
       { tiltX: 1.05, tiltZ: 0.25, speed: 1.6, color: 'amber', scale: 1.0 },
       { tiltX: 0.55, tiltZ: -0.75, speed: -2.0, color: 'cyan', scale: 1.18 },
-      { tiltX: -0.85, tiltZ: 0.9, speed: 1.35, color: 'indigo', scale: 1.36 },
+      { tiltX: -0.85, tiltZ: 0.9, speed: 1.35, color: 'indigo', scale: 1.34 },
     ];
 
-    const DURATION_LOAD = 1500; // ms
-    const DURATION_EXIT = 650;  // ms
-    const TOTAL = DURATION_LOAD + DURATION_EXIT;
+    const DURATION_LOAD = 1550; // ms
+    const DURATION_MORPH = 950; // ms
+    const TOTAL = DURATION_LOAD + DURATION_MORPH;
     const startTime = performance.now();
-    let triggeredExit = false;
+    let triggeredMorph = false;
+    let targetRect = null;
 
     const easeOutExpo = (x) => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
-    const easeInCubic = (x) => x * x * x;
+    const easeInOutCubic = (x) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
+
+    const measureGlobe = () => {
+      const el = document.querySelector('[data-pulse-globe]');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width < 40 || r.height < 40) return null;
+      return {
+        cx: r.left + r.width * 0.5,
+        cy: r.top + r.height * 0.5,
+        // Match InteractiveGlobe's exact dot-matrix sphere radius (R = min(w, h) * 0.355)
+        radius: Math.min(r.width, r.height) * 0.355,
+      };
+    };
 
     const render = (now) => {
       const elapsed = now - startTime;
       const pLoad = Math.min(1, elapsed / DURATION_LOAD);
-      const pExit = elapsed > DURATION_LOAD ? Math.min(1, (elapsed - DURATION_LOAD) / DURATION_EXIT) : 0;
+      const pMorph = elapsed > DURATION_LOAD ? Math.min(1, (elapsed - DURATION_LOAD) / DURATION_MORPH) : 0;
 
       const pct = Math.min(100, Math.round(easeOutExpo(pLoad) * 100));
       setProgress(pct);
 
-      if (elapsed >= DURATION_LOAD && !triggeredExit) {
-        triggeredExit = true;
-        setExiting(true);
-        onComplete?.();
+      if (elapsed >= DURATION_LOAD && !triggeredMorph) {
+        triggeredMorph = true;
+        targetRect = measureGlobe();
+        setMorphing(true);
+        // Reveal homepage slightly after morph starts so the flying sphere glides cleanly over the rising hero
+        setTimeout(() => onComplete?.(), 260);
       }
 
       ctx.clearRect(0, 0, width, height);
 
-      const cx = width * 0.5;
-      const cy = height * 0.5;
-      const baseR = Math.min(width, height) * 0.21;
-      const warpOut = easeInCubic(pExit);
-      const radiusNow = baseR * (1 + warpOut * 4.2);
-      const rotY = elapsed * 0.0018 + warpOut * 1.4;
-      const rotX = 0.28 + Math.sin(elapsed * 0.001) * 0.14;
+      const morphEase = easeInOutCubic(pMorph);
+      const startCX = width * 0.5;
+      const startCY = height * 0.5;
+      const baseR = Math.min(width, height) * 0.2;
+
+      const cx = targetRect ? startCX + (targetRect.cx - startCX) * morphEase : startCX;
+      const cy = targetRect ? startCY + (targetRect.cy - startCY) * morphEase : startCY;
+      const radiusNow = targetRect
+        ? baseR + (targetRect.radius - baseR) * morphEase
+        : baseR * (1 + morphEase * 0.35);
+
+      // Fade the dark/twilight backdrop away so the real homepage appears behind the morphing sphere
+      if (bgRef.current) {
+        const bgAlpha = Math.max(0, 1 - Math.pow(pMorph, 0.85));
+        bgRef.current.style.opacity = String(bgAlpha);
+      }
+
+      // Cross-fade particles out only at the very end as they crystallize into the real InteractiveGlobe
+      const particleFade =
+        pMorph < 0.55 ? 1 : Math.max(0, 1 - (pMorph - 0.55) / 0.45);
+      // Rings pull tighter into the globe equator & fade smoothly during the second half
+      const ringFade = Math.max(0, 1 - pMorph * 1.15);
+
+      const rotY = elapsed * 0.0018 + morphEase * 1.1;
+      const rotX = 0.28 + Math.sin(elapsed * 0.001) * 0.12 * (1 - morphEase);
 
       const cosY = Math.cos(rotY);
       const sinY = Math.sin(rotY);
       const cosX = Math.cos(rotX);
       const sinX = Math.sin(rotX);
 
-      // Subtle central ambient pulse glow
-      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, baseR * (1.8 + warpOut * 2.5));
+      // Subtle central ambient pulse glow travelling with the morphing sphere
+      const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, radiusNow * 1.65);
+      const glowFade = Math.max(0, 1 - pMorph * 0.9);
       if (isDark) {
-        glow.addColorStop(0, `rgba(251, 191, 36, ${0.22 * (1 - warpOut)})`);
-        glow.addColorStop(0.45, `rgba(56, 189, 248, ${0.14 * (1 - warpOut)})`);
+        glow.addColorStop(0, `rgba(251, 191, 36, ${0.18 * glowFade})`);
+        glow.addColorStop(0.45, `rgba(56, 189, 248, ${0.14 * glowFade})`);
         glow.addColorStop(1, 'rgba(6, 11, 24, 0)');
       } else {
-        glow.addColorStop(0, `rgba(99, 102, 241, ${0.28 * (1 - warpOut)})`);
-        glow.addColorStop(0.5, `rgba(255, 255, 255, ${0.25 * (1 - warpOut)})`);
+        glow.addColorStop(0, `rgba(99, 102, 241, ${0.24 * glowFade})`);
+        glow.addColorStop(0.5, `rgba(255, 255, 255, ${0.22 * glowFade})`);
         glow.addColorStop(1, 'rgba(223, 229, 245, 0)');
       }
       ctx.fillStyle = glow;
       ctx.beginPath();
-      ctx.arc(cx, cy, baseR * (1.8 + warpOut * 2.5), 0, Math.PI * 2);
+      ctx.arc(cx, cy, radiusNow * 1.65, 0, Math.PI * 2);
       ctx.fill();
 
-      // 3D Converging Particle Sphere (hyperspace -> crisp globe -> blast past camera!)
+      // Subtle spherical rim halo that mimics InteractiveGlobe as morph lands
+      if (pMorph > 0.1) {
+        const rimAlpha = Math.sin(pMorph * Math.PI) * 0.35;
+        ctx.beginPath();
+        ctx.arc(cx, cy, radiusNow, 0, Math.PI * 2);
+        ctx.strokeStyle = isDark
+          ? `rgba(125, 211, 252, ${rimAlpha})`
+          : `rgba(255, 255, 255, ${rimAlpha * 1.2})`;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+
+      // 3D Converging Particle Sphere -> exact globe position & size
       const assemble = easeOutExpo(pLoad);
       for (const pt of particles) {
-        const distFactor = 1 + (1 - assemble) * pt.spread + warpOut * 3.8;
+        const distFactor = 1 + (1 - assemble) * pt.spread;
         const px = pt.sx * radiusNow * distFactor;
         const py = pt.sy * radiusNow * distFactor;
         const pz = pt.sz * radiusNow * distFactor;
@@ -144,71 +199,73 @@ const PulseIntroLoader = ({ onComplete }) => {
         const y2 = py * cosX - z1 * sinX;
         const z2 = py * sinX + z1 * cosX;
 
-        const fov = 620;
+        const fov = 720;
         const persp = fov / (fov + z2 + 120);
         const sx = cx + x1 * persp;
         const sy = cy + y2 * persp;
-        const alpha = Math.max(0.08, Math.min(0.95, persp * 0.85)) * (1 - warpOut);
+        const depthAlpha = Math.max(0.14, Math.min(0.95, (persp - 0.52) * 1.45));
+        const alpha = depthAlpha * particleFade;
+        if (alpha <= 0.01) continue;
 
         ctx.fillStyle = isDark
           ? pt.hue === 'amber'
             ? `rgba(251, 191, 36, ${alpha})`
-            : `rgba(125, 211, 252, ${alpha})`
+            : `rgba(147, 213, 255, ${alpha})`
           : pt.hue === 'amber'
           ? `rgba(61, 57, 105, ${alpha})`
           : `rgba(255, 255, 255, ${alpha})`;
 
-        const s = pt.size * persp * (1 + warpOut * 1.8);
+        const s = pt.size * persp * (1 + morphEase * 0.15);
         ctx.fillRect(sx - s * 0.5, sy - s * 0.5, s * 1.3, s * 1.3);
       }
 
-      // 3 Tilt-Gyroscope Orbital 3D Rings
-      for (const ring of rings) {
-        const r = radiusNow * ring.scale * (0.45 + assemble * 0.55);
-        const angle = elapsed * 0.0012 * ring.speed;
-        const steps = 64;
+      // 3 Tilt-Gyroscope Orbital 3D Rings (pull smoothly into the globe)
+      if (ringFade > 0.01) {
+        for (const ring of rings) {
+          const shrink = 1 - morphEase * 0.18;
+          const r = radiusNow * ring.scale * (0.45 + assemble * 0.55) * shrink;
+          const angle = elapsed * 0.0012 * ring.speed;
+          const steps = 64;
 
-        ctx.beginPath();
-        for (let i = 0; i <= steps; i++) {
-          const a = (i / steps) * Math.PI * 2;
-          let x = Math.cos(a) * r;
-          let y = 0;
-          let z = Math.sin(a) * r;
+          ctx.beginPath();
+          for (let i = 0; i <= steps; i++) {
+            const a = (i / steps) * Math.PI * 2;
+            let x = Math.cos(a) * r;
+            let y = 0;
+            let z = Math.sin(a) * r;
 
-          // Spin ring locally
-          const xr = x * Math.cos(angle) - z * Math.sin(angle);
-          const zr = x * Math.sin(angle) + z * Math.cos(angle);
-          x = xr; z = zr;
+            const xr = x * Math.cos(angle) - z * Math.sin(angle);
+            const zr = x * Math.sin(angle) + z * Math.cos(angle);
+            x = xr; z = zr;
 
-          // Tilt X
-          const yt = y * Math.cos(ring.tiltX) - z * Math.sin(ring.tiltX);
-          const zt = y * Math.sin(ring.tiltX) + z * Math.cos(ring.tiltX);
-          y = yt; z = zt;
+            const yt = y * Math.cos(ring.tiltX) - z * Math.sin(ring.tiltX);
+            const zt = y * Math.sin(ring.tiltX) + z * Math.cos(ring.tiltX);
+            y = yt; z = zt;
 
-          // Tilt Z
-          const xz = x * Math.cos(ring.tiltZ) - y * Math.sin(ring.tiltZ);
-          const yz = x * Math.sin(ring.tiltZ) + y * Math.cos(ring.tiltZ);
-          x = xz; y = yz;
+            const xz = x * Math.cos(ring.tiltZ) - y * Math.sin(ring.tiltZ);
+            const yz = x * Math.sin(ring.tiltZ) + y * Math.cos(ring.tiltZ);
+            x = xz; y = yz;
 
-          const persp = 620 / (620 + z + 120);
-          const sx = cx + x * persp;
-          const sy = cy + y * persp;
-          if (i === 0) ctx.moveTo(sx, sy);
-          else ctx.lineTo(sx, sy);
+            const persp = 720 / (720 + z + 120);
+            const sx = cx + x * persp;
+            const sy = cy + y * persp;
+            if (i === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+
+          const ringAlpha = (0.55 * assemble + 0.15) * ringFade;
+          ctx.strokeStyle = isDark
+            ? ring.color === 'amber'
+              ? `rgba(251, 191, 36, ${ringAlpha})`
+              : ring.color === 'cyan'
+              ? `rgba(125, 211, 252, ${ringAlpha * 0.85})`
+              : `rgba(139, 92, 246, ${ringAlpha * 0.7})`
+            : ring.color === 'amber'
+            ? `rgba(61, 57, 105, ${ringAlpha * 0.75})`
+            : `rgba(255, 255, 255, ${ringAlpha * 0.9})`;
+          ctx.lineWidth = ring.color === 'amber' ? 1.8 : 1.1;
+          ctx.stroke();
         }
-
-        const ringAlpha = (0.55 * assemble + 0.15) * (1 - warpOut);
-        ctx.strokeStyle = isDark
-          ? ring.color === 'amber'
-            ? `rgba(251, 191, 36, ${ringAlpha})`
-            : ring.color === 'cyan'
-            ? `rgba(125, 211, 252, ${ringAlpha * 0.85})`
-            : `rgba(139, 92, 246, ${ringAlpha * 0.7})`
-          : ring.color === 'amber'
-          ? `rgba(61, 57, 105, ${ringAlpha * 0.75})`
-          : `rgba(255, 255, 255, ${ringAlpha * 0.9})`;
-        ctx.lineWidth = ring.color === 'amber' ? 1.8 : 1.1;
-        ctx.stroke();
       }
 
       if (elapsed < TOTAL) {
@@ -231,28 +288,30 @@ const PulseIntroLoader = ({ onComplete }) => {
   if (!visible) return null;
 
   const statusText =
-    progress < 38
-      ? 'INITIALIZING 3D STAGE'
-      : progress < 78
-      ? 'SYNCING GLOBAL NODES'
-      : 'ROOM READY';
+    progress < 42
+      ? 'PREPARING WORKSPACE'
+      : progress < 80
+      ? 'CONNECTING MEETING ROOMS'
+      : 'MEETING ROOM READY';
 
   return (
-    <div
-      className={`fixed inset-0 z-[100] flex flex-col items-center justify-center transition-all duration-700 ease-out pointer-events-none ${
-        isDark ? 'bg-[#060b18]' : 'bg-[#7181bf]'
-      } ${exiting ? 'opacity-0 scale-110' : 'opacity-100 scale-100'}`}
-    >
-      {/* Full-screen 3D Canvas Vortex & Orbital Gyroscope Rings */}
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" />
-
-      {/* Center crisp PULSE wordmark & 3D entrance badge */}
+    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center pointer-events-none">
+      {/* Backdrop layer fades independently so the flying particle sphere glides cleanly over the homepage */}
       <div
-        className={`relative z-10 flex flex-col items-center gap-3 transition-all duration-500 ${
-          exiting ? 'scale-125 opacity-0' : 'scale-100 opacity-100'
+        ref={bgRef}
+        className={`absolute inset-0 ${isDark ? 'bg-[#060b18]' : 'bg-[#7181bf]'}`}
+      />
+
+      {/* Full-screen 3D Canvas Vortex -> Morphs into InteractiveGlobe */}
+      <canvas ref={canvasRef} className="relative z-10 w-full h-full" />
+
+      {/* Center crisp PULSE wordmark */}
+      <div
+        className={`absolute z-20 flex flex-col items-center gap-3 transition-all duration-400 ease-out ${
+          morphing ? 'opacity-0 scale-90 -translate-y-2' : 'opacity-100 scale-100 translate-y-0'
         }`}
       >
-        <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.34em] uppercase text-white/70 dark:text-amber-300/90">
+        <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.32em] uppercase text-white/80 dark:text-amber-300/95">
           <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
           {statusText}
         </div>
@@ -261,17 +320,34 @@ const PulseIntroLoader = ({ onComplete }) => {
         </div>
       </div>
 
-      {/* Bottom razor-sharp progress hairline & percentage */}
-      <div className="absolute bottom-10 inset-x-0 max-w-md mx-auto px-8 z-10 flex flex-col gap-2">
-        <div className="flex items-center justify-between font-mono text-[10px] font-bold tracking-[0.22em] text-white/75">
-          <span>WEBRTC · CANVAS · POLLS</span>
-          <span className="tabular-nums text-amber-300">{String(progress).padStart(2, '0')}%</span>
+      {/* Bottom razor-sharp progress hairline & 2-line feature labels */}
+      <div
+        className={`absolute bottom-8 sm:bottom-10 inset-x-0 max-w-xl mx-auto px-6 z-20 flex flex-col gap-3 transition-all duration-350 ease-out ${
+          morphing ? 'opacity-0 translate-y-3' : 'opacity-100 translate-y-0'
+        }`}
+      >
+        <div className="grid grid-cols-4 gap-4 items-end text-center">
+          {FEATURES.map(([top, bottom]) => (
+            <div
+              key={top}
+              className="flex flex-col font-mono text-[9px] sm:text-[10px] font-bold leading-[1.25] tracking-[0.16em] uppercase text-white/75"
+            >
+              <span>{top}</span>
+              <span className="text-white/50">{bottom}</span>
+            </div>
+          ))}
         </div>
-        <div className="w-full h-[2px] bg-white/15 overflow-hidden">
-          <div
-            className="h-full bg-gradient-to-r from-sky-300 via-white to-amber-400 transition-all duration-100"
-            style={{ width: `${progress}%` }}
-          />
+
+        <div className="flex items-center gap-3">
+          <div className="flex-1 h-[2px] bg-white/15 overflow-hidden">
+            <div
+              className="h-full bg-gradient-to-r from-sky-300 via-white to-amber-400 transition-all duration-100"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+          <span className="font-mono text-[10px] font-bold tracking-[0.2em] tabular-nums text-amber-300 shrink-0">
+            {String(progress).padStart(2, '0')}%
+          </span>
         </div>
       </div>
     </div>

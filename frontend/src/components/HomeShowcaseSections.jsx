@@ -43,19 +43,19 @@ const TABS = [
     id: 'video',
     num: '01',
     label: 'HD Video Call',
-    caption: 'Direct peer-to-peer WebRTC mesh · Screen share · Reactions · Zero 60-min cutoff.',
+    caption: 'Crystal-clear HD video calls · Screen share · Reactions · Zero 60-min cutoff.',
   },
   {
     id: 'canvas',
     num: '02',
-    label: 'Moveable Canvas',
+    label: 'Collaborative Canvas',
     caption: 'Grab & drag shapes · 1-step per-user undo · Live drawer indicator · Persisted.',
   },
   {
     id: 'polls',
     num: '03',
     label: 'Live Polls',
-    caption: 'Launch instant voting inside the room · Pulsing alerts · Synced across reconnects.',
+    caption: 'Launch instant voting inside the meeting room · Pulsing alerts · Synced across reconnects.',
   },
   {
     id: 'files',
@@ -67,7 +67,7 @@ const TABS = [
     id: 'guard',
     num: '05',
     label: 'Host Guard',
-    caption: 'Approve once · One-click Restrict, Block & Unblock · JWT-authenticated sockets.',
+    caption: 'Approve once · One-click Restrict, Block & Unblock · Private host-controlled access.',
   },
 ];
 
@@ -96,7 +96,7 @@ const DEMO_PARTICIPANTS = [
 
 const COMPARE_ROWS = [
   { num: '01', feature: 'Group call duration', meet: '60-minute cutoff', pulse: 'No timer cutoff' },
-  { num: '02', feature: 'Live whiteboard', meet: 'Jamboard discontinued', pulse: 'Moveable canvas + per-user undo' },
+  { num: '02', feature: 'Live whiteboard', meet: 'Jamboard discontinued', pulse: 'Collaborative canvas + per-user undo' },
   { num: '03', feature: 'Polls & alerts', meet: 'Paid add-on / extra tab', pulse: 'Built-in polls + unread beacon' },
   { num: '04', feature: 'File sharing', meet: '"Request access" links', pulse: 'Direct original-format download' },
   { num: '05', feature: 'Entry moderation', meet: 'Re-admit every rejoin', pulse: 'Approve once · Restrict · Block' },
@@ -104,15 +104,15 @@ const COMPARE_ROWS = [
 
 const STATS = [
   { value: '∞', label: 'Group call minutes', sub: 'No forced 60-min disconnect' },
-  { value: '05', label: 'Tools in one room', sub: 'Video · Canvas · Polls · Files · Guard' },
+  { value: '05', label: 'Tools in one meeting room', sub: 'Video · Canvas · Polls · Files · Guard' },
   { value: '00', label: 'Extensions required', sub: 'Runs natively in any browser' },
 ];
 
 const MARQUEE_ITEMS = [
-  'GOOGLE MEET?',
-  'CHECK YOUR PULSE!',
-  'HD WEBRTC CALLS',
-  'MOVEABLE CANVAS',
+  'MEET TOGETHER.',
+  'LIVE ON PULSE!',
+  'HD VIDEO CALLS',
+  'COLLABORATIVE CANVAS',
   'LIVE POLLS',
   'ZERO 60-MIN LIMIT',
   'DIRECT FILE SHARE',
@@ -121,11 +121,13 @@ const MARQUEE_ITEMS = [
 const HomeShowcaseSections = ({ token }) => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState(0);
-  const [userPicked, setUserPicked] = useState(false);
+  const trackRef = useRef(null);
+  const masterBarRef = useRef(null);
+  const barRefs = useRef([]);
 
-  // Live 3D mouse-tilt state for the borderless showcase viewport
+  // Live 3D mouse-tilt via direct DOM transform (ZERO React re-renders!)
   const stageRef = useRef(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
+  const sheenRef = useRef(null);
 
   // Interactive demo states
   const [demoMuted, setDemoMuted] = useState(false);
@@ -137,7 +139,7 @@ const HomeShowcaseSections = ({ token }) => {
   const [pollVotes, setPollVotes] = useState([28, 7, 3]);
   const [guestStatus, setGuestStatus] = useState('approved'); // 'approved' | 'restricted' | 'blocked'
 
-  const [sec2Ref, sec2Visible] = useScrollReveal(0.12);
+  const [sec2Ref, sec2Visible] = useScrollReveal(0.05);
   const [statsRef, statsVisible] = useScrollReveal(0.15);
   const [sec3Ref, sec3Visible] = useScrollReveal(0.12);
   const [ctaRef, ctaVisible] = useScrollReveal(0.15);
@@ -149,13 +151,78 @@ const HomeShowcaseSections = ({ token }) => {
     return () => clearInterval(sp);
   }, []);
 
+  // Ultra-smooth GPU scroll stepping: ZERO React re-renders per scroll frame!
+  // Only calls setActiveTab when the integer tab boundary (0..4) actually crosses.
   useEffect(() => {
-    if (userPicked || !sec2Visible) return;
-    const t = setInterval(() => {
-      setActiveTab((prev) => (prev + 1) % TABS.length);
-    }, 5500);
-    return () => clearInterval(t);
-  }, [userPicked, sec2Visible]);
+    let rafId = null;
+
+    const updateFromScroll = () => {
+      rafId = null;
+      const el = trackRef.current;
+      if (!el) return;
+
+      const rect = el.getBoundingClientRect();
+      const totalScrollable = rect.height - window.innerHeight;
+      if (totalScrollable <= 0) return;
+
+      const clamped = Math.max(0, Math.min(1, -rect.top / totalScrollable));
+      const scaled = clamped * TABS.length;
+      const nextTab = Math.min(TABS.length - 1, Math.floor(scaled));
+
+      // Update continuous master hairline directly on GPU compositor
+      if (masterBarRef.current) {
+        masterBarRef.current.style.transform = `scaleX(${clamped.toFixed(4)})`;
+      }
+
+      // Update each individual tab underline directly on GPU compositor
+      for (let i = 0; i < TABS.length; i++) {
+        const bar = barRefs.current[i];
+        if (!bar) continue;
+        const fill =
+          i < nextTab
+            ? 1
+            : i > nextTab
+            ? 0
+            : nextTab === TABS.length - 1 && clamped >= 0.99
+            ? 1
+            : Math.max(0, Math.min(1, scaled - i));
+        bar.style.transform = `scaleX(${fill.toFixed(4)})`;
+      }
+
+      setActiveTab((prev) => (prev === nextTab ? prev : nextTab));
+    };
+
+    const onScroll = () => {
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(updateFromScroll);
+      }
+    };
+
+    updateFromScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, []);
+
+  const scrollToTab = (idx) => {
+    const el = trackRef.current;
+    if (!el) {
+      setActiveTab(idx);
+      return;
+    }
+    const totalScrollable = el.offsetHeight - window.innerHeight;
+    if (totalScrollable <= 0) {
+      setActiveTab(idx);
+      return;
+    }
+    const sectionTop = el.getBoundingClientRect().top + window.scrollY;
+    const target = sectionTop + ((idx + 0.12) / TABS.length) * totalScrollable;
+    window.scrollTo({ top: target, behavior: 'smooth' });
+  };
 
   const handleStageMove = (e) => {
     const el = stageRef.current;
@@ -163,16 +230,20 @@ const HomeShowcaseSections = ({ token }) => {
     const rect = el.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width;
     const ny = (e.clientY - rect.top) / rect.height;
-    setTilt({
-      rx: (0.5 - ny) * 6.5,
-      ry: (nx - 0.5) * 7.5,
-      gx: nx * 100,
-      gy: ny * 100,
-    });
+    const rx = (0.5 - ny) * 4.5;
+    const ry = (nx - 0.5) * 5.5;
+    el.style.transition = 'transform 0.12s cubic-bezier(0.22,1,0.36,1)';
+    el.style.transform = `perspective(1500px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    if (sheenRef.current) {
+      sheenRef.current.style.background = `radial-gradient(520px circle at ${(nx * 100).toFixed(1)}% ${(ny * 100).toFixed(1)}%, rgba(251,191,36,0.12), transparent 60%)`;
+    }
   };
 
   const handleStageLeave = () => {
-    setTilt({ rx: 0, ry: 0, gx: 50, gy: 50 });
+    if (stageRef.current) {
+      stageRef.current.style.transition = 'transform 0.55s cubic-bezier(0.22,1,0.36,1)';
+      stageRef.current.style.transform = 'perspective(1500px) rotateX(0deg) rotateY(0deg)';
+    }
   };
 
   const handleVote = (idx) => {
@@ -192,107 +263,125 @@ const HomeShowcaseSections = ({ token }) => {
   return (
     <>
       {/* ====================================================================
-          PAGE 2: OPEN EDITORIAL 3D PERSPECTIVE STAGE (Zero Rounded Card Soup!)
+          PAGE 2: STICKY SCROLL-STEPPED 3D STAGE (Steps 01 → 05 on scroll!)
           ==================================================================== */}
       <section
         id="pulse-features"
-        className="relative min-h-screen flex flex-col justify-center py-24 px-5 sm:px-8 lg:px-12 overflow-hidden bg-[#ebeef8] dark:bg-[#070c18] text-[#1a1932] dark:text-white transition-colors duration-700"
+        ref={trackRef}
+        style={{ height: `${TABS.length * 95}vh` }}
+        className="relative bg-[#ebeef8] dark:bg-[#070c18] text-[#1a1932] dark:text-white transition-colors duration-700"
       >
-        {/* Subtle full-bleed architectural vertical hairlines */}
-        <div className="absolute inset-0 pointer-events-none max-w-7xl mx-auto border-x border-[#1a1932]/[0.06] dark:border-white/[0.05]" />
-
-        {/* Subtle ambient atmospheric light */}
-        <div className="absolute top-12 right-[-10%] w-[520px] h-[520px] rounded-full bg-indigo-400/15 dark:bg-indigo-600/12 blur-[140px] pointer-events-none animate-ambient-drift" />
-        <div className="absolute bottom-0 left-[-8%] w-[440px] h-[440px] rounded-full bg-amber-300/15 dark:bg-amber-400/10 blur-[140px] pointer-events-none animate-ambient-drift" />
-
+        {/* Pinned Viewport (zero blur animation cost for locked 60/120fps) */}
         <div
-          ref={sec2Ref}
-          className={`relative z-10 max-w-7xl mx-auto w-full space-y-12 reveal-section ${
-            sec2Visible ? 'is-visible' : ''
-          }`}
+          className="sticky top-0 h-screen flex flex-col justify-center py-6 sm:py-10 px-5 sm:px-8 lg:px-12 overflow-hidden"
+          style={{ willChange: 'transform' }}
         >
-          {/* Editorial Monumental Header */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
-            <div className="space-y-3">
-              <div className="font-mono text-[11px] font-bold tracking-[0.24em] uppercase text-[#4f4b86] dark:text-amber-300">
-                01 / Inside the Room
-              </div>
-              <h2 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-[-0.035em] leading-[1.02]">
-                Everything lives{' '}
-                <span className="text-[#3d3969] dark:text-amber-400">on screen.</span>
-              </h2>
-            </div>
-            <p className="text-sm text-[#585c7e] dark:text-slate-400 max-w-md leading-relaxed">
-              {currentTab.caption}
-            </p>
-          </div>
+          {/* Static soft radial glow (10x cheaper than animated CSS blur!) */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 pointer-events-none opacity-80 dark:opacity-100"
+            style={{
+              background:
+                'radial-gradient(640px circle at 88% 18%, rgba(99,102,241,0.12), transparent 60%), radial-gradient(520px circle at 10% 88%, rgba(251,191,36,0.09), transparent 60%)',
+            }}
+          />
 
-          {/* Sharp Full-Width Hairline Tab Strip (NO rounded square divs!) */}
-          <div className="relative border-b border-[#1a1932]/15 dark:border-white/15 flex items-center gap-6 sm:gap-10 overflow-x-auto no-scrollbar">
-            {TABS.map((tab, idx) => {
-              const active = idx === activeTab;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => {
-                    setActiveTab(idx);
-                    setUserPicked(true);
-                  }}
-                  className={`relative pb-4 pt-1 whitespace-nowrap flex items-baseline gap-2 transition-colors ${
-                    active
-                      ? 'text-[#1a1932] dark:text-white'
-                      : 'text-[#6c7094] dark:text-slate-500 hover:text-[#1a1932] dark:hover:text-slate-200'
-                  }`}
-                >
-                  <span
-                    className={`font-mono text-[10px] font-bold ${
-                      active ? 'text-[#3d3969] dark:text-amber-400' : 'opacity-70'
+          <div
+            ref={sec2Ref}
+            className={`relative z-10 max-w-7xl mx-auto w-full space-y-6 lg:space-y-8 reveal-section ${
+              sec2Visible ? 'is-visible' : ''
+            }`}
+          >
+            {/* Editorial Monumental Header */}
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+              <div className="space-y-2">
+                <div className="font-mono text-[11px] font-bold tracking-[0.24em] uppercase text-[#4f4b86] dark:text-amber-300 flex items-center gap-3">
+                  <span>01 / Inside the Meeting Room</span>
+                  <span className="text-[#1a1932]/30 dark:text-white/25">·</span>
+                  <span className="text-[#3d3969] dark:text-amber-400">
+                    {currentTab.num} / 0{TABS.length}{' '}
+                    {activeTab < TABS.length - 1 ? '— SCROLL TO STEP ↓' : '— SCROLL TO CONTINUE ↓'}
+                  </span>
+                </div>
+                <h2 className="text-3xl sm:text-5xl lg:text-[54px] font-bold tracking-[-0.035em] leading-[1.02]">
+                  Everything lives{' '}
+                  <span className="text-[#3d3969] dark:text-amber-400">on screen.</span>
+                </h2>
+              </div>
+              <p className="text-xs sm:text-sm text-[#585c7e] dark:text-slate-400 max-w-md leading-relaxed transition-opacity duration-300">
+                {currentTab.caption}
+              </p>
+            </div>
+
+            {/* Sharp Full-Width Hairline Tab Strip with GPU-composited scaleX progress! */}
+            <div className="relative border-b border-[#1a1932]/15 dark:border-white/15 flex items-center gap-6 sm:gap-10 overflow-x-auto no-scrollbar">
+              {/* Continuous master hairline sliding smoothly with scroll */}
+              <span
+                ref={masterBarRef}
+                className="pointer-events-none hidden sm:block absolute left-0 right-0 bottom-[-1px] h-[1px] bg-[#3d3969]/35 dark:bg-amber-400/35 origin-left"
+                style={{ transform: 'scaleX(0)', willChange: 'transform' }}
+              />
+              {TABS.map((tab, idx) => {
+                const active = idx === activeTab;
+                const passed = idx < activeTab;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => scrollToTab(idx)}
+                    className={`relative pb-3.5 pt-1 whitespace-nowrap flex items-baseline gap-2 transition-colors duration-300 cursor-pointer ${
+                      active
+                        ? 'text-[#1a1932] dark:text-white'
+                        : passed
+                        ? 'text-[#3d3969]/75 dark:text-amber-300/75 hover:text-[#1a1932] dark:hover:text-white'
+                        : 'text-[#6c7094] dark:text-slate-500 hover:text-[#1a1932] dark:hover:text-slate-200'
                     }`}
                   >
-                    {tab.num}
-                  </span>
-                  <span className="text-xs sm:text-sm font-bold tracking-tight">
-                    {tab.label}
-                  </span>
+                    <span
+                      className={`font-mono text-[10px] font-bold transition-colors duration-300 ${
+                        active || passed ? 'text-[#3d3969] dark:text-amber-400' : 'opacity-70'
+                      }`}
+                    >
+                      {tab.num}
+                    </span>
+                    <span className="text-xs sm:text-sm font-bold tracking-tight">
+                      {tab.label}
+                    </span>
 
-                  {/* Razor-sharp animated bottom underline */}
-                  {active && (
-                    <span className="absolute left-0 right-0 bottom-[-1px] h-[2px] bg-[#1a1932]/20 dark:bg-white/20">
+                    {/* Direct-DOM GPU progress bar (NO width reflow, NO React re-renders!) */}
+                    <span className="absolute left-0 right-0 bottom-[-1px] h-[2px] overflow-hidden">
                       <span
-                        key={`bar-${activeTab}-${userPicked}`}
-                        className={`block h-full bg-[#3d3969] dark:bg-amber-400 ${
-                          !userPicked && sec2Visible ? 'animate-tab-timer' : 'w-full'
-                        }`}
+                        ref={(el) => {
+                          barRefs.current[idx] = el;
+                        }}
+                        className="block w-full h-full bg-[#3d3969] dark:bg-amber-400 origin-left"
+                        style={{ transform: 'scaleX(0)', willChange: 'transform' }}
                       />
                     </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                  </button>
+                );
+              })}
+            </div>
 
-          {/* Borderless 3D Perspective Live Viewport */}
-          <div
-            ref={stageRef}
-            onMouseMove={handleStageMove}
-            onMouseLeave={handleStageLeave}
-            style={{
-              transform: `perspective(1500px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-              transition: tilt.rx === 0 && tilt.ry === 0 ? 'transform 0.55s cubic-bezier(0.22,1,0.36,1)' : 'transform 0.08s linear',
-            }}
-            className="relative w-full min-h-[450px] sm:min-h-[500px] border border-[#1a1932]/15 dark:border-white/15 bg-white/65 dark:bg-[#091022]/80 backdrop-blur-md flex flex-col overflow-hidden"
-          >
-            {/* Dynamic cursor light sheen across the 3D plane */}
+            {/* Borderless 3D Perspective Live Viewport (NO backdrop-blur lag!) */}
             <div
-              className="pointer-events-none absolute inset-0 z-20 opacity-45 dark:opacity-30 transition-opacity"
+              ref={stageRef}
+              onMouseMove={handleStageMove}
+              onMouseLeave={handleStageLeave}
               style={{
-                background: `radial-gradient(520px circle at ${tilt.gx}% ${tilt.gy}%, rgba(251,191,36,0.14), transparent 60%)`,
+                transform: 'perspective(1500px) rotateX(0deg) rotateY(0deg)',
+                willChange: 'transform',
               }}
+              className="relative w-full h-[58vh] min-h-[400px] max-h-[560px] rounded-2xl border border-[#1a1932]/15 dark:border-white/15 bg-white/95 dark:bg-[#091022] flex flex-col overflow-hidden"
+            >
+            {/* Dynamic cursor light sheen across the 3D plane (direct DOM ref!) */}
+            <div
+              ref={sheenRef}
+              className="pointer-events-none absolute inset-0 z-30 opacity-60 dark:opacity-45"
             />
 
             {/* Minimal top telemetry bar */}
-            <div className="relative z-10 flex items-center justify-between px-5 sm:px-7 py-3 border-b border-[#1a1932]/10 dark:border-white/10 font-mono text-[10px] tracking-[0.14em] uppercase text-[#5e6284] dark:text-slate-400">
+            <div className="relative z-20 flex items-center justify-between px-5 sm:px-7 py-3 border-b border-[#1a1932]/10 dark:border-white/10 font-mono text-[10px] tracking-[0.14em] uppercase text-[#5e6284] dark:text-slate-400 shrink-0">
               <span>PULSE://ROOM/{currentTab.id.toUpperCase()}</span>
               <span className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-bold">
                 <span className="w-1.5 h-1.5 bg-emerald-500 animate-pulse" />
@@ -300,19 +389,30 @@ const HomeShowcaseSections = ({ token }) => {
               </span>
             </div>
 
-            {/* Active Scene Body */}
-            <div key={currentTab.id} className="relative z-10 flex-1 flex flex-col animate-fade-slide">
-              {currentTab.id === 'video' && (
-                <div className="flex-1 flex flex-col">
+            {/* Stacked GPU-composited Scene Deck: ALL 5 panels stay mounted & cross-glide smoothly! */}
+            <div className="relative z-10 flex-1 min-h-0 overflow-hidden">
+              {/* PANEL 01: VIDEO */}
+              <div
+                aria-hidden={activeTab !== 0}
+                style={{ willChange: 'transform, opacity' }}
+                className={`absolute inset-0 flex flex-col transition-[opacity,transform] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activeTab === 0
+                    ? 'opacity-100 translate-y-0 scale-100 z-10'
+                    : activeTab > 0
+                    ? 'opacity-0 -translate-y-7 scale-[0.985] pointer-events-none z-0'
+                    : 'opacity-0 translate-y-7 scale-[0.985] pointer-events-none z-0'
+                }`}
+              >
+                <div className="flex-1 min-h-0 flex flex-col">
                   {/* Edge-to-edge 2x2 Video Wall (separated purely by 1px hairline!) */}
-                  <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-px bg-[#1a1932]/15 dark:bg-white/12">
+                  <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 grid-rows-4 sm:grid-rows-2 gap-px bg-[#1a1932]/15 dark:bg-white/12">
                     {DEMO_PARTICIPANTS.map((person, idx) => {
                       const speaking = idx === activeSpeaker && !(idx === 0 && demoMuted);
                       const camOff = idx === 0 && demoCamOff;
                       return (
                         <div
                           key={person.name}
-                          className="relative min-h-[210px] sm:min-h-[250px] bg-[#0e1528] overflow-hidden group"
+                          className="relative min-h-0 bg-[#0e1528] overflow-hidden group"
                         >
                           {camOff ? (
                             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0c1324] text-slate-300">
@@ -377,7 +477,7 @@ const HomeShowcaseSections = ({ token }) => {
                   {/* Razor-sharp underline control strip */}
                   <div className="flex flex-wrap items-center justify-between gap-4 px-5 sm:px-7 py-3.5 border-t border-[#1a1932]/10 dark:border-white/10">
                     <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5e6284] dark:text-slate-400">
-                      04 Peers · P2P WebRTC · Interactive Demo →
+                      04 People · HD Video Call · Interactive Demo →
                     </span>
                     <div className="flex items-center gap-5 text-xs font-bold">
                       <button
@@ -424,10 +524,21 @@ const HomeShowcaseSections = ({ token }) => {
                     </div>
                   </div>
                 </div>
-              )}
+              </div>
 
-              {currentTab.id === 'canvas' && (
-                <div className="relative flex-1 min-h-[430px] bg-[#f4f5fb] dark:bg-[#060b16] overflow-hidden">
+              {/* PANEL 02: CANVAS */}
+              <div
+                aria-hidden={activeTab !== 1}
+                style={{ willChange: 'transform, opacity' }}
+                className={`absolute inset-0 flex flex-col transition-[opacity,transform] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activeTab === 1
+                    ? 'opacity-100 translate-y-0 scale-100 z-10'
+                    : activeTab > 1
+                    ? 'opacity-0 -translate-y-7 scale-[0.985] pointer-events-none z-0'
+                    : 'opacity-0 translate-y-7 scale-[0.985] pointer-events-none z-0'
+                }`}
+              >
+                <div className="relative flex-1 min-h-0 bg-[#f4f5fb] dark:bg-[#060b16] overflow-hidden">
                   {/* Architectural drafting grid */}
                   <div
                     className="absolute inset-0 opacity-50 dark:opacity-25"
@@ -438,7 +549,7 @@ const HomeShowcaseSections = ({ token }) => {
                     }}
                   />
 
-                  <svg viewBox="0 0 900 420" className="relative z-10 w-full h-full">
+                  <svg viewBox="0 0 900 420" preserveAspectRatio="xMidYMid meet" className="relative z-10 w-full h-full">
                     <path
                       pathLength="1"
                       d="M 80 310 C 190 95, 340 360, 480 185 S 710 90, 825 235"
@@ -497,14 +608,25 @@ const HomeShowcaseSections = ({ token }) => {
                   <div className="absolute bottom-5 left-5 font-mono text-[10px] uppercase tracking-[0.18em] text-[#5e6284] dark:text-slate-400">
                     Select &amp; Move · 1-Step Undo · Synced Across Reloads
                   </div>
-                  <div className="absolute bottom-5 right-5 flex items-center gap-2 font-mono text-[11px] font-bold px-3 py-1.5 border border-[#1a1932]/15 dark:border-amber-400/40 bg-white/90 dark:bg-[#0b1224]/95 text-[#1a1932] dark:text-amber-300">
+                  <div className="absolute bottom-5 right-5 flex items-center gap-2 font-mono text-[11px] font-bold px-3 py-1.5 rounded-lg border border-[#1a1932]/15 dark:border-amber-400/40 bg-white/90 dark:bg-[#0b1224]/95 text-[#1a1932] dark:text-amber-300">
                     <PenTool className="w-3.5 h-3.5" />
                     Deepak is drawing...
                   </div>
                 </div>
-              )}
+              </div>
 
-              {currentTab.id === 'polls' && (
+              {/* PANEL 03: POLLS */}
+              <div
+                aria-hidden={activeTab !== 2}
+                style={{ willChange: 'transform, opacity' }}
+                className={`absolute inset-0 flex flex-col transition-[opacity,transform] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activeTab === 2
+                    ? 'opacity-100 translate-y-0 scale-100 z-10'
+                    : activeTab > 2
+                    ? 'opacity-0 -translate-y-7 scale-[0.985] pointer-events-none z-0'
+                    : 'opacity-0 translate-y-7 scale-[0.985] pointer-events-none z-0'
+                }`}
+              >
                 <div className="flex-1 flex flex-col justify-between p-7 sm:p-12 gap-8">
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <h3 className="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -519,7 +641,7 @@ const HomeShowcaseSections = ({ token }) => {
                   {/* Swiss giant-numeral hairline poll rows */}
                   <div className="divide-y divide-[#1a1932]/12 dark:divide-white/12 border-y border-[#1a1932]/12 dark:border-white/12">
                     {[
-                      { label: 'PULSE — all-in-one room', bar: 'bg-[#3d3969] dark:bg-amber-400' },
+                      { label: 'PULSE — all-in-one meeting room', bar: 'bg-[#3d3969] dark:bg-amber-400' },
                       { label: 'Google Meet + 4 extra tabs', bar: 'bg-slate-400 dark:bg-slate-500' },
                       { label: 'Desktop video apps', bar: 'bg-indigo-400 dark:bg-indigo-500' },
                     ].map((opt, idx) => {
@@ -558,16 +680,27 @@ const HomeShowcaseSections = ({ token }) => {
                     {totalVotes} Live Votes · Persisted on Server &amp; Clients
                   </div>
                 </div>
-              )}
+              </div>
 
-              {currentTab.id === 'files' && (
+              {/* PANEL 04: FILES */}
+              <div
+                aria-hidden={activeTab !== 3}
+                style={{ willChange: 'transform, opacity' }}
+                className={`absolute inset-0 flex flex-col transition-[opacity,transform] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activeTab === 3
+                    ? 'opacity-100 translate-y-0 scale-100 z-10'
+                    : activeTab > 3
+                    ? 'opacity-0 -translate-y-7 scale-[0.985] pointer-events-none z-0'
+                    : 'opacity-0 translate-y-7 scale-[0.985] pointer-events-none z-0'
+                }`}
+              >
                 <div className="flex-1 flex flex-col justify-between p-7 sm:p-12 gap-8">
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <h3 className="text-2xl sm:text-3xl font-bold tracking-tight">
                       Shared meeting ledger
                     </h3>
                     <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-700 dark:text-emerald-400 font-bold">
-                      HTML / SVG / Scripts Blocked
+                      Unsafe Files Blocked
                     </span>
                   </div>
 
@@ -606,16 +739,25 @@ const HomeShowcaseSections = ({ token }) => {
                   </div>
 
                   <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#5e6284] dark:text-slate-400">
-                    Authenticated Blob Download · Original Filename Preserved
+                    Private Secure Download · Original Filename Preserved
                   </div>
                 </div>
-              )}
+              </div>
 
-              {currentTab.id === 'guard' && (
+              {/* PANEL 05: HOST GUARD */}
+              <div
+                aria-hidden={activeTab !== 4}
+                style={{ willChange: 'transform, opacity' }}
+                className={`absolute inset-0 flex flex-col transition-[opacity,transform] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  activeTab === 4
+                    ? 'opacity-100 translate-y-0 scale-100 z-10'
+                    : 'opacity-0 translate-y-7 scale-[0.985] pointer-events-none z-0'
+                }`}
+              >
                 <div className="flex-1 flex flex-col justify-between p-7 sm:p-12 gap-8">
                   <div className="flex flex-wrap items-center justify-between gap-4">
                     <h3 className="text-2xl sm:text-3xl font-bold tracking-tight">
-                      Room access &amp; host controls
+                      Meeting room access &amp; host controls
                     </h3>
                     <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#5e6284] dark:text-slate-400">
                       Click Allow / Restrict / Block
@@ -627,7 +769,7 @@ const HomeShowcaseSections = ({ token }) => {
                       <div>
                         <div className="text-base font-bold">Deepak Kumar</div>
                         <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#5e6284] dark:text-slate-400">
-                          JWT Verified · Meeting Owner
+                          Verified Host · Meeting Owner
                         </div>
                       </div>
                       <span className="font-mono text-[11px] font-bold text-[#3d3969] dark:text-amber-400">
@@ -652,7 +794,7 @@ const HomeShowcaseSections = ({ token }) => {
                               ? '— APPROVED ONCE'
                               : guestStatus === 'restricted'
                               ? '— REQUIRES APPROVAL'
-                              : '— BLOCKED (403)'}
+                              : '— BLOCKED'}
                           </span>
                         </div>
                         <div className="text-xs text-[#5e6284] dark:text-slate-400 mt-1">
@@ -703,11 +845,12 @@ const HomeShowcaseSections = ({ token }) => {
                   </div>
 
                   <div className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#5e6284] dark:text-slate-400">
-                    Socket.io Auth · Helmet · Restricted CORS · Rate Limiting
+                    Private Accounts · Host Controls · Safe Uploads · Always Protected
                   </div>
                 </div>
-              )}
+              </div>
             </div>
+          </div>
           </div>
         </div>
       </section>
