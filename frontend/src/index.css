@@ -179,3 +179,119 @@
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 0 42px rgba(245, 185, 99, 0.1);
 }
 
+/* Smooth Scroll-Reveal & Living Micro-Animations */
+.reveal-section {
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.reveal-section.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+@keyframes pulseDrawLine {
+  0% { stroke-dashoffset: 1; }
+  65%, 100% { stroke-dashoffset: 0; }
+}
+
+.animate-draw-line {
+  stroke-dasharray: 1;
+  animation: pulseDrawLine 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+}
+
+@keyframes pulseDragCircle {
+  0%, 100% { transform: translate(0px, 0px); }
+  50% { transform: translate(42px, -18px); }
+}
+
+@keyframes pulseProgress {
+  0% { width: 12%; }
+  75%, 100% { width: 100%; }
+}
+
+@keyframes pulseTabTimer {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+@keyframes pulseFadeSlide {
+  from { opacity: 0; transform: translateY(10px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes pulseAmbientDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(24px, -18px, 0) scale(1.06); }
+}
+
+@keyframes pulseMarquee {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+@keyframes pulseScanline {
+  0% { transform: translateY(-100%); opacity: 0; }
+  40% { opacity: 0.45; }
+  100% { transform: translateY(200%); opacity: 0; }
+}
+
+.animate-draw-line {
+  stroke-dasharray: 1;
+  animation: pulseDrawLine 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite alternate;
+}
+
+.animate-drag-circle {
+  animation: pulseDragCircle 4.2s ease-in-out infinite;
+}
+
+.animate-progress-loop {
+  animation: pulseProgress 3.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-tab-timer {
+  animation: pulseTabTimer 5.5s linear forwards;
+}
+
+.animate-fade-slide {
+  animation: pulseFadeSlide 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-ambient-drift {
+  animation: pulseAmbientDrift 9s ease-in-out infinite;
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: pulseMarquee 26s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-scanline {
+  animation: pulseScanline 4.8s ease-in-out infinite;
+}
+
+/* Smooth horizontal line reveal */
+.hairline-reveal {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.reveal-section.is-visible .hairline-reveal {
+  transform: scaleX(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-section { opacity: 1; transform: none; transition: none; }
+  .hairline-reveal { transform: scaleX(1); }
+  .animate-draw-line, .animate-drag-circle, .animate-progress-loop, .animate-tab-timer, .animate-ambient-drift, .animate-marquee, .animate-scanline {
+    animation: none !important;
+  }
+}
+

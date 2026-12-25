@@ -3,6 +3,9 @@ import { useNavigate, Link } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
+import InteractiveGlobe from '../components/InteractiveGlobe';
+import HomeShowcaseSections from '../components/HomeShowcaseSections';
+import PulseIntroLoader from '../components/PulseIntroLoader';
 import {
   Video,
   MessageSquare,
@@ -28,6 +31,7 @@ const Home = () => {
   const navigate = useNavigate();
   const { token } = useAuth();
   const { isDark, toggleTheme } = useTheme();
+  const [introDone, setIntroDone] = useState(false);
   const [roomCode, setRoomCode] = useState('');
   const [topRoomCode, setTopRoomCode] = useState('');
   const [creatingMeeting, setCreatingMeeting] = useState(false);
@@ -127,42 +131,32 @@ const Home = () => {
 
   return (
     <div className="min-h-screen bg-[#dfe5f5] dark:bg-[#080d1a] text-[#262544] dark:text-slate-100 flex flex-col selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-[#11172a] overflow-x-hidden transition-colors duration-700">
+      <PulseIntroLoader onComplete={() => setIntroDone(true)} />
+
       {/* Full-bleed Twilight / Night Hero Canvas */}
       <div className="relative min-h-screen flex flex-col justify-between p-4 sm:p-6 lg:p-8 overflow-hidden">
-        {/* Background Artwork — Day / Night Pixel-Aligned Cross-Fade */}
-        <div
-          className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-          style={{ backgroundImage: "url('/pulse-hero.jpg')" }}
-        />
-        <div
-          className={`absolute inset-0 bg-cover bg-center bg-no-repeat transition-opacity duration-700 ease-in-out ${
-            isDark ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{ backgroundImage: "url('/pulse-hero-night.jpg')" }}
-        />
-
-        {/* Day Atmospheric Vignette */}
+        {/* Smooth Day Twilight Sky Gradient */}
         <div
           className={`absolute inset-0 pointer-events-none transition-opacity duration-700 ${
             isDark ? 'opacity-0' : 'opacity-100'
           }`}
           style={{
             background:
-              'linear-gradient(120deg, rgba(114, 128, 176, 0.56) 0%, rgba(124, 134, 180, 0.28) 45%, rgba(44, 46, 78, 0.22) 100%)',
+              'radial-gradient(circle at 74% 48%, rgba(255, 224, 198, 0.36) 0%, rgba(146, 158, 218, 0.16) 36%, transparent 65%), linear-gradient(128deg, #6272b5 0%, #8696cf 46%, #cdd6ee 100%)',
           }}
         />
-        {/* Night Atmospheric Vignette (keeps starry sky & warm house glow vivid) */}
+        {/* Smooth Starry Midnight Navy Sky Gradient */}
         <div
           className={`absolute inset-0 pointer-events-none transition-opacity duration-700 ${
             isDark ? 'opacity-100' : 'opacity-0'
           }`}
           style={{
             background:
-              'linear-gradient(120deg, rgba(6, 12, 26, 0.62) 0%, rgba(9, 17, 36, 0.22) 48%, rgba(8, 13, 26, 0.14) 100%)',
+              'radial-gradient(circle at 74% 48%, rgba(251, 191, 36, 0.14) 0%, rgba(67, 56, 202, 0.18) 38%, transparent 68%), linear-gradient(128deg, #060b18 0%, #0d1730 50%, #152344 100%)',
           }}
         />
 
-        {/* Day Horizon Fade */}
+        {/* Subtle Global Horizon Fade */}
         <div
           className={`absolute inset-x-0 bottom-0 h-44 pointer-events-none transition-opacity duration-700 ${
             isDark ? 'opacity-0' : 'opacity-100'
@@ -172,7 +166,6 @@ const Home = () => {
               'linear-gradient(to top, rgba(223, 229, 245, 0.92) 0%, rgba(223, 229, 245, 0.25) 60%, transparent 100%)',
           }}
         />
-        {/* Night Horizon Fade */}
         <div
           className={`absolute inset-x-0 bottom-0 h-48 pointer-events-none transition-opacity duration-700 ${
             isDark ? 'opacity-100' : 'opacity-0'
@@ -183,8 +176,21 @@ const Home = () => {
           }}
         />
 
+        {/* Interactive 3D Rotating Globe with Laptop Hub Nodes (drag to spin in place!) */}
+        <div
+          className={`hidden md:block absolute right-0 lg:right-[1%] xl:right-[3%] top-[47%] -translate-y-1/2 w-[54vw] max-w-[680px] h-[54vw] max-h-[680px] z-[5] transition-all duration-1000 ease-out ${
+            introDone ? 'opacity-100 scale-100' : 'opacity-0 scale-90'
+          }`}
+        >
+          <InteractiveGlobe className="w-full h-full" />
+        </div>
+
         {/* Top Floating Pill Navigation */}
-        <header className="relative z-20 max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
+        <header
+          className={`relative z-20 max-w-7xl mx-auto w-full flex items-center justify-between gap-3 transition-all duration-700 ease-out ${
+            introDone ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-5'
+          }`}
+        >
           {/* Left Brand Pill */}
           <Link
             to="/"
@@ -298,9 +304,9 @@ const Home = () => {
         </header>
 
         {/* Main Hero Composition */}
-        <div className="relative z-10 max-w-7xl mx-auto w-full flex-1 flex items-center py-8">
+        <div className="relative z-10 max-w-7xl mx-auto w-full flex-1 flex items-center py-8 pointer-events-none">
           {/* Left Floating Vertical Icon Rail */}
-          <aside className="hidden lg:flex flex-col items-center gap-2 frost-pill py-3 px-2 rounded-full mr-8 self-center">
+          <aside className="hidden lg:flex flex-col items-center gap-2 frost-pill py-3 px-2 rounded-full mr-8 self-center pointer-events-auto">
             <button
               type="button"
               onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -367,7 +373,11 @@ const Home = () => {
           {/* Hero Text + Floating Cards */}
           <div className="flex-1 flex flex-col justify-between gap-10 lg:min-h-[72vh] py-4">
             {/* Upper-Left Headline */}
-            <div className="max-w-2xl space-y-4 pt-4 lg:pt-8">
+            <div
+              className={`max-w-2xl space-y-4 pt-4 lg:pt-8 transition-all duration-700 delay-100 ease-out ${
+                introDone ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-7'
+              }`}
+            >
               <div className="flex items-center gap-3 text-[11px] font-bold tracking-[0.22em] text-white/90 dark:text-amber-200/90 uppercase drop-shadow-sm transition-colors duration-500">
                 <span>Real-Time Collaboration</span>
                 <span className="w-12 h-px bg-white/60 dark:bg-amber-300/50 transition-colors duration-500" />
@@ -388,9 +398,13 @@ const Home = () => {
             </div>
 
             {/* Bottom Floating Dual Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:flex lg:items-end lg:justify-between gap-5 pt-4">
+            <div
+              className={`grid grid-cols-1 md:grid-cols-2 lg:flex lg:items-end lg:justify-between gap-5 pt-4 transition-all duration-700 delay-200 ease-out ${
+                introDone ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'
+              }`}
+            >
               {/* Bottom-Left Solid Frosted Card */}
-              <div className="frost-card rounded-[30px] p-6 sm:p-7 w-full lg:max-w-[360px] space-y-5">
+              <div className="frost-card rounded-[30px] p-6 sm:p-7 w-full lg:max-w-[360px] space-y-5 pointer-events-auto">
                 <div>
                   <h2 className="text-2xl font-bold tracking-tight text-[#232240] dark:text-white leading-tight transition-colors duration-500">
                     Start Your
@@ -449,10 +463,10 @@ const Home = () => {
               </div>
 
               {/* Bottom-Right Translucent Glass Mini Calendar Card (exact original card size) */}
-              <div className="frost-card-tinted rounded-[30px] p-5 w-full lg:w-[330px] lg:h-[228px] text-white flex flex-col justify-between shrink-0">
+              <div className="frost-card-tinted rounded-[30px] p-5 w-full lg:w-[330px] lg:h-[228px] text-[#262544] dark:text-white flex flex-col justify-between shrink-0 pointer-events-auto">
                 {/* Month Header */}
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/20 dark:border-amber-200/20">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white text-[#262544] dark:bg-amber-400 dark:text-[#11172a] shadow-[0_0_10px_rgba(255,255,255,0.45)] dark:shadow-[0_0_12px_rgba(251,191,36,0.5)]">
+                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#262544]/12 dark:border-amber-200/20">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#3d3969] text-white dark:bg-amber-400 dark:text-[#11172a] shadow-sm dark:shadow-[0_0_12px_rgba(251,191,36,0.5)]">
                     <CalendarIcon className="w-3 h-3" />
                     <h3 className="text-[11px] font-bold tracking-tight leading-none">
                       {calMonth.toLocaleDateString([], { month: 'long', year: 'numeric' })}
@@ -464,7 +478,7 @@ const Home = () => {
                       onClick={() =>
                         setCalMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
                       }
-                      className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition"
+                      className="w-6 h-6 rounded-full bg-[#262544]/10 hover:bg-[#262544]/20 dark:bg-white/15 dark:hover:bg-white/25 flex items-center justify-center transition"
                       title="Previous month"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
@@ -474,7 +488,7 @@ const Home = () => {
                       onClick={() =>
                         setCalMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
                       }
-                      className="w-6 h-6 rounded-full bg-white/15 hover:bg-white/25 flex items-center justify-center transition"
+                      className="w-6 h-6 rounded-full bg-[#262544]/10 hover:bg-[#262544]/20 dark:bg-white/15 dark:hover:bg-white/25 flex items-center justify-center transition"
                       title="Next month"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -487,7 +501,7 @@ const Home = () => {
                   {WEEKDAYS.map((day, idx) => (
                     <span
                       key={idx}
-                      className="text-[9px] font-bold text-white/65 dark:text-amber-100/60 leading-none"
+                      className="text-[9px] font-bold text-[#4f5278] dark:text-amber-100/60 leading-none"
                     >
                       {day}
                     </span>
@@ -511,12 +525,12 @@ const Home = () => {
                         }}
                         className={`h-[22px] w-[22px] mx-auto rounded-full text-[10px] font-semibold leading-none transition flex items-center justify-center ${
                           isToday
-                            ? 'bg-white text-[#262544] dark:bg-amber-400 dark:text-[#11172a] font-bold shadow-[0_0_10px_rgba(255,255,255,0.45)] dark:shadow-[0_0_12px_rgba(251,191,36,0.5)]'
+                            ? 'bg-[#3d3969] text-white dark:bg-amber-400 dark:text-[#11172a] font-bold shadow-sm dark:shadow-[0_0_12px_rgba(251,191,36,0.5)]'
                             : isSelected
-                            ? 'bg-white/25 ring-1 ring-white/60 dark:ring-amber-300/60 text-white'
+                            ? 'bg-[#3d3969]/15 dark:bg-white/25 ring-1 ring-[#3d3969]/40 dark:ring-amber-300/60 text-[#262544] dark:text-white'
                             : inMonth
-                            ? 'text-white/90 hover:bg-white/15'
-                            : 'text-white/35 hover:bg-white/10'
+                            ? 'text-[#262544] dark:text-white/90 hover:bg-[#262544]/10 dark:hover:bg-white/15'
+                            : 'text-[#262544]/35 dark:text-white/35 hover:bg-[#262544]/10 dark:hover:bg-white/10'
                         }`}
                       >
                         {date.getDate()}
@@ -526,8 +540,8 @@ const Home = () => {
                 </div>
 
                 {/* Compact Selected Date Footer */}
-                <div className="flex items-center justify-between pt-1.5 border-t border-white/20 dark:border-amber-200/20 text-[10px]">
-                  <span className="font-semibold text-white/85 dark:text-amber-100/85">
+                <div className="flex items-center justify-between pt-1.5 border-t border-[#262544]/12 dark:border-amber-200/20 text-[10px]">
+                  <span className="font-semibold text-[#3d3969] dark:text-amber-100/85">
                     {isSameDay(selectedDate, today) ? 'Today • ' : ''}
                     {selectedDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
                   </span>
@@ -539,12 +553,12 @@ const Home = () => {
                         setCalMonth(new Date(today.getFullYear(), today.getMonth(), 1));
                         setSelectedDate(today);
                       }}
-                      className="text-[10px] font-bold text-white dark:text-amber-300 hover:underline"
+                      className="text-[10px] font-bold text-[#3d3969] dark:text-amber-300 hover:underline"
                     >
                       Today
                     </button>
                   ) : (
-                    <span className="text-[10px] font-semibold text-white/60 dark:text-amber-200/70">
+                    <span className="text-[10px] font-semibold text-[#5a5e82] dark:text-amber-200/70">
                       No events
                     </span>
                   )}
@@ -555,70 +569,7 @@ const Home = () => {
         </div>
       </div>
 
-      {/* Matching Soft Frosted Features Section */}
-      <section
-        id="pulse-features"
-        className="relative py-20 px-6 bg-gradient-to-b from-[#dfe5f5] via-[#ebeef9] to-[#dce2f4] dark:from-[#080d1a] dark:via-[#0d152a] dark:to-[#090f1f] transition-colors duration-700"
-      >
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center max-w-xl mx-auto space-y-2.5 mb-14">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/75 dark:bg-amber-400/15 border border-white dark:border-amber-300/30 text-[10px] font-bold tracking-widest uppercase text-[#4c4880] dark:text-amber-200 transition-colors duration-500">
-              Built for Teams
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#232240] dark:text-white transition-colors duration-500">
-              Everything You Need to Connect
-            </h2>
-            <p className="text-sm text-[#5e6284] dark:text-slate-400 transition-colors duration-500">
-              One serene, secure space for live video, collaborative sketching, voting, and file sharing.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {[
-              {
-                icon: <Video className="w-5 h-5 text-[#3d3969] dark:text-amber-300" />,
-                title: 'HD Peer-to-Peer Calls',
-                desc: 'Low-latency WebRTC video & audio with host mute, restrict, and block moderation.',
-              },
-              {
-                icon: <Clipboard className="w-5 h-5 text-[#3d3969] dark:text-amber-300" />,
-                title: 'Shared Moveable Canvas',
-                desc: 'Draw, move shapes, undo per user, see who is drawing live, and keep boards persisted.',
-              },
-              {
-                icon: <MessageSquare className="w-5 h-5 text-[#3d3969] dark:text-amber-300" />,
-                title: 'Chat, Polls & Cloud Files',
-                desc: 'Real-time chat, persistent polls with alerts, and secure Cloudinary file sharing.',
-              },
-              {
-                icon: <Lock className="w-5 h-5 text-[#3d3969] dark:text-amber-300" />,
-                title: 'Hardened Security',
-                desc: 'JWT-authenticated sockets, waiting room approvals, upload filtering, and rate limiting.',
-              },
-            ].map((feat, idx) => (
-              <div
-                key={idx}
-                className="frost-card rounded-[26px] p-6 hover:-translate-y-1 transition duration-300"
-              >
-                <div className="w-11 h-11 rounded-2xl bg-[#eceffd] dark:bg-amber-400/10 border border-white dark:border-amber-300/20 flex items-center justify-center mb-4 shadow-sm transition-colors duration-500">
-                  {feat.icon}
-                </div>
-                <h3 className="text-sm font-bold text-[#232240] dark:text-white mb-1.5 transition-colors duration-500">
-                  {feat.title}
-                </h3>
-                <p className="text-xs text-[#646787] dark:text-slate-400 leading-relaxed transition-colors duration-500">
-                  {feat.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Clean Footer */}
-      <footer className="py-7 px-6 bg-[#d6ddf0] dark:bg-[#070b16] border-t border-white/60 dark:border-white/10 text-center text-xs font-medium text-[#5a5e80] dark:text-slate-400 transition-colors duration-700">
-        <p>&copy; {new Date().getFullYear()} PULSE. All rights reserved. Built by Deepak Kumar.</p>
-      </footer>
+      <HomeShowcaseSections token={token} />
     </div>
   );
 };
