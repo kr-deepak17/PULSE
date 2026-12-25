@@ -82,19 +82,20 @@ const ChatPanel = ({ meetingId, active }) => {
   if (!active) return null;
 
   return (
-    <div className="w-80 h-full bg-slate-900 border-l border-slate-800 flex flex-col justify-between text-white transition-all duration-300">
+    <div className="w-80 h-full bg-[#070b16] border-l border-white/[0.08] flex flex-col justify-between text-white transition-all duration-300">
       {/* Header */}
-      <div className="p-4 border-b border-slate-800 bg-slate-900/50">
-        <h3 className="text-sm font-semibold tracking-wider text-slate-200">Meeting Chat</h3>
-        <p className="text-xs text-slate-500">Messages are encrypted and synced</p>
+      <div className="p-4 border-b border-white/[0.08]">
+        <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-amber-400">01 // Comms</p>
+        <h3 className="text-sm font-bold tracking-tight text-white mt-0.5">Meeting Chat</h3>
+        <p className="text-[11px] text-slate-500 mt-0.5">Synced &amp; encrypted in real time</p>
       </div>
 
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-slate-500 text-xs">
-            <p>No messages yet.</p>
-            <p className="mt-1">Type below to start chatting!</p>
+          <div className="h-full flex flex-col items-center justify-center text-slate-500 font-mono text-[10px] uppercase tracking-[0.2em] text-center">
+            <p>No messages yet</p>
+            <p className="mt-1.5 text-slate-600">Type below to start chatting</p>
           </div>
         ) : (
           messages.map((msg, index) => {
@@ -104,21 +105,21 @@ const ChatPanel = ({ meetingId, active }) => {
                 <img
                   src={msg.sender.profileImage}
                   alt={msg.sender.fullName}
-                  className="w-8 h-8 rounded-full object-cover border border-slate-700 shadow-md"
+                  className="w-7 h-7 object-cover border border-white/15 shrink-0"
                 />
-                <div className={`max-w-[70%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
-                  <div className="flex items-center gap-1.5 mb-0.5">
-                    <span className="text-[10px] font-semibold text-slate-400">
+                <div className={`max-w-[76%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <span className="font-mono text-[9px] uppercase tracking-wider font-bold text-slate-400">
                       {isMe ? 'You' : msg.sender.fullName}
                     </span>
-                    <span className="text-[9px] text-slate-500 font-mono">
+                    <span className="text-[9px] text-slate-600 font-mono">
                       {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
-                  <div className={`px-3 py-2 rounded-2xl text-xs ${
-                    isMe 
-                      ? 'bg-primary-600 text-white rounded-tr-none' 
-                      : 'bg-slate-800 text-slate-200 rounded-tl-none'
+                  <div className={`px-3 py-2 text-xs leading-relaxed border ${
+                    isMe
+                      ? 'bg-amber-400/15 border-amber-400/40 text-amber-50'
+                      : 'bg-white/[0.03] border-white/[0.08] text-slate-200'
                   }`}>
                     {msg.message}
                   </div>
@@ -131,7 +132,7 @@ const ChatPanel = ({ meetingId, active }) => {
       </div>
 
       {/* Emoji Picker helper bar */}
-      <div className="px-3 py-1 bg-slate-950 flex items-center justify-around gap-1.5 border-t border-slate-800">
+      <div className="px-3 py-1.5 bg-[#050811] flex items-center justify-around gap-1 border-t border-white/[0.08]">
         {['👍', '🔥', '👏', '😂', '🎉', '❤️', '🙌'].map((emoji) => (
           <button
             key={emoji}
@@ -144,18 +145,18 @@ const ChatPanel = ({ meetingId, active }) => {
       </div>
 
       {/* Input section */}
-      <form onSubmit={handleSend} className="p-3 bg-slate-900 border-t border-slate-800 flex items-center gap-2">
+      <form onSubmit={handleSend} className="p-3 bg-[#070b16] border-t border-white/[0.08] flex items-center gap-2">
         <input
           type="text"
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder="Message peers..."
-          className="flex-1 px-3 py-2 bg-slate-950 border border-slate-800 text-xs text-white rounded-xl focus:outline-none focus:border-primary-500 placeholder-slate-600 transition"
+          className="flex-1 px-3 py-2 bg-[#050811] border border-white/10 text-xs text-white focus:outline-none focus:border-amber-400 placeholder-slate-600 transition"
         />
         <button
           type="submit"
           disabled={!inputText.trim()}
-          className="p-2 bg-primary-600 hover:bg-primary-500 disabled:opacity-50 text-white rounded-xl transition shadow-md shadow-primary-900/10"
+          className="p-2 bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-slate-950 transition"
         >
           <Send className="w-4 h-4" />
         </button>

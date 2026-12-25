@@ -140,250 +140,236 @@ const Dashboard = () => {
   const joinedMeetingsCount = totalMeetingsCount - hostedMeetingsCount;
 
   return (
-    <div className="min-h-screen relative text-[#262544] dark:text-slate-100 flex flex-col selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-[#11172a] overflow-x-hidden transition-colors duration-700">
-      <FrostBackdrop subtle />
+    <div className="min-h-screen relative text-[#1a1932] dark:text-slate-100 flex flex-col selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-[#0c1324] overflow-x-hidden transition-colors duration-700">
+      <FrostBackdrop />
 
-      {/* Top Floating Pill Header */}
-      <div className="sticky top-0 z-30 px-4 sm:px-6 pt-3 sm:pt-4">
-        <header className="frost-pill max-w-7xl mx-auto w-full px-3 sm:px-4 py-2 rounded-full flex items-center justify-between gap-2">
-          <Link to="/" className="flex items-center gap-2.5 flex-shrink-0 pl-1">
-            <div className="w-8 h-8 rounded-full bg-[#3d3969] dark:bg-gradient-to-br dark:from-amber-300 dark:to-amber-500 text-white dark:text-[#11172a] flex items-center justify-center shadow-sm transition-colors duration-500">
+      {/* Sharp Architectural Top Command Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#1a1932]/12 dark:border-white/10 bg-[#e7eaf6]/80 dark:bg-[#070c18]/80 backdrop-blur-xl transition-colors duration-700">
+        <div className="max-w-7xl mx-auto w-full px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
+          <Link to="/" className="flex items-center gap-3 flex-shrink-0 group">
+            <span className="w-8 h-8 bg-[#3d3969] dark:bg-amber-400 text-white dark:text-[#0c1324] flex items-center justify-center transition-transform group-hover:scale-105">
               <Video className="w-4 h-4" />
-            </div>
-            <span className="text-sm font-extrabold tracking-tight text-[#232240] dark:text-white">
-              PULSE
+            </span>
+            <span className="text-sm font-black tracking-[0.12em] uppercase">PULSE</span>
+            <span className="hidden sm:inline font-mono text-[10px] tracking-[0.2em] text-[#5e6284] dark:text-slate-400 pl-3 border-l border-[#1a1932]/15 dark:border-white/15">
+              WORKSPACE
             </span>
           </Link>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-            {/* Notifications bell */}
+          <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0">
             <Link
               to="/notifications"
-              className="w-9 h-9 rounded-full flex items-center justify-center text-[#4a4c73] dark:text-slate-200 hover:bg-white/80 dark:hover:bg-white/10 transition relative flex-shrink-0"
+              className="relative px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#4a4c73] dark:text-slate-300 hover:text-[#1a1932] dark:hover:text-white transition flex items-center gap-1.5"
               title="Notifications"
             >
               <Bell className="w-4 h-4" />
+              <span className="hidden md:inline">Inbox</span>
               {hasUnreadNotifications && (
-                <span className="absolute top-2 right-2 w-2 h-2 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.9)]" />
+                <span className="w-1.5 h-1.5 bg-rose-500 animate-pulse shadow-[0_0_8px_rgba(244,63,94,0.9)]" />
               )}
             </Link>
 
-            {/* Theme toggle */}
             <button
               onClick={toggleTheme}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-300 flex-shrink-0 ${
+              className={`w-9 h-9 border transition-all duration-300 flex items-center justify-center ${
                 isDark
-                  ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40 shadow-[0_0_14px_rgba(251,191,36,0.35)] hover:bg-amber-400/30'
-                  : 'text-[#4a4c73] hover:bg-white/80'
+                  ? 'border-amber-400/40 text-amber-300 hover:bg-amber-400/15'
+                  : 'border-[#1a1932]/15 text-[#3d3969] hover:bg-white/60'
               }`}
               title={isDark ? 'Switch to Day' : 'Switch to Night'}
             >
               {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
 
-            {/* User profile pill */}
             <Link
               to="/profile"
-              className="flex items-center gap-2 p-1 pr-2.5 sm:pr-3 bg-white/80 dark:bg-white/10 border border-white/70 dark:border-white/15 rounded-full hover:bg-white dark:hover:bg-white/20 transition flex-shrink-0 shadow-sm"
+              className="flex items-center gap-2.5 pl-1.5 pr-3 py-1 border border-[#1a1932]/15 dark:border-white/15 hover:border-[#3d3969] dark:hover:border-amber-400/60 transition"
             >
               <img
                 src={user?.profileImage}
                 alt="User"
-                className="w-7 h-7 rounded-full object-cover border border-white dark:border-white/20 flex-shrink-0"
+                className="w-6 h-6 object-cover"
               />
-              <span className="text-xs font-semibold text-[#262544] dark:text-white hidden sm:inline">
+              <span className="font-mono text-[11px] font-bold uppercase tracking-wider hidden sm:inline">
                 {user?.fullName?.split(' ')[0]}
               </span>
             </Link>
 
-            {/* Logout */}
             <button
               onClick={logout}
-              className="w-9 h-9 rounded-full flex items-center justify-center text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 transition flex-shrink-0"
+              className="px-2.5 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition flex items-center gap-1.5"
               title="Log Out"
             >
-              <LogOut className="w-4 h-4" />
+              <LogOut className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Exit</span>
             </button>
           </div>
-        </header>
-      </div>
+        </div>
+      </header>
 
-      {/* Main Container */}
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 py-7 grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-        {/* Left Side (lg:col-span-2): Welcome Banner, Start Meeting Console, Stats */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Welcome Banner & Live Clock */}
-          <div className="frost-card p-6 sm:p-7 rounded-[30px] flex flex-col md:flex-row justify-between items-start md:items-center gap-5">
-            <div className="space-y-1">
-              <div className="text-[10px] font-bold tracking-[0.2em] uppercase text-[#5b5691] dark:text-amber-300">
-                Workspace
-              </div>
-              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#232240] dark:text-white">
-                {getGreeting()}, {user?.fullName || 'User'}!
-              </h1>
-              <p className="text-xs text-[#646787] dark:text-slate-300">
-                Ready to connect? Host or join a secure meeting room in seconds.
-              </p>
+      {/* Main Editorial Open Workspace */}
+      <main className="flex-1 max-w-7xl mx-auto w-full px-5 sm:px-8 py-10 flex flex-col gap-10 animate-fade-slide">
+        {/* Hero Greeting + Live Telemetry Clock Strip */}
+        <section className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-[#1a1932]/15 dark:border-white/15">
+          <div className="space-y-2">
+            <div className="font-mono text-[11px] font-bold tracking-[0.24em] uppercase text-[#4f4b86] dark:text-amber-300 flex items-center gap-2">
+              <span className="w-1.5 h-1.5 bg-emerald-500 animate-pulse" />
+              01 / Live Command Desk
             </div>
+            <h1 className="text-3xl sm:text-5xl font-bold tracking-[-0.035em] leading-[1.05]">
+              {getGreeting()},{' '}
+              <span className="text-[#3d3969] dark:text-amber-400">
+                {user?.fullName?.split(' ')[0] || 'User'}.
+              </span>
+            </h1>
+            <p className="text-xs sm:text-sm text-[#585c7e] dark:text-slate-400">
+              Launch an encrypted room or jump straight into an active meeting code.
+            </p>
+          </div>
 
-            {/* Live Clock Badge */}
-            <div className="flex items-center gap-3 bg-[#f3f5fc] dark:bg-[#070c1a]/75 border border-[#dce2f2] dark:border-white/15 px-4 py-2.5 rounded-2xl shadow-sm shrink-0">
-              <Clock className="w-4 h-4 text-[#3d3969] dark:text-amber-300 animate-pulse" />
-              <div className="flex flex-col text-left">
-                <span className="text-sm font-mono font-bold tracking-tight text-[#232240] dark:text-white">
-                  {formatTime(time)}
-                </span>
-                <span className="text-[10px] font-semibold text-[#6f7293] dark:text-slate-400">
-                  {formatDate(time)}
-                </span>
+          <div className="flex items-center gap-4 font-mono border-l-2 border-[#3d3969] dark:border-amber-400 pl-4 py-1 shrink-0">
+            <Clock className="w-4 h-4 text-[#3d3969] dark:text-amber-400 animate-pulse" />
+            <div>
+              <div className="text-xl sm:text-2xl font-bold tracking-tight tabular-nums leading-none">
+                {formatTime(time)}
+              </div>
+              <div className="text-[10px] uppercase tracking-[0.18em] text-[#5e6284] dark:text-slate-400 mt-1">
+                {formatDate(time)}
               </div>
             </div>
           </div>
+        </section>
 
-          {/* Start Meeting Console */}
-          <div className="frost-card p-6 sm:p-8 rounded-[30px] space-y-7">
-            <div>
-              <h2 className="text-lg font-bold tracking-tight text-[#232240] dark:text-white">Start Meeting</h2>
-              <p className="text-xs text-[#646787] dark:text-slate-400">
-                Create a new meeting room or jump straight into an existing session.
-              </p>
-            </div>
-
+        {/* Open 2-Part Split: Actions + Live History Ledger */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+          {/* Left 7 cols: Host/Join Console + Open Metric Strip */}
+          <div className="lg:col-span-7 space-y-10">
             {errorMessage && (
-              <div className="p-3 bg-red-50/90 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 rounded-2xl flex items-center gap-2 text-xs text-red-600 dark:text-red-300">
+              <div className="p-3.5 border border-rose-500/50 bg-rose-500/10 flex items-center gap-2.5 text-xs font-semibold text-rose-600 dark:text-rose-300">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{errorMessage}</span>
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-stretch">
+            {/* Open Sharp Action Split (divided purely by 1px hairline!) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 border border-[#1a1932]/15 dark:border-white/15 bg-white/55 dark:bg-[#091022]/70 backdrop-blur-md divide-y md:divide-y-0 md:divide-x divide-[#1a1932]/15 dark:divide-white/15">
               {/* Host a Meeting */}
-              <div className="flex flex-col justify-between space-y-6 md:pr-8 md:border-r md:border-[#262544]/10 md:dark:border-white/10">
+              <div className="p-7 flex flex-col justify-between gap-8">
                 <div className="space-y-3">
-                  <div className="w-11 h-11 rounded-2xl bg-[#eceffd] dark:bg-amber-400/15 border border-white dark:border-amber-300/25 text-[#3d3969] dark:text-amber-300 flex items-center justify-center shadow-sm">
-                    <Video className="w-5 h-5" />
+                  <div className="font-mono text-[10px] font-bold tracking-[0.22em] uppercase text-[#4f4b86] dark:text-amber-300">
+                    01 / Create Room
                   </div>
-                  <div className="space-y-1">
-                    <h3 className="text-xs font-bold text-[#232240] dark:text-white uppercase tracking-wider">Host a Meeting</h3>
-                    <p className="text-[11px] text-[#646787] dark:text-slate-400 leading-relaxed">
-                      Instantly launch a live room, or create a shareable invite link for later.
-                    </p>
-                  </div>
+                  <h2 className="text-2xl font-bold tracking-tight">Host Instant Call</h2>
+                  <p className="text-xs text-[#585c7e] dark:text-slate-400 leading-relaxed">
+                    Start a live WebRTC room with canvas, polls, and direct file share — zero 60-min limit.
+                  </p>
                 </div>
 
-                <div className="space-y-2.5 pt-1">
+                <div className="space-y-2.5">
                   <button
                     type="button"
                     onClick={() => handleCreateMeeting(true)}
                     disabled={loadingAction}
-                    className="w-full py-3 bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#11172a] rounded-full font-bold shadow-lg dark:shadow-[0_10px_24px_rgba(251,191,36,0.25)] transition-all duration-200 text-xs flex items-center justify-center gap-1.5 active:scale-[0.99] disabled:opacity-60"
+                    className="w-full py-3.5 bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-2 disabled:opacity-60"
                   >
                     <Plus className="w-4 h-4" />
-                    {loadingAction ? 'Initializing...' : 'Start Instant Meeting'}
+                    {loadingAction ? 'Initializing...' : 'Start Meeting Now'}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleCreateMeeting(false)}
                     disabled={loadingAction}
-                    className="w-full py-3 bg-[#f3f5fc] hover:bg-[#e5e9f8] dark:bg-white/10 dark:hover:bg-white/15 text-[#262544] dark:text-white rounded-full font-semibold transition text-xs flex items-center justify-center gap-1.5 border border-[#dce2f2] dark:border-white/15 disabled:opacity-60"
+                    className="w-full py-3 border border-[#1a1932]/20 dark:border-white/15 hover:border-[#3d3969] dark:hover:border-amber-400 font-mono text-[11px] font-bold uppercase tracking-wider transition flex items-center justify-center gap-2 disabled:opacity-60"
                   >
-                    <Link2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <Link2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     Create Link for Later
                   </button>
                 </div>
               </div>
 
               {/* Join via Code */}
-              <div className="flex flex-col justify-between space-y-6">
+              <div className="p-7 flex flex-col justify-between gap-8">
                 <div className="space-y-3">
-                  <div className="w-11 h-11 rounded-2xl bg-[#eceffd] dark:bg-indigo-400/15 border border-white dark:border-indigo-300/25 text-[#3d3969] dark:text-indigo-300 flex items-center justify-center shadow-sm">
-                    <Keyboard className="w-5 h-5" />
+                  <div className="font-mono text-[10px] font-bold tracking-[0.22em] uppercase text-[#4f4b86] dark:text-sky-300">
+                    02 / Enter Code
                   </div>
-                  <div className="space-y-1">
-                    <h3 className="text-xs font-bold text-[#232240] dark:text-white uppercase tracking-wider">Join via Code</h3>
-                    <p className="text-[11px] text-[#646787] dark:text-slate-400 leading-relaxed">
-                      Enter a meeting code provided by your host to join the room instantly.
-                    </p>
-                  </div>
+                  <h2 className="text-2xl font-bold tracking-tight">Join Active Room</h2>
+                  <p className="text-xs text-[#585c7e] dark:text-slate-400 leading-relaxed">
+                    Paste your meeting code or room link to drop right into the waiting room or call.
+                  </p>
                 </div>
 
-                <form onSubmit={handleJoinMeetingSubmit} className="space-y-2.5 pt-1">
+                <form onSubmit={handleJoinMeetingSubmit} className="space-y-3">
                   <div className="relative">
-                    <Keyboard className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8286a6] dark:text-slate-400" />
+                    <Keyboard className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6c7094] dark:text-slate-400" />
                     <input
                       type="text"
                       required
                       value={joinId}
                       onChange={(e) => setJoinId(e.target.value)}
-                      placeholder="Enter ID (abc-defg-hij)"
-                      className="w-full pl-11 pr-4 py-3 bg-[#f3f5fc] dark:bg-[#070c1a]/80 border border-[#dce2f2] dark:border-white/15 text-xs text-[#262544] dark:text-white rounded-full focus:outline-none focus:ring-2 focus:ring-[#3d3969]/25 dark:focus:ring-amber-400/30 focus:border-[#3d3969] dark:focus:border-amber-400/60 transition placeholder-[#8286a6] dark:placeholder-slate-400 font-mono"
+                      placeholder="abc-defg-hij"
+                      className="w-full pl-11 pr-3 py-3.5 bg-transparent border-b-2 border-[#1a1932]/25 dark:border-white/25 focus:border-[#3d3969] dark:focus:border-amber-400 text-xs font-mono font-bold focus:outline-none transition placeholder-[#8286a6] dark:placeholder-slate-500"
                     />
                   </div>
                   <button
                     type="submit"
-                    className="w-full py-3 bg-[#3d3969]/95 hover:bg-[#2c2854] dark:bg-white/15 dark:hover:bg-amber-400 text-white dark:hover:text-[#11172a] border border-transparent dark:border-white/20 rounded-full font-bold shadow-md transition-all duration-200 text-xs flex items-center justify-center gap-1.5 active:scale-[0.99]"
+                    className="w-full py-3.5 bg-[#1a1932] hover:bg-[#3d3969] dark:bg-white/10 dark:hover:bg-amber-400 text-white dark:hover:text-[#0c1324] font-mono text-xs font-bold uppercase tracking-wider transition flex items-center justify-center gap-2"
                   >
-                    Join Room
+                    Enter Room
+                    <ArrowUpRight className="w-4 h-4" />
                   </button>
                 </form>
               </div>
             </div>
-          </div>
 
-          {/* Metrics Grid */}
-          <div className="grid grid-cols-3 gap-4">
-            {[
-              { count: totalMeetingsCount, label: 'Meetings', color: 'text-[#3d3969] dark:text-amber-300', icon: <History className="w-4 h-4" /> },
-              { count: hostedMeetingsCount, label: 'Hosted', color: 'text-emerald-600 dark:text-emerald-400', icon: <Award className="w-4 h-4" /> },
-              { count: joinedMeetingsCount, label: 'Joined', color: 'text-indigo-600 dark:text-indigo-300', icon: <Calendar className="w-4 h-4" /> },
-            ].map((m, idx) => (
-              <div
-                key={idx}
-                className="frost-card p-5 rounded-[26px] flex flex-col items-center justify-center text-center hover:-translate-y-0.5 transition duration-300"
-              >
-                <div className={`w-10 h-10 rounded-2xl bg-[#eceffd] dark:bg-white/10 border border-white dark:border-white/10 flex items-center justify-center mb-2.5 ${m.color} shadow-sm`}>
-                  {m.icon}
+            {/* Open Hairline Metric Strip (NO puffy rounded cards!) */}
+            <div className="grid grid-cols-3 border-y border-[#1a1932]/15 dark:border-white/15 divide-x divide-[#1a1932]/15 dark:divide-white/15">
+              {[
+                { count: totalMeetingsCount, label: 'Total Calls', accent: 'text-[#3d3969] dark:text-amber-400' },
+                { count: hostedMeetingsCount, label: 'Hosted', accent: 'text-emerald-600 dark:text-emerald-400' },
+                { count: joinedMeetingsCount, label: 'Joined', accent: 'text-indigo-600 dark:text-sky-400' },
+              ].map((m) => (
+                <div key={m.label} className="py-6 px-4 sm:px-6 space-y-1">
+                  <div className={`font-mono text-3xl sm:text-4xl font-bold tracking-tight tabular-nums ${m.accent}`}>
+                    {String(m.count).padStart(2, '0')}
+                  </div>
+                  <div className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-[#5e6284] dark:text-slate-400">
+                    {m.label}
+                  </div>
                 </div>
-                <span className="text-xl font-extrabold tracking-tight text-[#232240] dark:text-white">{m.count}</span>
-                <span className="text-[10px] font-bold text-[#6f7293] dark:text-slate-400 uppercase tracking-wider mt-0.5">{m.label}</span>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </div>
 
-        {/* Right Side (lg:col-span-1): Meeting History */}
-        <div className="lg:col-span-1">
-          <div className="frost-card p-5 sm:p-6 rounded-[30px] min-h-[500px] flex flex-col">
-            <div className="flex items-center justify-between pb-3.5 border-b border-[#262544]/10 dark:border-white/10">
-              <div className="flex items-center gap-2">
-                <h3 className="text-xs font-bold tracking-wider text-[#232240] dark:text-white uppercase">Meeting History</h3>
-                <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+          {/* Right 5 cols: Crisp Architectural Meeting History Ledger */}
+          <div className="lg:col-span-5 lg:border-l lg:border-[#1a1932]/15 lg:dark:border-white/15 lg:pl-8">
+            <div className="flex items-center justify-between pb-4 border-b border-[#1a1932]/15 dark:border-white/15">
+              <div className="flex items-center gap-2.5">
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.22em]">
+                  Activity Ledger
                 </span>
+                <span className="w-1.5 h-1.5 bg-emerald-500 animate-pulse" />
               </div>
-              <span className="text-[9px] text-[#6f7293] dark:text-slate-400 italic font-medium">Syncing live</span>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#5e6284] dark:text-slate-400">
+                Live Sync
+              </span>
             </div>
 
             {loading ? (
-              <div className="py-24 flex flex-col items-center justify-center text-[#6f7293] dark:text-slate-400 text-xs gap-3">
-                <div className="w-7 h-7 border-2 border-t-[#3d3969] dark:border-t-amber-400 border-r-transparent border-b-[#3d3969] dark:border-b-amber-400 border-l-transparent rounded-full animate-spin" />
-                <p className="font-medium animate-pulse">Syncing logs...</p>
+              <div className="py-20 flex flex-col items-center justify-center text-[#5e6284] dark:text-slate-400 font-mono text-[11px] uppercase tracking-widest gap-3">
+                <div className="w-6 h-6 border-2 border-t-[#3d3969] dark:border-t-amber-400 border-transparent rounded-full animate-spin" />
+                <span>Syncing logs...</span>
               </div>
             ) : meetings.length === 0 ? (
-              <div className="py-24 flex flex-col items-center justify-center text-[#6f7293] dark:text-slate-400 text-center space-y-4 px-2">
-                <div className="p-3.5 bg-[#eceffd] dark:bg-white/10 border border-white dark:border-white/10 rounded-2xl text-[#6f7293] dark:text-slate-400">
-                  <VideoOff className="w-7 h-7" />
-                </div>
-                <div className="space-y-1">
-                  <p className="text-xs font-bold text-[#232240] dark:text-white">No meetings recorded</p>
-                  <p className="text-[10px] text-[#6f7293] dark:text-slate-400 max-w-[200px] mx-auto leading-relaxed">
-                    Start or join a video call to record your activity log.
-                  </p>
-                </div>
+              <div className="py-20 text-center space-y-3">
+                <VideoOff className="w-6 h-6 mx-auto text-[#6c7094] dark:text-slate-500" />
+                <p className="text-xs font-bold">No meetings recorded yet</p>
+                <p className="text-[11px] text-[#5e6284] dark:text-slate-400">
+                  Start or join a session to populate your ledger.
+                </p>
               </div>
             ) : (
-              <div className="divide-y divide-[#262544]/10 dark:divide-white/10 mt-2 max-h-[460px] overflow-y-auto pr-1">
+              <div className="divide-y divide-[#1a1932]/10 dark:divide-white/10 max-h-[460px] overflow-y-auto pr-1">
                 {meetings.map((m) => {
                   const isHost = m.host?._id === user?._id;
                   const dateStr = new Date(m.startTime).toLocaleDateString([], { month: 'short', day: 'numeric' });
@@ -401,69 +387,42 @@ const Dashboard = () => {
                   return (
                     <div
                       key={m._id}
-                      className="py-3 flex items-center justify-between hover:bg-white/60 dark:hover:bg-white/5 px-2 rounded-2xl transition duration-200"
+                      className="py-4 flex items-center justify-between gap-3 hover:bg-black/[0.025] dark:hover:bg-white/[0.03] px-2 -mx-2 transition"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0 ${
-                            isEnded
-                              ? 'bg-slate-200/70 dark:bg-white/5 text-slate-400 dark:text-slate-500'
-                              : isHost
-                              ? 'bg-emerald-100/90 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'
-                              : 'bg-[#eceffd] dark:bg-amber-400/20 text-[#3d3969] dark:text-amber-300'
-                          }`}
-                        >
-                          <Video className="w-3.5 h-3.5" />
-                        </div>
-
-                        <div className="flex flex-col min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-[11px] font-mono font-bold text-[#232240] dark:text-white truncate">
-                              {m.meetingId}
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold truncate">{m.meetingId}</span>
+                          {isEnded ? (
+                            <span className="font-mono text-[9px] font-bold uppercase text-rose-500">
+                              [ENDED]
                             </span>
-                            {isEnded ? (
-                              <span className="px-1.5 py-0.5 text-[8px] font-bold bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-300 border border-red-200 dark:border-red-900/60 rounded-full">
-                                Ended
-                              </span>
-                            ) : isRejoinWindow ? (
-                              <span className="px-1.5 py-0.5 text-[8px] font-bold bg-amber-100 dark:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-400/40 rounded-full font-mono">
-                                Closing {rejoinSecondsLeft}s
-                              </span>
-                            ) : (
-                              <span className="px-1.5 py-0.5 text-[8px] font-bold bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-400/30 rounded-full">
-                                Active
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[9px] text-[#6f7293] dark:text-slate-400 truncate">
-                            {isHost ? 'Hosted by you' : `By ${m.host?.fullName || 'Guest'}`}
-                          </span>
+                          ) : isRejoinWindow ? (
+                            <span className="font-mono text-[9px] font-bold uppercase text-amber-500 tabular-nums">
+                              [{rejoinSecondsLeft}s]
+                            </span>
+                          ) : (
+                            <span className="font-mono text-[9px] font-bold uppercase text-emerald-500">
+                              [ACTIVE]
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-[#5e6284] dark:text-slate-400 truncate">
+                          {isHost ? 'Hosted by you' : `Host: ${m.host?.fullName || 'Guest'}`} · {dateStr} {timeStr}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-shrink-0 text-right">
-                        <div className="flex flex-col">
-                          <span className="text-[10px] text-[#262544] dark:text-slate-200 font-bold">{dateStr}</span>
-                          <span className="text-[8px] text-[#6f7293] dark:text-slate-400 font-mono">{timeStr}</span>
-                        </div>
-                        {isEnded ? (
-                          <button
-                            disabled
-                            title="This meeting has ended"
-                            className="w-7 h-7 rounded-full bg-slate-200/60 dark:bg-white/5 text-slate-400 dark:text-slate-600 flex items-center justify-center cursor-not-allowed"
-                          >
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => navigate(`/meeting/${m.meetingId}`)}
-                            title="Rejoin meeting"
-                            className="w-7 h-7 rounded-full bg-white dark:bg-amber-400/20 hover:bg-[#3d3969] dark:hover:bg-amber-400 text-[#262544] dark:text-amber-300 hover:text-white dark:hover:text-[#11172a] border border-[#dce2f2] dark:border-amber-300/30 flex items-center justify-center transition shadow-sm"
-                          >
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </button>
-                        )}
-                      </div>
+                      {isEnded ? (
+                        <span className="font-mono text-[10px] text-[#8286a6] dark:text-slate-600 px-2">—</span>
+                      ) : (
+                        <button
+                          onClick={() => navigate(`/meeting/${m.meetingId}`)}
+                          title="Rejoin meeting"
+                          className="font-mono text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 border border-[#1a1932]/20 dark:border-amber-400/40 text-[#3d3969] dark:text-amber-300 hover:bg-[#3d3969] dark:hover:bg-amber-400 hover:text-white dark:hover:text-[#0c1324] transition flex items-center gap-1 shrink-0"
+                        >
+                          Join
+                          <ArrowUpRight className="w-3 h-3" />
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -473,115 +432,98 @@ const Dashboard = () => {
         </div>
       </main>
 
-      {/* Share Modal */}
+      {/* Sharp Editorial Share Modal */}
       {showShareModal && createdMeeting && (
-        <div className="fixed inset-0 bg-[#080d1a]/65 backdrop-blur-md z-50 flex items-center justify-center p-6 animate-fade-in">
-          <div className="max-w-md w-full frost-card rounded-[32px] p-6 sm:p-7 relative flex flex-col">
+        <div className="fixed inset-0 bg-[#050914]/75 backdrop-blur-md z-50 flex items-center justify-center p-6 animate-fade-slide">
+          <div className="max-w-md w-full border border-[#1a1932]/20 dark:border-white/20 bg-white dark:bg-[#091022] p-7 relative space-y-5 shadow-2xl">
             <button
               type="button"
               onClick={() => setShowShareModal(false)}
-              className="absolute top-5 right-5 w-8 h-8 rounded-full bg-[#f3f5fc] dark:bg-white/10 hover:bg-white dark:hover:bg-white/20 border border-[#dce2f2] dark:border-white/15 flex items-center justify-center text-[#4a4c73] dark:text-slate-200 transition"
+              className="absolute top-5 right-5 w-8 h-8 border border-[#1a1932]/15 dark:border-white/15 flex items-center justify-center hover:bg-black/5 dark:hover:bg-white/10 transition"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <h3 className="text-sm font-bold tracking-wider text-[#232240] dark:text-white uppercase mb-4 flex items-center gap-2">
-              <Link2 className="w-4 h-4 text-[#3d3969] dark:text-amber-300" />
-              Meeting Created
-            </h3>
-
-            <div className="space-y-4 text-xs">
-              <p className="text-[#646787] dark:text-slate-300">
-                Here's your meeting link. Copy and share it with anyone you want to invite.
-              </p>
-
-              <div className="p-4 bg-[#f3f5fc] dark:bg-[#070c1a]/80 border border-[#dce2f2] dark:border-white/15 rounded-2xl space-y-1.5">
-                <span className="text-[10px] font-bold text-[#6f7293] dark:text-slate-400 uppercase tracking-wider block">
-                  Meeting Link
-                </span>
-                <div className="flex items-center justify-between gap-3">
-                  <span className="text-[11px] font-mono text-[#232240] dark:text-slate-200 truncate select-all">
-                    {createdMeeting.inviteUrl}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard.writeText(createdMeeting.inviteUrl);
-                      setCopied(true);
-                      setTimeout(() => setCopied(false), 2000);
-                    }}
-                    className="p-1.5 hover:bg-white dark:hover:bg-white/10 rounded-lg text-[#4a4c73] dark:text-slate-200 transition shrink-0"
-                    title="Copy Meeting Link"
-                  >
-                    {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
-                  </button>
-                </div>
+            <div className="space-y-1">
+              <div className="font-mono text-[10px] font-bold uppercase tracking-[0.22em] text-[#3d3969] dark:text-amber-400">
+                Room Ready
               </div>
+              <h3 className="text-xl font-bold tracking-tight">Meeting Link Created</h3>
+            </div>
 
-              <div className="flex flex-col gap-2">
-                <span className="text-[10px] font-bold text-[#6f7293] dark:text-slate-400 uppercase tracking-wider block">
-                  Quick Share
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  <a
-                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Join my PULSE video call:\n${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-2.5 px-3 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 border border-emerald-200 dark:border-emerald-400/30 rounded-full text-center font-semibold text-emerald-700 dark:text-emerald-300 transition flex items-center justify-center"
-                  >
-                    WhatsApp
-                  </a>
-                  <a
-                    href={`https://t.me/share/url?url=${encodeURIComponent(createdMeeting.inviteUrl)}&text=${encodeURIComponent('Join my PULSE video call!')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="py-2.5 px-3 bg-sky-50 dark:bg-sky-500/15 hover:bg-sky-100 dark:hover:bg-sky-500/25 border border-sky-200 dark:border-sky-400/30 rounded-full text-center font-semibold text-sky-700 dark:text-sky-300 transition flex items-center justify-center"
-                  >
-                    Telegram
-                  </a>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (navigator.share) {
-                        navigator.share({
-                          title: 'PULSE Conference',
-                          text: `Join my PULSE video call:\nDirect Link: ${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`,
-                          url: createdMeeting.inviteUrl,
-                        }).catch((err) => console.log('Error sharing:', err));
-                      } else {
-                        const text = `Join my PULSE video call:\nDirect Link: ${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`;
-                        navigator.clipboard.writeText(text);
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 2000);
-                      }
-                    }}
-                    className="py-2.5 px-3 bg-[#f3f5fc] dark:bg-white/10 hover:bg-white dark:hover:bg-white/20 border border-[#dce2f2] dark:border-white/15 rounded-full text-center font-semibold text-[#262544] dark:text-slate-200 transition flex items-center justify-center"
-                  >
-                    {navigator.share ? 'Share' : copied ? 'Copied' : 'Copy'}
-                  </button>
-                </div>
-              </div>
+            <div className="p-4 bg-[#f3f5fc] dark:bg-[#050914] border border-[#1a1932]/15 dark:border-white/15 flex items-center justify-between gap-3">
+              <span className="text-[11px] font-mono truncate select-all">{createdMeeting.inviteUrl}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(createdMeeting.inviteUrl);
+                  setCopied(true);
+                  setTimeout(() => setCopied(false), 2000);
+                }}
+                className="p-1.5 hover:bg-black/5 dark:hover:bg-white/10 transition shrink-0"
+                title="Copy Meeting Link"
+              >
+                {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+              </button>
+            </div>
 
-              <div className="flex items-center gap-2.5 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setShowShareModal(false)}
-                  className="flex-1 py-3 bg-[#f3f5fc] dark:bg-white/10 hover:bg-white dark:hover:bg-white/15 text-[#262544] dark:text-slate-200 rounded-full font-semibold transition border border-[#dce2f2] dark:border-white/15"
-                >
-                  Close
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowShareModal(false);
-                    navigate(`/meeting/${createdMeeting.meetingId}`);
-                  }}
-                  className="flex-1 py-3 bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#11172a] rounded-full font-semibold transition flex items-center justify-center gap-1.5 shadow-lg"
-                >
-                  Join Meeting
-                  <ExternalLink className="w-3.5 h-3.5" />
-                </button>
-              </div>
+            <div className="grid grid-cols-3 gap-2 font-mono text-[10px] font-bold uppercase tracking-wider">
+              <a
+                href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Join my PULSE video call:\n${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 text-center transition"
+              >
+                WhatsApp
+              </a>
+              <a
+                href={`https://t.me/share/url?url=${encodeURIComponent(createdMeeting.inviteUrl)}&text=${encodeURIComponent('Join my PULSE video call!')}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="py-2.5 border border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500/15 text-center transition"
+              >
+                Telegram
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  if (navigator.share) {
+                    navigator.share({
+                      title: 'PULSE Conference',
+                      text: `Join my PULSE video call:\nDirect Link: ${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`,
+                      url: createdMeeting.inviteUrl,
+                    }).catch(() => {});
+                  } else {
+                    navigator.clipboard.writeText(`Join my PULSE video call:\n${createdMeeting.inviteUrl}\nMeeting ID: ${createdMeeting.meetingId}`);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }
+                }}
+                className="py-2.5 border border-[#1a1932]/20 dark:border-white/15 hover:bg-black/5 dark:hover:bg-white/10 transition"
+              >
+                {navigator.share ? 'Share' : copied ? 'Copied' : 'Copy'}
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowShareModal(false)}
+                className="flex-1 py-3 border border-[#1a1932]/20 dark:border-white/15 font-mono text-[11px] font-bold uppercase tracking-wider hover:bg-black/5 dark:hover:bg-white/10 transition"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowShareModal(false);
+                  navigate(`/meeting/${createdMeeting.meetingId}`);
+                }}
+                className="flex-1 py-3 bg-[#3d3969] dark:bg-amber-400 text-white dark:text-[#0c1324] font-mono text-[11px] font-bold uppercase tracking-wider transition flex items-center justify-center gap-1.5"
+              >
+                Join Now
+                <ExternalLink className="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
         </div>
