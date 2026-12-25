@@ -6,6 +6,7 @@ import { useTheme } from '../context/ThemeContext';
 import InteractiveGlobe from '../components/InteractiveGlobe';
 import HomeShowcaseSections from '../components/HomeShowcaseSections';
 import PulseIntroLoader from '../components/PulseIntroLoader';
+import PromoVideoModal from '../components/PromoVideoModal';
 import {
   Video,
   MessageSquare,
@@ -32,6 +33,7 @@ const Home = () => {
   const { token } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const [introDone, setIntroDone] = useState(false);
+  const [showFilm, setShowFilm] = useState(false);
   const [activeRail, setActiveRail] = useState(0);
   const [themeSpin, setThemeSpin] = useState(false);
   const [roomCode, setRoomCode] = useState('');
@@ -146,7 +148,7 @@ const Home = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#dfe5f5] dark:bg-[#080d1a] text-[#262544] dark:text-slate-100 flex flex-col selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-[#11172a] overflow-x-clip transition-colors duration-700">
+    <div className="min-h-screen bg-[#dfe5f5] dark:bg-[#080d1a] text-[#1a1932] dark:text-slate-100 flex flex-col selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-[#11172a] overflow-x-clip transition-colors duration-700">
       <PulseIntroLoader onComplete={() => setIntroDone(true)} />
 
       {/* Full-bleed Twilight / Night Hero Canvas */}
@@ -211,52 +213,39 @@ const Home = () => {
           {/* Left Brand Pill */}
           <Link
             to="/"
-            className="frost-pill px-4 py-2.5 rounded-full flex items-center gap-2.5 text-[#262544] dark:text-white hover:bg-white dark:hover:bg-[#101a33]/80 transition shrink-0"
+            className="frost-pill h-12 px-4 rounded-full flex items-center gap-2.5 text-[#1a1932] dark:text-slate-100 hover:bg-white dark:hover:bg-[#101a33]/80 transition shrink-0"
           >
-            <span className="w-7 h-7 rounded-full bg-[#3d3969] dark:bg-gradient-to-br dark:from-amber-300 dark:to-amber-500 text-white dark:text-[#11172a] flex items-center justify-center shadow-sm transition-colors duration-500">
-              <Video className="w-3.5 h-3.5" />
+            <span className="w-7 h-7 rounded-full bg-[#3d3969] dark:bg-amber-400 text-white dark:text-[#11172a] flex items-center justify-center shadow-sm transition-colors duration-500">
+              <Video className="w-4 h-4" />
             </span>
-            <span className="text-sm font-extrabold tracking-tight">PULSE</span>
+            <span className="text-sm font-bold tracking-tight">PULSE</span>
           </Link>
 
-          {/* Center Frosted Meeting Pill + Separate Matching New Pill */}
-          <div className="hidden md:flex items-stretch gap-2.5">
+          {/* Center Frosted Meeting Pill + Matching Height New Pill */}
+          <div className="hidden md:flex items-center gap-2.5">
             <form
               onSubmit={handleTopJoin}
-              className="frost-pill px-3 py-1.5 rounded-full flex items-center gap-1"
+              className="frost-pill h-12 px-2 pl-4 rounded-full flex items-center gap-1.5"
             >
-              <div className="px-3.5 py-1.5 rounded-full flex items-center gap-2.5 min-w-0">
-                <Keyboard className="w-4 h-4 text-[#5b5691] dark:text-amber-300 shrink-0" />
-                <div className="text-left leading-tight min-w-0">
-                  <div className="text-[9px] font-medium text-[#6f7293] dark:text-slate-400">
-                    Meeting
-                  </div>
-                  <input
-                    type="text"
-                    value={topRoomCode}
-                    onChange={(e) => setTopRoomCode(e.target.value)}
-                    placeholder="Enter a code or link"
-                    className="w-36 lg:w-44 bg-transparent text-xs font-semibold text-[#2e2c52] dark:text-white placeholder-[#6f7293]/80 dark:placeholder-slate-400 focus:outline-none leading-tight"
-                  />
-                </div>
-              </div>
+              <Keyboard className="w-4 h-4 text-[#3d3969] dark:text-amber-400 shrink-0" />
+              <input
+                type="text"
+                value={topRoomCode}
+                onChange={(e) => setTopRoomCode(e.target.value)}
+                placeholder="Enter meeting code or link"
+                aria-label="Meeting code or link"
+                className="w-40 lg:w-48 bg-transparent text-sm font-medium text-[#1a1932] dark:text-slate-100 placeholder-[#585c7e] dark:placeholder-slate-400 focus:outline-none px-1.5"
+              />
 
-              <span className="w-px h-6 bg-[#262544]/10 dark:bg-white/15 shrink-0" />
+              <span className="w-px h-5 bg-[#1a1932]/15 dark:bg-white/15 shrink-0" />
 
               <button
                 type="submit"
                 disabled={!topRoomCode.trim()}
-                className={`px-4 py-1.5 rounded-full flex items-center gap-2 text-xs font-semibold transition shrink-0 ${
-                  topRoomCode.trim()
-                    ? 'text-[#2e2c52] dark:text-white hover:bg-white/70 dark:hover:bg-white/10 cursor-pointer'
-                    : 'text-[#6f7293]/60 dark:text-slate-500 cursor-not-allowed'
-                }`}
+                className="pulse-btn-primary h-9 px-4 text-xs shrink-0"
               >
-                <ArrowRight className={`w-3.5 h-3.5 ${topRoomCode.trim() ? 'text-[#5b5691] dark:text-amber-300' : ''}`} />
-                <div className="text-left leading-tight">
-                  <div className="text-[9px] font-medium text-[#6f7293] dark:text-slate-400">Enter</div>
-                  <div>Join</div>
-                </div>
+                <span>Join</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
             </form>
 
@@ -264,56 +253,51 @@ const Home = () => {
               type="button"
               onClick={handleNewMeeting}
               disabled={creatingMeeting}
-              className="frost-pill px-5 py-1.5 rounded-full flex items-center gap-2 text-xs font-semibold text-[#2e2c52] dark:text-slate-100 hover:bg-white dark:hover:bg-white/15 transition shrink-0 disabled:opacity-60"
+              className="frost-pill pulse-btn-ghost h-12 px-5 shrink-0"
               title="Start a new instant meeting"
             >
               {creatingMeeting ? (
-                <span className="w-3.5 h-3.5 border-2 border-t-transparent border-current rounded-full animate-spin" />
+                <span className="w-4 h-4 border-2 border-t-transparent border-current rounded-full animate-spin" />
               ) : (
-                <span className="relative flex items-center justify-center text-[#5b5691] dark:text-amber-300">
-                  <Video className="w-3.5 h-3.5" />
-                  <Plus className="w-2 h-2 stroke-[3] -ml-1 -mt-2 rounded-full" />
-                </span>
+                <Plus className="w-4 h-4 text-[#3d3969] dark:text-amber-400" />
               )}
-              <div className="text-left leading-tight">
-                <div className="text-[9px] font-medium text-[#6f7293] dark:text-slate-400">Instant</div>
-                <div>New</div>
-              </div>
+              <span>New Meeting</span>
             </button>
           </div>
 
           {/* Right Auth Pill */}
-          <div className="frost-pill p-1.5 rounded-full flex items-center gap-1 shrink-0">
+          <div className="frost-pill h-12 p-1.5 rounded-full flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={toggleTheme}
-              className="lg:hidden w-8 h-8 rounded-full flex items-center justify-center text-[#4a4c73] dark:text-amber-300 hover:bg-white/80 dark:hover:bg-white/10 transition"
+              className="lg:hidden pulse-btn-icon w-9 h-9"
               title={isDark ? 'Switch to Day' : 'Switch to Night'}
+              aria-label={isDark ? 'Switch to Day' : 'Switch to Night'}
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
             {token ? (
               <Link
                 to="/dashboard"
-                className="px-4 py-2 rounded-full bg-[#3d3969] hover:bg-[#2f2b57] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#11172a] text-xs font-semibold transition flex items-center gap-1.5 shadow-sm"
+                className="pulse-btn-primary h-9 px-4 text-xs"
               >
                 Dashboard
-                <ArrowRight className="w-3.5 h-3.5" />
+                <ArrowRight className="w-4 h-4" />
               </Link>
             ) : (
               <>
                 <Link
                   to="/login"
-                  className="px-3.5 py-2 rounded-full text-xs font-semibold text-[#2e2c52] dark:text-slate-200 hover:bg-white/80 dark:hover:bg-white/10 transition"
+                  className="pulse-btn-ghost h-9 px-3.5"
                 >
                   Sign In
                 </Link>
                 <Link
                   to="/register"
-                  className="px-4 py-2 rounded-full bg-white hover:bg-[#3d3969] hover:text-white dark:bg-amber-400 dark:hover:bg-amber-300 text-[#262544] dark:text-[#11172a] text-xs font-semibold transition flex items-center gap-1.5 shadow-sm"
+                  className="pulse-btn-primary h-9 px-4 text-xs"
                 >
                   Join Free
-                  <ArrowRight className="w-3.5 h-3.5 text-amber-500 dark:text-[#11172a]" />
+                  <ArrowRight className="w-4 h-4" />
                 </Link>
               </>
             )}
@@ -321,24 +305,26 @@ const Home = () => {
         </header>
 
         {/* Main Hero Composition */}
-        <div className="relative z-10 max-w-7xl mx-auto w-full flex-1 flex items-center py-8 pointer-events-none">
-          {/* Left Floating Vertical Icon Rail with springy sliding pill & distinct actions */}
-          <aside className="hidden lg:flex flex-col items-center gap-2 frost-pill py-3 px-2 rounded-full lg:ml-14 mr-8 self-center pointer-events-auto">
+        <div className="relative z-10 max-w-7xl mx-auto w-full flex-1 flex items-center py-6 pointer-events-none">
+          {/* Left Floating Vertical Icon Rail with generous spacing & persistent labels */}
+          <aside
+            aria-label="Section navigation"
+            className="hidden lg:flex flex-col items-center gap-2 frost-pill py-3 px-2 rounded-2xl mr-8 self-center pointer-events-auto"
+          >
             {/* Top 5 Navigation Buttons with shared animated sliding active pill */}
             <div className="relative flex flex-col items-center gap-2">
               <span
                 aria-hidden="true"
                 style={{
-                  transform: `translateY(${activeRail * 48}px)`,
+                  transform: `translateY(${activeRail * 60}px)`,
                   transition: 'transform 420ms cubic-bezier(0.34, 1.56, 0.64, 1)',
                 }}
-                className="pointer-events-none absolute top-0 left-0 w-10 h-10 rounded-full bg-white dark:bg-amber-400/20 dark:ring-1 dark:ring-amber-300/45 shadow-md dark:shadow-[0_0_20px_rgba(251,191,36,0.28)]"
+                className="pointer-events-none absolute top-0 left-0 w-16 h-[52px] rounded-full bg-white dark:bg-amber-400/20 dark:ring-1 dark:ring-amber-300/45 shadow-sm"
               />
 
               {[
                 {
                   label: 'Home',
-                  tip: 'Home',
                   icon: HomeIcon,
                   action: () => {
                     setActiveRail(0);
@@ -346,8 +332,7 @@ const Home = () => {
                   },
                 },
                 {
-                  label: 'HD Video Call',
-                  tip: 'Video',
+                  label: 'Video',
                   icon: Video,
                   action: () => {
                     setActiveRail(1);
@@ -355,8 +340,7 @@ const Home = () => {
                   },
                 },
                 {
-                  label: 'Collaborative Canvas',
-                  tip: 'Canvas',
+                  label: 'Canvas',
                   icon: Clipboard,
                   action: () => {
                     setActiveRail(2);
@@ -364,8 +348,7 @@ const Home = () => {
                   },
                 },
                 {
-                  label: 'Live Polls',
-                  tip: 'Polls',
+                  label: 'Polls',
                   icon: BarChart2,
                   action: () => {
                     setActiveRail(3);
@@ -373,8 +356,7 @@ const Home = () => {
                   },
                 },
                 {
-                  label: 'File Sharing',
-                  tip: 'Files',
+                  label: 'Files',
                   icon: FileText,
                   action: () => {
                     setActiveRail(4);
@@ -389,46 +371,42 @@ const Home = () => {
                     key={item.label}
                     type="button"
                     onClick={item.action}
-                    className={`group relative z-10 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 active:scale-90 ${
+                    className={`pulse-btn-icon relative z-10 w-16 h-[52px] flex-col gap-0.5 text-xs ${
                       isActive
-                        ? 'text-[#262544] dark:text-amber-300 scale-105'
-                        : 'text-[#4a4c73] dark:text-slate-300 hover:text-[#262544] dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/[0.06]'
+                        ? 'text-[#1a1932] dark:text-amber-400'
+                        : 'text-[#585c7e] dark:text-slate-400'
                     }`}
                     aria-label={item.label}
+                    aria-current={isActive ? 'location' : undefined}
                   >
-                    <Icon className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-                    {/* Sliding hover tooltip pill (left side, short 1-word label so it never clips) */}
-                    <span className="pointer-events-none absolute right-11 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-[#1a1932] dark:bg-amber-400 text-white dark:text-[#0b1120] shadow-lg opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200">
-                      {item.tip}
-                    </span>
+                    <Icon className="w-4 h-4" />
+                    <span className="text-xs font-semibold leading-none">{item.label}</span>
                   </button>
                 );
               })}
             </div>
 
-            <span className="w-6 h-px bg-[#262544]/10 dark:bg-white/15 my-1" />
+            <span className="w-8 h-px bg-[#1a1932]/12 dark:bg-white/15 my-1" />
 
-            {/* Settings button (rotates gear on hover) */}
+            {/* Settings button */}
             <button
               type="button"
               onClick={() => navigate(token ? '/profile' : '/login')}
-              className="group relative w-10 h-10 rounded-full text-[#4a4c73] dark:text-slate-300 hover:text-[#262544] dark:hover:text-white hover:bg-white/80 dark:hover:bg-white/10 flex items-center justify-center transition-all duration-200 active:scale-90"
+              className="pulse-btn-icon w-16 h-[52px] flex-col gap-0.5 text-xs"
               aria-label="Profile & Settings"
             >
-              <Settings className="w-4 h-4 transition-transform duration-500 group-hover:rotate-90" />
-              <span className="pointer-events-none absolute right-11 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-[#1a1932] dark:bg-amber-400 text-white dark:text-[#0b1120] shadow-lg opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200">
-                Settings
-              </span>
+              <Settings className="w-4 h-4" />
+              <span className="text-xs font-semibold leading-none">Prefs</span>
             </button>
 
-            {/* Day / Night toggle (smooth spin morph) */}
+            {/* Day / Night toggle */}
             <button
               type="button"
               onClick={handleThemeToggle}
-              className={`group relative w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 active:scale-90 ${
+              className={`pulse-btn-icon w-16 h-[52px] flex-col gap-0.5 text-xs ${
                 isDark
-                  ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40 shadow-[0_0_18px_rgba(251,191,36,0.35)] hover:bg-amber-400/30'
-                  : 'text-[#4a4c73] hover:bg-white/80'
+                  ? 'bg-amber-400/20 text-amber-400 dark:text-amber-400 ring-1 ring-amber-300/40'
+                  : 'text-[#585c7e]'
               }`}
               aria-label={isDark ? 'Switch to Day' : 'Switch to Night'}
             >
@@ -439,9 +417,7 @@ const Home = () => {
               >
                 {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
               </span>
-              <span className="pointer-events-none absolute right-11 whitespace-nowrap px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wide bg-[#1a1932] dark:bg-amber-400 text-white dark:text-[#0b1120] shadow-lg opacity-0 translate-x-1.5 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-200">
-                {isDark ? 'Day' : 'Night'}
-              </span>
+              <span className="text-xs font-semibold leading-none">{isDark ? 'Day' : 'Night'}</span>
             </button>
           </aside>
 
@@ -453,21 +429,21 @@ const Home = () => {
                 introDone ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-7'
               }`}
             >
-              <div className="flex items-center gap-3 text-[11px] font-bold tracking-[0.22em] text-white/90 dark:text-amber-200/90 uppercase drop-shadow-sm transition-colors duration-500">
+              <div className="flex items-center gap-3 text-xs font-semibold tracking-wider text-white dark:text-amber-400 drop-shadow-sm transition-colors duration-500">
                 <span>Real-Time Collaboration</span>
-                <span className="w-12 h-px bg-white/60 dark:bg-amber-300/50 transition-colors duration-500" />
+                <span className="w-12 h-px bg-white/60 dark:bg-amber-400/50 transition-colors duration-500" />
               </div>
 
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.1] drop-shadow-[0_4px_24px_rgba(32,34,64,0.3)] dark:drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)]">
-                MEET TOGETHER.
+              <h1 className="text-4xl lg:text-5xl font-bold tracking-tight text-white leading-[1.08] drop-shadow-[0_4px_24px_rgba(32,34,64,0.3)] dark:drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)]">
+                Meet Together.
                 <br />
-                LIVE ON{' '}
-                <span className="text-amber-300 dark:text-amber-400 dark:drop-shadow-[0_0_24px_rgba(251,191,36,0.35)]">
+                Live on{' '}
+                <span className="text-amber-300 dark:text-amber-400">
                   PULSE!
                 </span>
               </h1>
 
-              <p className="text-white/90 dark:text-slate-200/90 text-sm sm:text-base leading-relaxed max-w-md drop-shadow-sm transition-colors duration-500">
+              <p className="text-white dark:text-slate-200 text-base leading-relaxed max-w-md drop-shadow-sm transition-colors duration-500">
                 Crystal-clear video calls, collaborative canvas, live polls, and secure file sharing crafted in one calm workspace.
               </p>
             </div>
@@ -479,9 +455,9 @@ const Home = () => {
               }`}
             >
               {/* Bottom-Left Solid Frosted Card */}
-              <div className="frost-card rounded-[30px] p-6 sm:p-7 w-full lg:max-w-[360px] space-y-5 pointer-events-auto">
+              <div className="frost-card rounded-2xl p-6 sm:p-7 w-full lg:max-w-[360px] space-y-5 pointer-events-auto">
                 <div>
-                  <h2 className="text-2xl font-bold tracking-tight text-[#232240] dark:text-white leading-tight transition-colors duration-500">
+                  <h2 className="text-2xl font-bold tracking-tight text-[#1a1932] dark:text-slate-100 leading-tight transition-colors duration-500">
                     Start Your
                     <br />
                     Live Meeting
@@ -497,13 +473,15 @@ const Home = () => {
                     value={roomCode}
                     onChange={(e) => setRoomCode(e.target.value)}
                     placeholder="Enter meeting code..."
-                    className="flex-1 min-w-0 bg-transparent text-xs text-[#262544] dark:text-white placeholder-[#8286a6] dark:placeholder-slate-400 focus:outline-none"
+                    aria-label="Enter meeting code"
+                    className="flex-1 min-w-0 bg-transparent text-sm text-[#1a1932] dark:text-slate-100 placeholder-[#585c7e] dark:placeholder-slate-400 focus:outline-none"
                   />
                   <button
                     type="submit"
-                    className="w-9 h-9 rounded-full bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#11172a] flex items-center justify-center transition shadow-md shrink-0"
+                    className="pulse-btn-primary h-9 px-4 text-xs shrink-0"
                     title="Join or Start Meeting"
                   >
+                    <span>Join</span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </form>
@@ -512,38 +490,38 @@ const Home = () => {
                   <div className="flex -space-x-2">
                     <img
                       src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120&auto=format&fit=crop&q=80"
-                      alt="Member"
-                      className="w-10 h-10 rounded-xl object-cover border-2 border-white dark:border-[#18223d] shadow-sm transition-colors duration-500"
+                      alt="Team member"
+                      className="w-10 h-10 rounded-lg object-cover border-2 border-white dark:border-[#18223d] shadow-sm transition-colors duration-500"
                     />
                     <img
                       src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=120&auto=format&fit=crop&q=80"
-                      alt="Member"
-                      className="w-10 h-10 rounded-xl object-cover border-2 border-white dark:border-[#18223d] shadow-sm transition-colors duration-500"
+                      alt="Team member"
+                      className="w-10 h-10 rounded-lg object-cover border-2 border-white dark:border-[#18223d] shadow-sm transition-colors duration-500"
                     />
                     <img
                       src="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=120&auto=format&fit=crop&q=80"
-                      alt="Member"
-                      className="w-10 h-10 rounded-xl object-cover border-2 border-white dark:border-[#18223d] shadow-sm transition-colors duration-500"
+                      alt="Team member"
+                      className="w-10 h-10 rounded-lg object-cover border-2 border-white dark:border-[#18223d] shadow-sm transition-colors duration-500"
                     />
                   </div>
                   <div className="text-right">
-                    <div className="text-lg font-extrabold text-[#232240] dark:text-white leading-none transition-colors duration-500">
+                    <div className="text-lg font-bold text-[#1a1932] dark:text-slate-100 leading-none transition-colors duration-500">
                       HD Video
                     </div>
-                    <div className="text-[11px] font-medium text-[#6f7293] dark:text-slate-300 mt-0.5 transition-colors duration-500">
+                    <div className="text-xs font-medium text-[#585c7e] dark:text-slate-400 mt-1 transition-colors duration-500">
                       Synced &amp; Secured
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Bottom-Right Translucent Glass Mini Calendar Card (exact original card size) */}
-              <div className="frost-card-tinted rounded-[30px] p-5 w-full lg:w-[330px] lg:h-[228px] text-[#262544] dark:text-white flex flex-col justify-between shrink-0 pointer-events-auto">
+              {/* Bottom-Right Translucent Glass Mini Calendar Card (calmed density, preserved yellow theme) */}
+              <div className="frost-card-tinted rounded-2xl p-4 w-full lg:w-[330px] text-[#1a1932] dark:text-slate-100 flex flex-col gap-2 shrink-0 pointer-events-auto">
                 {/* Month Header */}
-                <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#262544]/12 dark:border-amber-200/20">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#3d3969] text-white dark:bg-amber-400 dark:text-[#11172a] shadow-sm dark:shadow-[0_0_12px_rgba(251,191,36,0.5)]">
-                    <CalendarIcon className="w-3 h-3" />
-                    <h3 className="text-[11px] font-bold tracking-tight leading-none">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#1a1932]/10 dark:border-white/15">
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#3d3969] text-white dark:bg-amber-400 dark:text-[#11172a] shadow-sm">
+                    <CalendarIcon className="w-3.5 h-3.5" />
+                    <h3 className="text-xs font-bold tracking-tight leading-none">
                       {calMonth.toLocaleDateString([], { month: 'long', year: 'numeric' })}
                     </h3>
                   </div>
@@ -553,38 +531,40 @@ const Home = () => {
                       onClick={() =>
                         setCalMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))
                       }
-                      className="w-6 h-6 rounded-full bg-[#262544]/10 hover:bg-[#262544]/20 dark:bg-white/15 dark:hover:bg-white/25 flex items-center justify-center transition"
+                      className="pulse-btn-icon w-7 h-7"
                       title="Previous month"
+                      aria-label="Previous month"
                     >
-                      <ChevronLeft className="w-3.5 h-3.5" />
+                      <ChevronLeft className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
                       onClick={() =>
                         setCalMonth((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))
                       }
-                      className="w-6 h-6 rounded-full bg-[#262544]/10 hover:bg-[#262544]/20 dark:bg-white/15 dark:hover:bg-white/25 flex items-center justify-center transition"
+                      className="pulse-btn-icon w-7 h-7"
                       title="Next month"
+                      aria-label="Next month"
                     >
-                      <ChevronRight className="w-3.5 h-3.5" />
+                      <ChevronRight className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
 
                 {/* Weekday Strip */}
-                <div className="grid grid-cols-7 text-center pt-1">
+                <div className="grid grid-cols-7 text-center">
                   {WEEKDAYS.map((day, idx) => (
                     <span
                       key={idx}
-                      className="text-[9px] font-bold text-[#4f5278] dark:text-amber-100/60 leading-none"
+                      className="text-xs font-semibold text-[#585c7e] dark:text-slate-400 leading-none py-0.5"
                     >
                       {day}
                     </span>
                   ))}
                 </div>
 
-                {/* Compact Days Grid */}
-                <div className="grid grid-cols-7 gap-y-0.5 text-center flex-1 content-center">
+                {/* Clean Days Grid */}
+                <div className="grid grid-cols-7 gap-y-0.5 text-center">
                   {calendarCells.map(({ date, inMonth }, idx) => {
                     const isToday = isSameDay(date, today);
                     const isSelected = isSameDay(date, selectedDate);
@@ -598,14 +578,16 @@ const Home = () => {
                             setCalMonth(new Date(date.getFullYear(), date.getMonth(), 1));
                           }
                         }}
-                        className={`h-[22px] w-[22px] mx-auto rounded-full text-[10px] font-semibold leading-none transition flex items-center justify-center ${
+                        aria-label={date.toDateString()}
+                        aria-pressed={isSelected}
+                        className={`pulse-btn-day ${
                           isToday
-                            ? 'bg-[#3d3969] text-white dark:bg-amber-400 dark:text-[#11172a] font-bold shadow-sm dark:shadow-[0_0_12px_rgba(251,191,36,0.5)]'
+                            ? 'bg-[#3d3969] text-white dark:bg-amber-400 dark:text-[#11172a] font-bold shadow-sm'
                             : isSelected
-                            ? 'bg-[#3d3969]/15 dark:bg-white/25 ring-1 ring-[#3d3969]/40 dark:ring-amber-300/60 text-[#262544] dark:text-white'
+                            ? 'bg-[#3d3969]/15 dark:bg-white/20 text-[#1a1932] dark:text-slate-100'
                             : inMonth
-                            ? 'text-[#262544] dark:text-white/90 hover:bg-[#262544]/10 dark:hover:bg-white/15'
-                            : 'text-[#262544]/35 dark:text-white/35 hover:bg-[#262544]/10 dark:hover:bg-white/10'
+                            ? 'text-[#1a1932] dark:text-slate-100 hover:bg-[#1a1932]/10 dark:hover:bg-white/10'
+                            : 'text-[#585c7e]/50 dark:text-slate-500 hover:bg-[#1a1932]/10 dark:hover:bg-white/10'
                         }`}
                       >
                         {date.getDate()}
@@ -614,10 +596,10 @@ const Home = () => {
                   })}
                 </div>
 
-                {/* Compact Selected Date Footer */}
-                <div className="flex items-center justify-between pt-1.5 border-t border-[#262544]/12 dark:border-amber-200/20 text-[10px]">
-                  <span className="font-semibold text-[#3d3969] dark:text-amber-100/85">
-                    {isSameDay(selectedDate, today) ? 'Today • ' : ''}
+                {/* Selected Date Footer */}
+                <div className="flex items-center justify-between pt-2 border-t border-[#1a1932]/10 dark:border-white/15 text-xs">
+                  <span className="font-semibold text-[#3d3969] dark:text-amber-400">
+                    {isSameDay(selectedDate, today) ? 'Today · ' : ''}
                     {selectedDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
                   </span>
                   {!isSameDay(calMonth, new Date(today.getFullYear(), today.getMonth(), 1)) ||
@@ -628,12 +610,12 @@ const Home = () => {
                         setCalMonth(new Date(today.getFullYear(), today.getMonth(), 1));
                         setSelectedDate(today);
                       }}
-                      className="text-[10px] font-bold text-[#3d3969] dark:text-amber-300 hover:underline"
+                      className="pulse-btn-ghost px-2 py-0.5 text-[#3d3969] dark:text-amber-400"
                     >
                       Today
                     </button>
                   ) : (
-                    <span className="text-[10px] font-semibold text-[#5a5e82] dark:text-amber-200/70">
+                    <span className="font-medium text-[#585c7e] dark:text-slate-400">
                       No events
                     </span>
                   )}
@@ -644,7 +626,8 @@ const Home = () => {
         </div>
       </div>
 
-      <HomeShowcaseSections token={token} />
+      <HomeShowcaseSections token={token} onWatchFilm={() => setShowFilm(true)} />
+      <PromoVideoModal open={showFilm} onClose={() => setShowFilm(false)} />
     </div>
   );
 };

@@ -30,6 +30,9 @@ module.exports = (io) => {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
       if (mongoose.connection.readyState !== 1) {
+        if (process.env.NODE_ENV === 'production') {
+          return next(new Error('Service temporarily unavailable'));
+        }
         socket.authUser = {
           _id: String(decoded.id),
           fullName: 'Demo User',
@@ -78,8 +81,10 @@ module.exports = (io) => {
   });
 
   const isMeetingHost = async (meetingId, userId) => {
-    if (!meetingId || !userId) return false;
-    if (mongoose.connection.readyState !== 1) return true;
+    if (typeof meetingId !== 'string' || !meetingId || !userId) return false;
+    if (mongoose.connection.readyState !== 1) {
+      return process.env.NODE_ENV !== 'production';
+    }
     try {
       const meetingDb = await Meeting.findOne({ meetingId }).select('host');
       if (!meetingDb) return false;
@@ -88,6 +93,12 @@ module.exports = (io) => {
       console.error('Error checking meeting host:', err);
       return false;
     }
+  };
+
+  const isSocketInRoom = (targetSocketId, meetingId) => {
+    if (!targetSocketId || !meetingId) return false;
+    const s = io.sockets.sockets.get(targetSocketId);
+    return Boolean(s && s.meetingId === meetingId);
   };
 
   const cancelEmptyRoomEnd = (meetingId) => {
@@ -169,8 +180,8 @@ module.exports = (io) => {
     console.log(`Socket connected: ${socket.id} (${authUser.fullName})`);
 
     // Join a meeting room (strictly verified against DB approval & block list)
-    socket.on('join-room', async ({ meetingId }) => {
-      if (!meetingId) return;
+    socket.on('join-room', async ({ meetingId } = {}) => {
+      if (typeof meetingId !== 'string' || !meetingId.trim() || meetingId.length > 64) return;
 
       if (mongoose.connection.readyState === 1) {
         try {
@@ -288,14 +299,16 @@ module.exports = (io) => {
       relaySignaling('webrtc-candidate', targetSocketId, { candidate });
     });
 
-    // Real-Time Chat Relays
+    // Real-Time Chat Relays (validated & length-capped)
     socket.on('send-message', (messageData) => {
-      if (socket.meetingId) {
-        socket.to(socket.meetingId).emit('message-received', {
-          ...messageData,
-          sender: authUser,
-        });
-      }
+      if (!socket.meetingId || !messageData) return;
+      const text = typeof messageData.message === 'string' ? messageData.message.trim().slice(0, 2000) : '';
+      if (!text) return;
+      socket.to(socket.meetingId).emit('message-received', {
+        ...messageData,
+        message: text,
+        sender: authUser,
+      });
     });
 
     // Interactive Whiteboard Draw sync + persistence (server-pinned identity)
@@ -353,18 +366,23 @@ module.exports = (io) => {
         board.strokes.push(targetStroke);
       }
 
+      const nx0 = Number(drawData.x0);
+      const ny0 = Number(drawData.y0);
+      const nx1 = Number(drawData.x1);
+      const ny1 = Number(drawData.y1);
       const cleanSegment = {
-        type: drawData.type || 'pencil',
-        x0: Number(drawData.x0) || 0,
-        y0: Number(drawData.y0) || 0,
-        x1: Number(drawData.x1) || 0,
-        y1: Number(drawData.y1) || 0,
-        strokeColor: String(drawData.strokeColor || '#8b5cf6'),
+        type: String(drawData.type || 'pencil').slice(0, 24),
+        x0: Number.isFinite(nx0) ? nx0 : 0,
+        y0: Number.isFinite(ny0) ? ny0 : 0,
+        x1: Number.isFinite(nx1) ? nx1 : 0,
+        y1: Number.isFinite(ny1) ? ny1 : 0,
+        strokeColor: String(drawData.strokeColor || '#8b5cf6').slice(0, 24),
         size: Math.min(48, Math.max(1, Number(drawData.size) || 4)),
         strokeId: targetStroke.id,
         ownerId,
         ownerName,
       };
+      if (targetStroke.segments.length >= 2000) return;
       targetStroke.segments.push(cleanSegment);
 
       socket.to(roomId).emit('draw', cleanSegment);
@@ -481,7 +499,7 @@ module.exports = (io) => {
     // Move/reposition an existing shape or stroke (owner or host)
     socket.on('move-stroke', async (payload) => {
       const roomId = await ensureAuthorizedRoom(socket, payload?.meetingId);
-      if (!roomId || !payload?.strokeId || !Array.isArray(payload?.segments)) return;
+      if (!roomId || !payload?.strokeId || !Array.isArray(payload?.segments) || payload.segments.length > 2000) return;
 
       const board = getBoardState(roomId);
       board.initialized = true;
@@ -568,11 +586,12 @@ module.exports = (io) => {
       if (!hostAllowed) return;
 
       if (!activePolls[meetingId]) activePolls[meetingId] = [];
+      if (activePolls[meetingId].length >= 20) return;
 
       const options = Array.isArray(pollData?.options)
-        ? pollData.options.map((opt) => ({ text: String(opt).trim(), votes: [] })).filter((o) => o.text)
+        ? pollData.options.slice(0, 8).map((opt) => ({ text: String(opt).trim().slice(0, 120), votes: [] })).filter((o) => o.text)
         : [];
-      const question = String(pollData?.question || '').trim();
+      const question = String(pollData?.question || '').trim().slice(0, 200);
       if (!question || options.length < 2) return;
 
       const newPoll = {
@@ -614,8 +633,8 @@ module.exports = (io) => {
     });
 
     // Waiting Room requests (uses authenticated user identity)
-    socket.on('request-admittance', async ({ meetingId }) => {
-      if (!meetingId) return;
+    socket.on('request-admittance', async ({ meetingId } = {}) => {
+      if (typeof meetingId !== 'string' || !meetingId.trim() || meetingId.length > 64) return;
       socket.meetingId = meetingId;
       socket.user = authUser;
 
@@ -672,22 +691,26 @@ module.exports = (io) => {
       }
     });
 
-    socket.on('approve-user', async ({ guestSocketId, meetingId: payloadMeetingId }) => {
+    socket.on('approve-user', async ({ guestSocketId, meetingId: payloadMeetingId } = {}) => {
       const meetingId = socket.meetingId || payloadMeetingId;
-      if (!meetingId) return;
+      if (!meetingId || !guestSocketId) return;
 
       const hostAllowed = await isMeetingHost(meetingId, authUserId);
       if (!hostAllowed) return;
 
-      let guestUserId = null;
+      // Ensure the target guest is actually waiting for THIS meeting room
+      const entry = (waitingRooms[meetingId] || []).find((item) => item.socketId === guestSocketId);
+      if (!entry && !isSocketInRoom(guestSocketId, meetingId)) return;
+
+      let guestUserId = entry?.user?._id ? String(entry.user._id) : null;
       if (waitingRooms[meetingId]) {
-        const entry = waitingRooms[meetingId].find((item) => item.socketId === guestSocketId);
-        if (entry?.user?._id) guestUserId = String(entry.user._id);
         waitingRooms[meetingId] = waitingRooms[meetingId].filter((item) => item.socketId !== guestSocketId);
       }
       if (!guestUserId) {
         const guestSocket = io.sockets.sockets.get(guestSocketId);
-        if (guestSocket?.authUser?._id) guestUserId = String(guestSocket.authUser._id);
+        if (guestSocket?.authUser?._id && guestSocket.meetingId === meetingId) {
+          guestUserId = String(guestSocket.authUser._id);
+        }
       }
 
       if (guestUserId) {
@@ -695,7 +718,7 @@ module.exports = (io) => {
           await Meeting.updateOne(
             { meetingId },
             {
-              $addToSet: { approvedUsers: guestUserId },
+              $addToSet: { approvedUsers: guestUserId, participants: guestUserId },
               $pull: { blockedUsers: guestUserId },
             }
           );
@@ -708,12 +731,15 @@ module.exports = (io) => {
       io.to(guestSocketId).emit('admittance-approved');
     });
 
-    socket.on('reject-user', async ({ guestSocketId, meetingId: payloadMeetingId }) => {
+    socket.on('reject-user', async ({ guestSocketId, meetingId: payloadMeetingId } = {}) => {
       const meetingId = socket.meetingId || payloadMeetingId;
-      if (!meetingId) return;
+      if (!meetingId || !guestSocketId) return;
 
       const hostAllowed = await isMeetingHost(meetingId, authUserId);
       if (!hostAllowed) return;
+
+      const inWaiting = (waitingRooms[meetingId] || []).some((item) => item.socketId === guestSocketId);
+      if (!inWaiting && !isSocketInRoom(guestSocketId, meetingId)) return;
 
       if (waitingRooms[meetingId]) {
         waitingRooms[meetingId] = waitingRooms[meetingId].filter((item) => item.socketId !== guestSocketId);
@@ -721,7 +747,7 @@ module.exports = (io) => {
       io.to(guestSocketId).emit('admittance-rejected');
     });
 
-    socket.on('restrict-participant', async ({ targetSocketId, targetUserId, meetingId: payloadMeetingId }) => {
+    socket.on('restrict-participant', async ({ targetSocketId, targetUserId, meetingId: payloadMeetingId } = {}) => {
       const meetingId = socket.meetingId || payloadMeetingId;
       if (!meetingId) return;
 
@@ -729,7 +755,7 @@ module.exports = (io) => {
       if (!hostAllowed) return;
 
       let userIdToRestrict = targetUserId ? String(targetUserId) : null;
-      if (!userIdToRestrict && targetSocketId) {
+      if (!userIdToRestrict && targetSocketId && isSocketInRoom(targetSocketId, meetingId)) {
         const targetSocket = io.sockets.sockets.get(targetSocketId);
         if (targetSocket?.authUser?._id) userIdToRestrict = String(targetSocket.authUser._id);
       }
@@ -742,22 +768,23 @@ module.exports = (io) => {
         }
       }
 
-      if (targetSocketId) {
+      if (targetSocketId && isSocketInRoom(targetSocketId, meetingId)) {
         io.to(targetSocketId).emit('restricted-command', {
           message: 'The host restricted your access. You will need permission to rejoin this meeting.',
         });
       }
     });
 
-    socket.on('block-participant', async ({ targetSocketId, targetUserId, meetingId: payloadMeetingId }) => {
+    socket.on('block-participant', async ({ targetSocketId, targetUserId, meetingId: payloadMeetingId } = {}) => {
       const meetingId = socket.meetingId || payloadMeetingId;
       if (!meetingId) return;
 
       const hostAllowed = await isMeetingHost(meetingId, authUserId);
       if (!hostAllowed) return;
 
+      const inSameRoom = targetSocketId ? isSocketInRoom(targetSocketId, meetingId) : false;
       let userIdToBlock = targetUserId ? String(targetUserId) : null;
-      if (!userIdToBlock && targetSocketId) {
+      if (!userIdToBlock && inSameRoom) {
         const targetSocket = io.sockets.sockets.get(targetSocketId);
         if (targetSocket?.authUser?._id) userIdToBlock = String(targetSocket.authUser._id);
       }
@@ -783,7 +810,7 @@ module.exports = (io) => {
         }
       }
 
-      if (targetSocketId) {
+      if (targetSocketId && inSameRoom) {
         io.to(targetSocketId).emit('blocked-command', {
           message: 'You have been blocked from this meeting by the host.',
         });
@@ -805,16 +832,16 @@ module.exports = (io) => {
       }
     });
 
-    // Moderator Controls (strictly host-only)
-    socket.on('mute-participant', async ({ targetSocketId, trackType, muteState }) => {
-      if (!socket.meetingId || !targetSocketId) return;
+    // Moderator Controls (strictly host-only AND scoped to same meeting room!)
+    socket.on('mute-participant', async ({ targetSocketId, trackType, muteState } = {}) => {
+      if (!socket.meetingId || !isSocketInRoom(targetSocketId, socket.meetingId)) return;
       const hostAllowed = await isMeetingHost(socket.meetingId, authUserId);
       if (!hostAllowed) return;
       io.to(targetSocketId).emit('mute-command', { trackType, muteState });
     });
 
-    socket.on('remove-participant', async ({ targetSocketId }) => {
-      if (!socket.meetingId || !targetSocketId) return;
+    socket.on('remove-participant', async ({ targetSocketId } = {}) => {
+      if (!socket.meetingId || !isSocketInRoom(targetSocketId, socket.meetingId)) return;
       const hostAllowed = await isMeetingHost(socket.meetingId, authUserId);
       if (!hostAllowed) return;
       io.to(targetSocketId).emit('kick-command');

@@ -12,6 +12,7 @@ const socketHandler = require('./sockets/socketHandler');
 
 // Express App setup
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 // Build CORS origin allowlist (localhost dev + optional CLIENT_URL env var)
@@ -81,15 +82,17 @@ app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/google', authLimiter);
 
-// Serve uploaded static assets safely (block HTML/script execution, force download for non-images)
+// Serve ONLY safe public avatar images from /uploads; private meeting files require authenticated /api/files/download/:id
 const SAFE_INLINE_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
-app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
-  setHeaders: (res, filePath) => {
+app.use('/uploads', (req, res, next) => {
+  const ext = path.extname(req.path || '').toLowerCase();
+  if (!SAFE_INLINE_IMAGE_EXTS.has(ext)) {
+    return res.status(403).json({ success: false, message: 'Use authenticated download endpoint for meeting files.' });
+  }
+  return next();
+}, express.static(path.join(__dirname, 'uploads'), {
+  setHeaders: (res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    const ext = path.extname(filePath).toLowerCase();
-    if (!SAFE_INLINE_IMAGE_EXTS.has(ext)) {
-      res.setHeader('Content-Disposition', 'attachment');
-    }
   },
 }));
 

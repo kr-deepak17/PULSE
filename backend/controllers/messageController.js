@@ -7,10 +7,14 @@ const { verifyMeetingAccess } = require('../utils/meetingAccess');
 // @access  Private
 const saveMessage = async (req, res) => {
   try {
-    const { meetingId, message } = req.body;
+    const meetingId = typeof req.body.meetingId === 'string' ? req.body.meetingId.trim() : '';
+    const message = typeof req.body.message === 'string' ? req.body.message.trim().slice(0, 2000) : '';
 
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.status(201).json({
         success: true,
         message: {

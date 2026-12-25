@@ -15,6 +15,9 @@ const protect = async (req, res, next) => {
 
       // Get user from the token, exclude password
       if (mongoose.connection.readyState !== 1) {
+        if (process.env.NODE_ENV === 'production') {
+          return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+        }
         req.user = {
           _id: decoded.id,
           fullName: 'Demo User',

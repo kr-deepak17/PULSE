@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
 const { isCloudinaryActive } = require('../middleware/uploadMiddleware');
+const cloudinary = require('../config/cloudinary');
 const { verifyMeetingAccess } = require('../utils/meetingAccess');
 
 const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
@@ -41,9 +42,11 @@ const uploadFile = async (req, res) => {
 
     const access = await verifyMeetingAccess(meetingId, req.user._id);
     if (!access.allowed) {
-      // Remove uploaded local file if user isn't allowed in this meeting
+      // Remove uploaded file if user isn't allowed in this meeting (local disk OR Cloudinary)
       if (!isCloudinaryActive && req.file.path && fs.existsSync(req.file.path)) {
         try { fs.unlinkSync(req.file.path); } catch {}
+      } else if (isCloudinaryActive && req.file.filename) {
+        try { await cloudinary.uploader.destroy(req.file.filename, { resource_type: 'auto' }); } catch {}
       }
       return res.status(access.status).json({ success: false, message: access.message });
     }

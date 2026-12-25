@@ -70,10 +70,42 @@ if (isCloudinaryActive) {
   });
 }
 
+const AVATAR_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
+
+const avatarFileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname || '').toLowerCase();
+  const mime = (file.mimetype || '').toLowerCase();
+
+  if (!ext || !AVATAR_EXTENSIONS.has(ext) || !mime.startsWith('image/') || mime === 'image/svg+xml') {
+    return cb(new Error('Only JPG, PNG, GIF, or WebP images are allowed for profile photos.'), false);
+  }
+  return cb(null, true);
+};
+
+let avatarStorage;
+if (isCloudinaryActive) {
+  avatarStorage = new CloudinaryStorage({
+    cloudinary: cloudinary,
+    params: {
+      folder: 'pulse/avatars',
+      resource_type: 'image',
+      allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'webp'],
+    },
+  });
+} else {
+  avatarStorage = storage;
+}
+
 const upload = multer({
   storage: storage,
   fileFilter,
-  limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB max file size
+  limits: { fileSize: 25 * 1024 * 1024 }, // 25 MB max meeting file size
 });
 
-module.exports = { upload, isCloudinaryActive };
+const avatarUpload = multer({
+  storage: avatarStorage,
+  fileFilter: avatarFileFilter,
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max avatar size
+});
+
+module.exports = { upload, avatarUpload, isCloudinaryActive };

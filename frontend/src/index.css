@@ -8,6 +8,25 @@
   }
 }
 
+/* Shared button system (keeps homepage button styles cohesive & accessible) */
+@layer components {
+  .pulse-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-full font-semibold text-sm bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-[#11172a] shadow-sm transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .pulse-btn-ghost {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full font-semibold text-xs text-[#1a1932] dark:text-slate-100 hover:bg-white/75 dark:hover:bg-white/10 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .pulse-btn-icon {
+    @apply inline-flex items-center justify-center rounded-full text-[#585c7e] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-slate-100 hover:bg-white/70 dark:hover:bg-white/10 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400;
+  }
+
+  .pulse-btn-day {
+    @apply h-7 w-7 mx-auto rounded-full text-xs font-semibold leading-none inline-flex items-center justify-center transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400;
+  }
+}
+
 /* Glassmorphism custom utilities */
 .glass {
   background: rgba(255, 255, 255, 0.7);

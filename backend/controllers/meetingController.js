@@ -50,8 +50,11 @@ const createMeeting = async (req, res) => {
 // @access  Private
 const getMeetings = async (req, res) => {
   try {
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.json({
         success: true,
         meetings: [
@@ -61,7 +64,6 @@ const getMeetings = async (req, res) => {
             host: {
               _id: req.user?._id || new mongoose.Types.ObjectId(),
               fullName: req.user?.fullName || 'Demo User',
-              email: req.user?.email || 'demo@example.com',
               profileImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
             },
             participants: [],
@@ -71,12 +73,12 @@ const getMeetings = async (req, res) => {
         ],
       });
     }
-    // Find meetings where the user was the host or in the participant list
+    // Find meetings where the user was the host or an approved participant
     const meetings = await Meeting.find({
       $or: [{ host: req.user._id }, { participants: req.user._id }],
     })
-      .populate('host', 'fullName email profileImage')
-      .populate('participants', 'fullName email profileImage')
+      .populate('host', 'fullName profileImage')
+      .populate('participants', 'fullName profileImage')
       .sort({ createdAt: -1 });
 
     res.json({
@@ -94,24 +96,30 @@ const getMeetings = async (req, res) => {
 // @access  Private
 const getMeetingById = async (req, res) => {
   try {
-    // MongoDB Offline Fallback
+    const meetingId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!meetingId || meetingId.length > 64) {
+      return res.status(400).json({ success: false, message: 'Invalid meeting ID' });
+    }
+
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.json({
         success: true,
         meeting: {
           _id: new mongoose.Types.ObjectId(),
-          meetingId: req.params.id,
+          meetingId,
           host: {
             _id: req.user?._id || new mongoose.Types.ObjectId(),
             fullName: 'Demo Organizer',
-            email: 'organizer@example.com',
             profileImage: 'https://ui-avatars.com/api/?name=Demo+Organizer',
           },
           participants: [
             {
               _id: req.user?._id || new mongoose.Types.ObjectId(),
               fullName: req.user?.fullName || 'Demo User',
-              email: req.user?.email || 'demo@example.com',
               profileImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
             }
           ],
@@ -119,7 +127,7 @@ const getMeetingById = async (req, res) => {
         },
       });
     }
-    const meeting = await Meeting.findOne({ meetingId: req.params.id })
+    const meeting = await Meeting.findOne({ meetingId })
       .populate('host', 'fullName email profileImage')
       .populate('participants', 'fullName email profileImage')
       .populate('blockedUsers', 'fullName email profileImage');
@@ -173,8 +181,8 @@ const getMeetingById = async (req, res) => {
     const isApproved =
       isHost || (meeting.approvedUsers || []).some((id) => id.toString() === userIdStr);
 
-    // Add user as a participant if not already in list
-    if (!meeting.participants.some(p => p._id.toString() === userIdStr)) {
+    // Only enroll approved users into meeting.participants (never unapproved waiting-room callers!)
+    if (isApproved && !meeting.participants.some((p) => p._id.toString() === userIdStr)) {
       meeting.participants.push(req.user._id);
       await Meeting.updateOne(
         { _id: meeting._id },
@@ -182,10 +190,30 @@ const getMeetingById = async (req, res) => {
       );
     }
 
+    // Strip private details (emails & blockedUsers list) for non-hosts
+    let safeMeeting = meeting;
+    if (!isHost) {
+      const obj = meeting.toObject();
+      obj.blockedUsers = [];
+      if (obj.host) {
+        obj.host = {
+          _id: obj.host._id,
+          fullName: obj.host.fullName,
+          profileImage: obj.host.profileImage,
+        };
+      }
+      obj.participants = (obj.participants || []).map((p) => ({
+        _id: p._id,
+        fullName: p.fullName,
+        profileImage: p.profileImage,
+      }));
+      safeMeeting = obj;
+    }
+
     res.json({
       success: true,
       isApproved,
-      meeting,
+      meeting: safeMeeting,
     });
   } catch (error) {
     console.error(error);

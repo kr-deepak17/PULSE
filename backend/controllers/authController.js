@@ -28,10 +28,13 @@ const normalizeProfileImageUrl = (rawUrl) => {
   return rawUrl;
 };
 
+const asCleanString = (v) => (typeof v === 'string' ? v.trim() : '');
+const isOfflineAllowed = () => mongoose.connection.readyState !== 1 && process.env.NODE_ENV !== 'production';
+
 // Generate JWT Token
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: '30d',
+    expiresIn: '7d',
   });
 };
 
@@ -40,10 +43,15 @@ const generateToken = (id) => {
 // @access  Public
 const registerUser = async (req, res) => {
   try {
-    const { fullName, email, password } = req.body;
+    const fullName = asCleanString(req.body.fullName).slice(0, 80);
+    const email = asCleanString(req.body.email).toLowerCase();
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
 
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (!isOfflineAllowed()) {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       console.warn("MongoDB is offline. Activating mock registration session...");
       const mockId = new mongoose.Types.ObjectId();
       return res.status(201).json({
@@ -61,6 +69,9 @@ const registerUser = async (req, res) => {
 
     if (!fullName || !email || !password) {
       return res.status(400).json({ success: false, message: 'Please enter all fields' });
+    }
+    if (password.length < 6 || password.length > 128) {
+      return res.status(400).json({ success: false, message: 'Password must be between 6 and 128 characters' });
     }
 
     // Check if user exists
@@ -112,10 +123,14 @@ const registerUser = async (req, res) => {
 // @access  Public
 const loginUser = async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = asCleanString(req.body.email).toLowerCase();
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
 
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (!isOfflineAllowed()) {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       console.warn("MongoDB is offline. Activating mock login session...");
       const mockId = new mongoose.Types.ObjectId();
       return res.json({
@@ -212,13 +227,21 @@ const getUserProfile = async (req, res) => {
 // @access  Private
 const updateUserProfile = async (req, res) => {
   try {
-    // MongoDB Offline Fallback
+    const nextFullName = asCleanString(req.body.fullName).slice(0, 80);
+    const nextEmail = asCleanString(req.body.email).toLowerCase();
+    const nextPassword = typeof req.body.password === 'string' ? req.body.password : '';
+    const currentPassword = typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
+
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (!isOfflineAllowed()) {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       console.warn("MongoDB is offline. Updating mock profile...");
       const updatedUser = {
         _id: req.user?._id || new mongoose.Types.ObjectId(),
-        fullName: req.body.fullName || 'Demo User',
-        email: req.body.email || 'demo@example.com',
+        fullName: nextFullName || 'Demo User',
+        email: nextEmail || 'demo@example.com',
         profileImage: req.file 
           ? resolveUploadedImageUrl(req.file)
           : (normalizeProfileImageUrl(req.user?.profileImage) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'),
@@ -234,18 +257,22 @@ const updateUserProfile = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
-    const isChangingPassword = Boolean(req.body.password);
-    const isChangingEmail = Boolean(req.body.email && req.body.email !== user.email);
+    const isChangingPassword = Boolean(nextPassword);
+    const isChangingEmail = Boolean(nextEmail && nextEmail !== user.email);
+
+    if (isChangingPassword && (nextPassword.length < 6 || nextPassword.length > 128)) {
+      return res.status(400).json({ success: false, message: 'Password must be between 6 and 128 characters' });
+    }
 
     // Require current password verification when changing email or password (if user has a local password)
     if ((isChangingPassword || isChangingEmail) && user.password) {
-      if (!req.body.currentPassword) {
+      if (!currentPassword) {
         return res.status(400).json({
           success: false,
           message: 'Please enter your current password to change email or password.',
         });
       }
-      const matchesCurrent = await user.matchPassword(req.body.currentPassword);
+      const matchesCurrent = await user.matchPassword(currentPassword);
       if (!matchesCurrent) {
         return res.status(401).json({
           success: false,
@@ -256,15 +283,15 @@ const updateUserProfile = async (req, res) => {
 
     // Check if updating email to one that already exists
     if (isChangingEmail) {
-      const emailExists = await User.findOne({ email: req.body.email });
+      const emailExists = await User.findOne({ email: nextEmail });
       if (emailExists) {
         return res.status(400).json({ success: false, message: 'Email already in use' });
       }
-      user.email = req.body.email;
+      user.email = nextEmail;
     }
 
-    if (req.body.fullName) {
-      user.fullName = req.body.fullName;
+    if (nextFullName) {
+      user.fullName = nextFullName;
     }
 
     // Handle new profile image upload
@@ -273,8 +300,8 @@ const updateUserProfile = async (req, res) => {
     }
 
     // Update password if provided
-    if (req.body.password) {
-      user.password = req.body.password;
+    if (nextPassword) {
+      user.password = nextPassword;
     }
 
     await user.save();
@@ -301,14 +328,17 @@ const updateUserProfile = async (req, res) => {
 // @access  Public
 const googleAuthUser = async (req, res) => {
   try {
-    const { token } = req.body;
+    const token = asCleanString(req.body.token);
 
     if (!token) {
       return res.status(400).json({ success: false, message: 'Google token is required' });
     }
 
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (!isOfflineAllowed()) {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       console.warn("MongoDB is offline. Activating mock Google login session...");
       const mockId = new mongoose.Types.ObjectId();
       return res.json({
@@ -324,6 +354,12 @@ const googleAuthUser = async (req, res) => {
       });
     }
 
+    // Fail closed if GOOGLE_CLIENT_ID is not configured
+    const expectedClientId = asCleanString(process.env.GOOGLE_CLIENT_ID);
+    if (!expectedClientId) {
+      return res.status(500).json({ success: false, message: 'Google Sign-In is not configured on the server' });
+    }
+
     // Verify Google Token with Google API (URL-encoded + audience & email verification)
     const response = await fetch(
       `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`
@@ -333,8 +369,7 @@ const googleAuthUser = async (req, res) => {
     }
 
     const payload = await response.json();
-    const expectedClientId = process.env.GOOGLE_CLIENT_ID;
-    if (expectedClientId && payload.aud !== expectedClientId) {
+    if (payload.aud !== expectedClientId) {
       return res.status(401).json({ success: false, message: 'Google token audience mismatch' });
     }
     const isEmailVerified = payload.email_verified === true || payload.email_verified === 'true';
@@ -342,7 +377,10 @@ const googleAuthUser = async (req, res) => {
       return res.status(401).json({ success: false, message: 'Google email is not verified' });
     }
 
-    const { sub: googleId, email, name: fullName, picture: profileImage } = payload;
+    const googleId = asCleanString(payload.sub);
+    const email = asCleanString(payload.email).toLowerCase();
+    const fullName = asCleanString(payload.name).slice(0, 80) || email.split('@')[0];
+    const profileImage = asCleanString(payload.picture);
 
     if (!email) {
       return res.status(400).json({ success: false, message: 'Google account has no email associated' });
