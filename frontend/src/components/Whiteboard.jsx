@@ -105,6 +105,71 @@ const translateSegments = (segments, dx, dy) =>
     y1: seg.y1 + dy,
   }));
 
+const BOARD_BG_OPTIONS = [
+  { id: 'midnight', label: 'Midnight', hex: '#020617', isLight: false },
+  { id: 'slate', label: 'Slate', hex: '#0f172a', isLight: false },
+  { id: 'blueprint', label: 'Blueprint', hex: '#0c2240', isLight: false },
+  { id: 'forest', label: 'Forest', hex: '#0b221a', isLight: false },
+  { id: 'paper', label: 'Paper', hex: '#f7f5ee', isLight: true },
+  { id: 'white', label: 'White', hex: '#ffffff', isLight: true },
+];
+
+const HANDLE_PAD = 8;
+
+// Check if pointer (x, y) is on one of the 4 corner resize handles of the selection box
+const getResizeHandleAtPoint = (bounds, x, y) => {
+  if (!bounds) return null;
+  const bx = bounds.minX - HANDLE_PAD;
+  const by = bounds.minY - HANDLE_PAD;
+  const bw = bounds.maxX - bounds.minX + HANDLE_PAD * 2;
+  const bh = bounds.maxY - bounds.minY + HANDLE_PAD * 2;
+  const hitR = 12;
+
+  const corners = [
+    { key: 'nw', hx: bx, hy: by },
+    { key: 'ne', hx: bx + bw, hy: by },
+    { key: 'sw', hx: bx, hy: by + bh },
+    { key: 'se', hx: bx + bw, hy: by + bh },
+  ];
+
+  for (const c of corners) {
+    if (Math.hypot(x - c.hx, y - c.hy) <= hitR) {
+      return c.key;
+    }
+  }
+  return null;
+};
+
+// Scale all segments relative to the opposite corner anchor when dragging a resize handle
+const scaleSegmentsFromAnchor = (segments, origBounds, handle, px, py) => {
+  const origW = Math.max(12, origBounds.maxX - origBounds.minX);
+  const origH = Math.max(12, origBounds.maxY - origBounds.minY);
+
+  const anchorX = handle.includes('e') ? origBounds.minX : origBounds.maxX;
+  const anchorY = handle.includes('s') ? origBounds.minY : origBounds.maxY;
+
+  const rawW = handle.includes('e') ? px - anchorX : anchorX - px;
+  const rawH = handle.includes('s') ? py - anchorY : anchorY - py;
+
+  const minBox = 16;
+  const sx = Math.max(minBox / origW, Math.min(6, rawW / origW));
+  const sy = Math.max(minBox / origH, Math.min(6, rawH / origH));
+
+  // Keep circles proportional so they don't distort unexpectedly
+  const isCircleOnly = segments.every((s) => s && s.type === 'circle');
+  const uniform = Math.max(sx, sy);
+  const fx = isCircleOnly ? uniform : sx;
+  const fy = isCircleOnly ? uniform : sy;
+
+  return segments.map((seg) => ({
+    ...seg,
+    x0: anchorX + (seg.x0 - anchorX) * fx,
+    y0: anchorY + (seg.y0 - anchorY) * fy,
+    x1: anchorX + (seg.x1 - anchorX) * fx,
+    y1: anchorY + (seg.y1 - anchorY) * fy,
+  }));
+};
+
 const cloneSegments = (segments) => segments.map((seg) => ({ ...seg }));
 
 const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
@@ -119,13 +184,33 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
   const [isDrawing, setIsDrawing] = useState(false);
   const [isDraggingShape, setIsDraggingShape] = useState(false);
+  const [isResizingShape, setIsResizingShape] = useState(false);
   const [hoveringShape, setHoveringShape] = useState(false);
+  const [hoverHandle, setHoverHandle] = useState(null); // 'nw' | 'ne' | 'sw' | 'se' | null
   const [activeDrawers, setActiveDrawers] = useState([]); // [{ id, name }] shown to Host in bottom-right
   const drawerTimersRef = useRef({});
   const myUserName = user?.fullName || 'Someone';
   const [color, setColor] = useState('#8b5cf6'); // Default violet
+  const [boardBg, setBoardBg] = useState(() => {
+    try {
+      return localStorage.getItem('pulse-board-bg') || '#020617';
+    } catch {
+      return '#020617';
+    }
+  });
   const [brushSize, setBrushSize] = useState(4);
   const [tool, setTool] = useState('pencil'); // 'select', 'pencil', 'eraser', 'highlighter', 'line', 'rect', 'circle'
+
+  const activeBoardMeta = BOARD_BG_OPTIONS.find((b) => b.hex === boardBg) || BOARD_BG_OPTIONS[0];
+
+  const handleSelectBoardBg = (hex) => {
+    setBoardBg(hex);
+    try {
+      localStorage.setItem('pulse-board-bg', hex);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   const startXRef = useRef(0);
   const startYRef = useRef(0);
@@ -133,6 +218,8 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   const currentStrokeIdRef = useRef(null);
   const selectedStrokeIdRef = useRef(null);
   const dragOriginalSegmentsRef = useRef(null);
+  const resizeHandleRef = useRef(null);
+  const resizeOrigBoundsRef = useRef(null);
   const lastMoveEmitRef = useRef(0);
   const strokesRef = useRef([]);
   const undoStackRef = useRef([]); // [{ kind: 'stroke', strokeId } | { kind: 'move', strokeId, prevSegments } | { kind: 'clear-mine' | 'clear-all', strokes }]
@@ -213,7 +300,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     const bounds = getStrokeBounds(stroke);
     if (!bounds) return;
 
-    const pad = 8;
+    const pad = HANDLE_PAD;
     const bx = bounds.minX - pad;
     const by = bounds.minY - pad;
     const bw = bounds.maxX - bounds.minX + pad * 2;
@@ -221,21 +308,26 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
     context.save();
     context.strokeStyle = '#38bdf8';
-    context.lineWidth = 1.5;
+    context.lineWidth = 1.6;
     context.setLineDash([6, 4]);
     context.strokeRect(bx, by, bw, bh);
     context.setLineDash([]);
 
-    // Small corner handles
-    context.fillStyle = '#38bdf8';
-    const hs = 5;
+    // Interactive corner resize handles (white core + sky border for clear visibility on any board color)
+    const hs = 9;
     [
       [bx, by],
       [bx + bw, by],
       [bx, by + bh],
       [bx + bw, by + bh],
     ].forEach(([hx, hy]) => {
-      context.fillRect(hx - hs / 2, hy - hs / 2, hs, hs);
+      context.fillStyle = '#ffffff';
+      context.strokeStyle = '#0284c7';
+      context.lineWidth = 2;
+      context.beginPath();
+      context.roundRect(hx - hs / 2, hy - hs / 2, hs, hs, 2);
+      context.fill();
+      context.stroke();
     });
     context.restore();
   };
@@ -288,8 +380,12 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   useEffect(() => {
     if (tool !== 'select') {
       selectedStrokeIdRef.current = null;
+      resizeHandleRef.current = null;
+      resizeOrigBoundsRef.current = null;
       setHoveringShape(false);
+      setHoverHandle(null);
       setIsDraggingShape(false);
+      setIsResizingShape(false);
     }
     if (active) {
       redrawAll(strokesRef.current);
@@ -315,7 +411,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       const context = canvas.getContext('2d');
       context.lineCap = 'round';
       context.lineJoin = 'round';
-      context.strokeStyle = tool === 'eraser' ? '#020617' : color;
+      context.strokeStyle = tool === 'eraser' ? boardBg : color;
       context.lineWidth = brushSize;
       contextRef.current = context;
 
@@ -347,10 +443,10 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
   useEffect(() => {
     if (contextRef.current) {
-      contextRef.current.strokeStyle = tool === 'eraser' ? '#020617' : color;
+      contextRef.current.strokeStyle = tool === 'eraser' ? boardBg : color;
       contextRef.current.lineWidth = brushSize;
     }
-  }, [color, brushSize, tool]);
+  }, [color, brushSize, tool, boardBg]);
 
   useEffect(() => {
     if (!socket) return;
@@ -531,19 +627,44 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     const x = nativeEvent.clientX - rect.left;
     const y = nativeEvent.clientY - rect.top;
 
-    // Select & Move tool mode
+    // Select, Move & Resize tool mode
     if (tool === 'select') {
+      // First check if user grabbed a corner resize handle on the currently selected shape
+      if (selectedStrokeIdRef.current) {
+        const currentSelected = strokesRef.current.find((s) => s.id === selectedStrokeIdRef.current);
+        if (currentSelected && canModifyStroke(currentSelected)) {
+          const bounds = getStrokeBounds(currentSelected);
+          const handle = getResizeHandleAtPoint(bounds, x, y);
+          if (handle) {
+            resizeHandleRef.current = handle;
+            resizeOrigBoundsRef.current = bounds;
+            dragOriginalSegmentsRef.current = cloneSegments(currentSelected.segments);
+            startXRef.current = x;
+            startYRef.current = y;
+            setIsResizingShape(true);
+            setIsDraggingShape(false);
+            return;
+          }
+        }
+      }
+
       const hit = findStrokeAtPoint(x, y);
       if (hit) {
         selectedStrokeIdRef.current = hit.id;
         dragOriginalSegmentsRef.current = cloneSegments(hit.segments);
+        resizeHandleRef.current = null;
+        resizeOrigBoundsRef.current = null;
         startXRef.current = x;
         startYRef.current = y;
         setIsDraggingShape(true);
+        setIsResizingShape(false);
         redrawAll(strokesRef.current);
       } else {
         selectedStrokeIdRef.current = null;
         dragOriginalSegmentsRef.current = null;
+        resizeHandleRef.current = null;
+        resizeOrigBoundsRef.current = null;
+        setHoverHandle(null);
         redrawAll(strokesRef.current);
       }
       return;
@@ -600,10 +721,46 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     const x = nativeEvent.clientX - rect.left;
     const y = nativeEvent.clientY - rect.top;
 
-    // Select & Move tool dragging / hover feedback
+    // Select, Move & Resize tool dragging / hover feedback
     if (tool === 'select') {
+      if (isResizingShape) {
+        const selectedId = selectedStrokeIdRef.current;
+        const origSegs = dragOriginalSegmentsRef.current;
+        const origBounds = resizeOrigBoundsRef.current;
+        const handle = resizeHandleRef.current;
+        if (!selectedId || !origSegs || !origBounds || !handle) return;
+
+        const target = strokesRef.current.find((s) => s.id === selectedId);
+        if (!target) return;
+
+        const scaledSegments = scaleSegmentsFromAnchor(origSegs, origBounds, handle, x, y);
+        target.segments = scaledSegments;
+        redrawAll(strokesRef.current);
+
+        const now = Date.now();
+        if (socket && now - lastMoveEmitRef.current > 35) {
+          lastMoveEmitRef.current = now;
+          socket.emit('move-stroke', {
+            meetingId,
+            userId: myUserId,
+            strokeId: target.id,
+            segments: scaledSegments,
+            commit: false,
+          });
+        }
+        return;
+      }
+
       if (!isDraggingShape) {
-        setHoveringShape(Boolean(findStrokeAtPoint(x, y)));
+        let nextHandle = null;
+        if (selectedStrokeIdRef.current) {
+          const sel = strokesRef.current.find((s) => s.id === selectedStrokeIdRef.current);
+          if (sel && canModifyStroke(sel)) {
+            nextHandle = getResizeHandleAtPoint(getStrokeBounds(sel), x, y);
+          }
+        }
+        setHoverHandle(nextHandle);
+        setHoveringShape(!nextHandle && Boolean(findStrokeAtPoint(x, y)));
         return;
       }
 
@@ -637,7 +794,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
     if (!isDrawing) return;
 
-    const activeColor = tool === 'eraser' ? '#020617' : color;
+    const activeColor = tool === 'eraser' ? boardBg : color;
 
     if (tool === 'pencil' || tool === 'eraser' || tool === 'highlighter') {
       context.beginPath();
@@ -689,8 +846,53 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     const context = contextRef.current;
     if (!canvas || !context) return;
 
-    // Finalize shape move & push undo entry
+    // Finalize shape move or resize & push undo entry
     if (tool === 'select') {
+      if (isResizingShape) {
+        setIsResizingShape(false);
+        const selectedId = selectedStrokeIdRef.current;
+        const origSegs = dragOriginalSegmentsRef.current;
+        const origBounds = resizeOrigBoundsRef.current;
+        const handle = resizeHandleRef.current;
+        const target = selectedId ? strokesRef.current.find((s) => s.id === selectedId) : null;
+
+        if (target && origSegs && origBounds && handle) {
+          const rect = canvas.getBoundingClientRect();
+          const x = nativeEvent.clientX - rect.left;
+          const y = nativeEvent.clientY - rect.top;
+          const finalSegments = scaleSegmentsFromAnchor(origSegs, origBounds, handle, x, y);
+          target.segments = finalSegments;
+          saveStrokesLocally(strokesRef.current);
+
+          undoStackRef.current.push({
+            kind: 'move',
+            strokeId: target.id,
+            prevSegments: origSegs,
+          });
+          if (undoStackRef.current.length > 50) {
+            undoStackRef.current.shift();
+          }
+          saveUndoStackLocally(undoStackRef.current);
+
+          if (socket) {
+            socket.emit('move-stroke', {
+              meetingId,
+              userId: myUserId,
+              strokeId: target.id,
+              segments: finalSegments,
+              prevSegments: origSegs,
+              commit: true,
+            });
+          }
+          redrawAll(strokesRef.current);
+        }
+
+        dragOriginalSegmentsRef.current = null;
+        resizeHandleRef.current = null;
+        resizeOrigBoundsRef.current = null;
+        return;
+      }
+
       if (!isDraggingShape) return;
       setIsDraggingShape(false);
 
@@ -929,18 +1131,30 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    // Export clean canvas without selection box overlay
+    // Export clean canvas with chosen board background color & no selection overlay
     redrawAll(strokesRef.current, false);
+    const out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = canvas.height;
+    const octx = out.getContext('2d');
+    octx.fillStyle = boardBg;
+    octx.fillRect(0, 0, out.width, out.height);
+    octx.drawImage(canvas, 0, 0);
     const link = document.createElement('a');
     link.download = `whiteboard-${meetingId || 'canvas'}-${Date.now()}.png`;
-    link.href = canvas.toDataURL('image/png');
+    link.href = out.toDataURL('image/png');
     link.click();
     redrawAll(strokesRef.current, true);
   };
 
+  const activeHandle = isResizingShape ? resizeHandleRef.current : hoverHandle;
   const cursorClass =
     tool === 'select'
-      ? isDraggingShape
+      ? activeHandle === 'nw' || activeHandle === 'se'
+        ? 'cursor-nwse-resize'
+        : activeHandle === 'ne' || activeHandle === 'sw'
+        ? 'cursor-nesw-resize'
+        : isDraggingShape
         ? 'cursor-grabbing'
         : hoveringShape
         ? 'cursor-grab'
@@ -949,61 +1163,21 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
   return (
     <div ref={containerRef} className={`${active ? 'flex' : 'hidden'} relative w-full h-full min-h-[500px] bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex-col shadow-2xl`}>
-      {/* Top Header Bar */}
-      <div className="h-16 flex items-center justify-between px-4 bg-slate-950/80 backdrop-blur border-b border-slate-800 select-none z-10">
-        <div className="flex items-center gap-2">
-          <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span className="text-xs font-bold tracking-wider text-slate-300 uppercase">PULSE Interactive Canvas</span>
+      {/* Clean Single-Row Top Header Bar (Zero overlap, zero scrollbar!) */}
+      <div className="h-14 flex items-center justify-between gap-3 px-4 bg-slate-950/90 backdrop-blur border-b border-slate-800 select-none z-10 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+          <span className="text-xs font-bold tracking-wider text-slate-200 uppercase whitespace-nowrap">
+            PULSE Canvas
+          </span>
         </div>
 
-        {/* Colors & Brush controls */}
-        <div className="flex items-center gap-4">
-          {tool !== 'eraser' && tool !== 'select' && (
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Colors</span>
-              <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 p-1.5 rounded-xl">
-                {['#8b5cf6', '#ef4444', '#10b981', '#3b82f6', '#f59e0b', '#ffffff'].map((c) => (
-                  <button
-                    key={c}
-                    onClick={() => setColor(c)}
-                    className={`w-5 h-5 rounded-full border transition-all ${
-                      color === c
-                        ? 'scale-125 border-white ring-2 ring-primary-500 shadow-lg'
-                        : 'border-transparent hover:scale-110'
-                    }`}
-                    style={{ backgroundColor: c }}
-                  />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {tool === 'select' ? (
-            <span className="text-[11px] font-medium text-sky-400 bg-sky-950/40 border border-sky-900/60 px-3 py-1 rounded-xl">
-              Drag any {isHost ? 'shape' : 'of your shapes'} to move it
-            </span>
-          ) : (
-            <div className="flex items-center gap-2.5 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl">
-              <span className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Size</span>
-              <input
-                type="range"
-                min="2"
-                max="24"
-                value={brushSize}
-                onChange={(e) => setBrushSize(Number(e.target.value))}
-                className="w-20 accent-primary-500 bg-slate-700 rounded-lg cursor-pointer h-1.5"
-              />
-              <span className="text-xs text-slate-300 font-mono w-6 text-right font-bold">{brushSize}px</span>
-            </div>
-          )}
-        </div>
-
-        {/* Actions buttons */}
-        <div className="flex items-center gap-2">
+        {/* Actions buttons (always crisp single line!) */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleUndo}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white rounded-xl transition text-xs font-semibold"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-200 hover:text-white rounded-lg transition text-xs font-semibold whitespace-nowrap shrink-0"
             title="Undo your last action"
           >
             <Undo className="w-3.5 h-3.5" />
@@ -1013,7 +1187,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
           <button
             type="button"
             onClick={handleClearMine}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-950/40 border border-amber-900/60 text-amber-300 hover:bg-amber-900 hover:text-white rounded-xl transition text-xs font-semibold"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-950/40 border border-amber-900/60 text-amber-300 hover:bg-amber-900 hover:text-white rounded-lg transition text-xs font-semibold whitespace-nowrap shrink-0"
             title="Clear only your own drawings"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -1024,7 +1198,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
             <button
               type="button"
               onClick={handleClearAll}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-950/40 border border-red-900/60 text-red-400 hover:bg-red-900 hover:text-white rounded-xl transition text-xs font-semibold"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-950/40 border border-red-900/60 text-red-400 hover:bg-red-900 hover:text-white rounded-lg transition text-xs font-semibold whitespace-nowrap shrink-0"
               title="Clear everyone's drawings (Host only)"
             >
               <Trash2 className="w-3.5 h-3.5" />
@@ -1034,7 +1208,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
           <button
             onClick={handleExport}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white rounded-xl transition text-xs font-semibold"
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 text-slate-200 hover:text-white rounded-lg transition text-xs font-semibold whitespace-nowrap shrink-0"
             title="Download Whiteboard as PNG"
           >
             <Download className="w-3.5 h-3.5" />
@@ -1139,12 +1313,20 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
         </div>
 
         {/* Drawing Workspace */}
-        <div className={`flex-1 relative bg-slate-950 overflow-hidden ${cursorClass}`}>
-          {/* Subtle grid pattern background */}
-          <div className="absolute inset-0 opacity-15 pointer-events-none" style={{
-            backgroundImage: 'radial-gradient(#6366f1 1px, transparent 1px)',
-            backgroundSize: '20px 20px'
-          }}></div>
+        <div
+          className={`flex-1 relative overflow-hidden transition-colors duration-300 ${cursorClass}`}
+          style={{ backgroundColor: boardBg }}
+        >
+          {/* Adaptive subtle dot-grid pattern */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              backgroundImage: activeBoardMeta.isLight
+                ? 'radial-gradient(rgba(15, 23, 42, 0.16) 1px, transparent 1px)'
+                : 'radial-gradient(rgba(129, 140, 248, 0.22) 1px, transparent 1px)',
+              backgroundSize: '20px 20px',
+            }}
+          />
 
           <canvas
             ref={canvasRef}
@@ -1154,6 +1336,77 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
             onMouseLeave={stopDrawing}
             className="absolute inset-0 w-full h-full block"
           />
+
+          {/* Floating Bottom Control Pill (Board Color · Ink Color · Brush Size) */}
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-slate-950/90 border border-slate-700/80 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.45)] max-w-[96%] select-none">
+            {/* Board Background Color Switcher */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Board</span>
+              <div className="flex items-center gap-1.5">
+                {BOARD_BG_OPTIONS.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    onClick={() => handleSelectBoardBg(b.hex)}
+                    title={`Board: ${b.label}`}
+                    className={`w-[18px] h-[18px] rounded-md border transition-all ${
+                      boardBg === b.hex
+                        ? 'scale-110 border-sky-400 ring-2 ring-sky-400/50'
+                        : 'border-slate-500/70 hover:scale-110'
+                    }`}
+                    style={{ backgroundColor: b.hex }}
+                  />
+                ))}
+              </div>
+            </div>
+
+            <span className="w-px h-5 bg-slate-700/80 shrink-0" />
+
+            {tool === 'select' ? (
+              <span className="text-[11px] font-semibold text-sky-300 whitespace-nowrap shrink-0 px-1">
+                Drag to move · Corners to resize
+              </span>
+            ) : (
+              <>
+                {tool !== 'eraser' && (
+                  <>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Ink</span>
+                      <div className="flex items-center gap-1.5">
+                        {['#8b5cf6', '#ef4444', '#10b981', '#3b82f6', '#f59e0b', '#0f172a', '#ffffff'].map((c) => (
+                          <button
+                            key={c}
+                            type="button"
+                            onClick={() => setColor(c)}
+                            className={`w-[18px] h-[18px] rounded-full border transition-all ${
+                              color === c
+                                ? 'scale-120 border-white ring-2 ring-primary-500 shadow-lg'
+                                : 'border-slate-500/50 hover:scale-110'
+                            }`}
+                            style={{ backgroundColor: c }}
+                          />
+                        ))}
+                      </div>
+                    </div>
+                    <span className="w-px h-5 bg-slate-700/80 shrink-0" />
+                  </>
+                )}
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Size</span>
+                  <input
+                    type="range"
+                    min="2"
+                    max="24"
+                    value={brushSize}
+                    onChange={(e) => setBrushSize(Number(e.target.value))}
+                    className="w-20 accent-primary-500 bg-slate-700 rounded-lg cursor-pointer h-1.5"
+                  />
+                  <span className="text-[11px] text-slate-200 font-mono w-7 text-right font-bold tabular-nums">{brushSize}px</span>
+                </div>
+              </>
+            )}
+          </div>
 
           {/* Live Drawer Indicator (Host only, bottom-right corner) */}
           {isHost && activeDrawers.length > 0 && (

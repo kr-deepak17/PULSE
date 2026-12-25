@@ -129,6 +129,9 @@ const getMeetingById = async (req, res) => {
     }
 
     const REJOIN_GRACE_MS = 30 * 1000; // 30 seconds after End for Everyone
+    const userIdStr = req.user._id.toString();
+    const isHost = meeting.host._id.toString() === userIdStr;
+
     if (meeting.endTime) {
       const elapsedSinceEnd = Date.now() - new Date(meeting.endTime).getTime();
       if (elapsedSinceEnd > REJOIN_GRACE_MS) {
@@ -137,6 +140,12 @@ const getMeetingById = async (req, res) => {
           ended: true,
           message: 'This meeting has ended and can no longer be joined.',
         });
+      }
+
+      // If the host rejoins within the grace window, clear endTime so the room reopens for others too
+      if (isHost) {
+        meeting.endTime = undefined;
+        await Meeting.updateOne({ _id: meeting._id }, { $unset: { endTime: 1 } });
       }
     }
 
@@ -151,8 +160,6 @@ const getMeetingById = async (req, res) => {
       return res.status(400).json({ success: false, message: 'This meeting has expired after 24 hours.' });
     }
 
-    const userIdStr = req.user._id.toString();
-    const isHost = meeting.host._id.toString() === userIdStr;
     const isBlocked = (meeting.blockedUsers || []).some((u) => u._id.toString() === userIdStr);
 
     if (!isHost && isBlocked) {
