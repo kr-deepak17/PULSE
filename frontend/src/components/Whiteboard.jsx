@@ -1330,15 +1330,30 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
           <canvas
             ref={canvasRef}
-            onMouseDown={startDrawing}
-            onMouseMove={draw}
-            onMouseUp={stopDrawing}
-            onMouseLeave={stopDrawing}
-            className="absolute inset-0 w-full h-full block"
+            onPointerDown={(e) => {
+              e.preventDefault();
+              try { e.currentTarget.setPointerCapture?.(e.pointerId); } catch {}
+              startDrawing(e);
+            }}
+            onPointerMove={(e) => {
+              if (e.pointerType === 'touch') e.preventDefault();
+              draw(e);
+            }}
+            onPointerUp={(e) => {
+              try { e.currentTarget.releasePointerCapture?.(e.pointerId); } catch {}
+              stopDrawing(e);
+            }}
+            onPointerCancel={(e) => {
+              try { e.currentTarget.releasePointerCapture?.(e.pointerId); } catch {}
+              stopDrawing(e);
+            }}
+            onPointerLeave={stopDrawing}
+            style={{ touchAction: 'none' }}
+            className="absolute inset-0 w-full h-full block touch-none select-none"
           />
 
           {/* Floating Bottom Control Pill (Board Color · Ink Color · Brush Size) */}
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-slate-950/90 border border-slate-700/80 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.45)] max-w-[96%] select-none">
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-slate-950/90 border border-slate-700/80 backdrop-blur-xl shadow-[0_12px_40px_rgba(0,0,0,0.45)] max-w-[96%] overflow-x-auto select-none">
             {/* Board Background Color Switcher */}
             <div className="flex items-center gap-1.5 shrink-0">
               <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Board</span>
