@@ -1,12 +1,14 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Mic, MicOff, Video, VideoOff, Star, Lock, Ban, ShieldCheck } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, Star, Lock, Ban, ShieldCheck, Pin, PinOff } from 'lucide-react';
 
 const ParticipantsList = ({
   participants,
   blockedUsers = [],
   isHost,
   hostId,
+  pinnedSocketId,
+  onTogglePin,
   onMuteParticipant,
   onRestrictParticipant,
   onBlockParticipant,
@@ -72,18 +74,39 @@ const ParticipantsList = ({
                   </div>
                 </div>
 
-                {/* Audio/Video Indicators */}
-                <div className="flex items-center gap-1.5 p-1 rounded-lg border border-[#1a1932]/10 dark:border-white/[0.08] bg-[#f4f6fc] dark:bg-[#050811] text-[#5e6284] dark:text-slate-400 shrink-0">
-                  {p.audioMuted ? (
-                    <MicOff className="w-3.5 h-3.5 text-red-500 dark:text-red-400" />
-                  ) : (
-                    <Mic className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                {/* Audio/Video Indicators & Pin */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onTogglePin && (
+                    <button
+                      type="button"
+                      onClick={() => onTogglePin(p.socketId)}
+                      aria-label={pinnedSocketId === p.socketId ? `Unpin ${p.user.fullName}` : `Pin ${p.user.fullName}`}
+                      title={pinnedSocketId === p.socketId ? 'Unpin member' : 'Pin member'}
+                      className={`p-1.5 rounded-lg border transition ${
+                        pinnedSocketId === p.socketId
+                          ? 'bg-amber-400 border-amber-400 text-slate-950'
+                          : 'border-[#1a1932]/10 dark:border-white/[0.08] bg-[#f4f6fc] dark:bg-[#050811] text-[#5e6284] dark:text-slate-400 hover:border-amber-400/60 hover:text-amber-500 dark:hover:text-amber-300'
+                      }`}
+                    >
+                      {pinnedSocketId === p.socketId ? (
+                        <PinOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Pin className="w-3.5 h-3.5" />
+                      )}
+                    </button>
                   )}
-                  {p.videoMuted ? (
-                    <VideoOff className="w-3.5 h-3.5 text-red-500 dark:text-red-400" />
-                  ) : (
-                    <Video className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                  )}
+                  <div className="flex items-center gap-1.5 p-1 rounded-lg border border-[#1a1932]/10 dark:border-white/[0.08] bg-[#f4f6fc] dark:bg-[#050811] text-[#5e6284] dark:text-slate-400">
+                    {p.audioMuted ? (
+                      <MicOff className="w-3.5 h-3.5 text-red-500 dark:text-red-400" />
+                    ) : (
+                      <Mic className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    )}
+                    {p.videoMuted ? (
+                      <VideoOff className="w-3.5 h-3.5 text-red-500 dark:text-red-400" />
+                    ) : (
+                      <Video className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    )}
+                  </div>
                 </div>
               </div>
 

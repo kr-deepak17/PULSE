@@ -13,7 +13,7 @@ import {
   Mic, MicOff, Video, VideoOff, Monitor, X, Share2, Clipboard, 
   MessageSquare, Users, BarChart2, Smile, ArrowLeft, ShieldAlert,
   Download, Upload, Play, Pause, Sparkles, SmilePlus, HelpCircle,
-  Copy, Check, UserPlus, Disc, Sun, Moon
+  Copy, Check, UserPlus, Disc, Sun, Moon, Pin, PinOff
 } from 'lucide-react';
 
 const MeetingRoom = () => {
@@ -39,6 +39,10 @@ const MeetingRoom = () => {
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+
+  const togglePin = (socketId) => {
+    setPinnedSocketId((prev) => (prev === socketId ? null : socketId));
+  };
   
   // Media tracks states
   const [localStream, setLocalStream] = useState(null);
@@ -59,6 +63,7 @@ const MeetingRoom = () => {
   // Panels visibility
   const [activePanel, setActivePanel] = useState('chat'); // 'chat', 'participants', 'polls', 'none'
   const [whiteboardActive, setWhiteboardActive] = useState(false);
+  const [pinnedSocketId, setPinnedSocketId] = useState(null); // null | 'local' | peer.socketId
   const [hasUnreadWhiteboard, setHasUnreadWhiteboard] = useState(false);
   const [hasUnreadPoll, setHasUnreadPoll] = useState(false);
   const [pollToast, setPollToast] = useState(null);
@@ -374,7 +379,7 @@ const MeetingRoom = () => {
     if (localVideoRef.current && (localStream || localScreenStreamRef.current)) {
       localVideoRef.current.srcObject = screenSharing ? localScreenStreamRef.current : localStream;
     }
-  }, [whiteboardActive, localStream, screenSharing, cameraOff]);
+  }, [whiteboardActive, pinnedSocketId, localStream, screenSharing, cameraOff]);
 
   // Close all streams and RTC Connections
   const closeAllConnections = () => {
@@ -414,6 +419,7 @@ const MeetingRoom = () => {
     remoteStreamsRef.current = {};
     remoteVideoRefs.current = {};
     setPeers([]);
+    setPinnedSocketId(null);
     setMediaReady(false);
   };
 
@@ -530,6 +536,7 @@ const MeetingRoom = () => {
       delete pendingCandidatesRef.current[socketId];
       delete remoteStreamsRef.current[socketId];
       setPeers((prev) => prev.filter((p) => p.socketId !== socketId));
+      setPinnedSocketId((prev) => (prev === socketId ? null : prev));
     });
 
     // Sync Hand raises
@@ -1848,268 +1855,246 @@ const MeetingRoom = () => {
         <div className="flex-1 p-3 sm:p-4 flex flex-col items-center justify-center min-h-0 relative">
 
           {/* Main Display: Whiteboard overlay or Video grids */}
-          <div className={whiteboardActive ? 'w-full h-full flex flex-col lg:flex-row gap-4 overflow-hidden min-h-0' : 'hidden'}>
-            {/* Left Side: Persistent Whiteboard Canvas */}
-            <div className="flex-1 min-w-0 h-full relative">
-              <Whiteboard active={whiteboardActive} meetingId={meetingId} isHost={isCurrentUserHost} />
-            </div>
+          {(() => {
+            const effectivePinnedId =
+              pinnedSocketId === 'local' || peers.some((p) => p.socketId === pinnedSocketId)
+                ? pinnedSocketId
+                : null;
+            const pinnedPeer =
+              effectivePinnedId && effectivePinnedId !== 'local'
+                ? peers.find((p) => p.socketId === effectivePinnedId)
+                : null;
 
-            {whiteboardActive && (
-              <div className="w-full lg:w-72 shrink-0 flex flex-row lg:flex-col gap-3 overflow-auto max-h-[22vh] lg:max-h-full pr-1 scrollbar-thin">
-                {/* Local Video Frame */}
-                <div
-                  key="sidebar-local-frame"
-                  className={`peer-video-container group aspect-video rounded-xl bg-[#0b1020] border overflow-hidden relative shrink-0 transition-all duration-300 ${
-                    isHandRaised ? 'border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.22)]' : 'border-white/[0.08]'
+            const renderPinButton = (id, label, compact = false) => {
+              const isPinned = effectivePinnedId === id;
+              return (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    togglePin(id);
+                  }}
+                  aria-label={isPinned ? `Unpin ${label}` : `Pin ${label}`}
+                  title={isPinned ? `Unpin ${label}` : `Pin ${label}`}
+                  className={`${compact ? 'p-1' : 'p-1.5'} rounded-lg border backdrop-blur-md transition flex items-center justify-center ${
+                    isPinned
+                      ? 'bg-amber-400 border-amber-300 text-slate-950 shadow-sm'
+                      : 'bg-[#050811]/85 border-white/15 text-slate-200 hover:border-amber-400/70 hover:text-amber-300'
                   }`}
+                >
+                  {isPinned ? (
+                    <PinOff className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
+                  ) : (
+                    <Pin className={compact ? 'w-3 h-3' : 'w-3.5 h-3.5'} />
+                  )}
+                </button>
+              );
+            };
+
+            const renderLocalTile = (variant) => {
+              const isCompact = variant === 'sidebar' || variant === 'strip';
+              const isSpotlight = variant === 'spotlight';
+              const isPinned = effectivePinnedId === 'local';
+              const sizeClass =
+                variant === 'sidebar'
+                  ? 'aspect-video rounded-xl shrink-0'
+                  : variant === 'strip'
+                  ? 'aspect-video w-40 sm:w-48 lg:w-full rounded-xl shrink-0'
+                  : isSpotlight
+                  ? 'w-full h-full max-h-full rounded-2xl'
+                  : 'aspect-video w-full rounded-2xl';
+              const borderClass = isHandRaised || isPinned
+                ? isCompact
+                  ? 'border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
+                  : 'border-amber-400 ring-1 ring-inset ring-amber-400 shadow-[inset_0_0_40px_rgba(251,191,36,0.16)]'
+                : isCompact
+                ? 'border-white/[0.08]'
+                : 'border-white/[0.1]';
+
+              return (
+                <div
+                  key={`${variant}-local-frame`}
+                  className={`peer-video-container group ${sizeClass} bg-[#080d1a] border overflow-hidden relative transition-all duration-300 ${borderClass}`}
                 >
                   {!cameraOff || screenSharing ? (
                     <video
-                      key="sidebar-local-video"
+                      key={`${variant}-local-video`}
                       ref={localVideoRef}
                       autoPlay
                       playsInline
                       muted
-                      className={`w-full h-full ${screenSharing ? 'object-contain bg-black' : 'object-cover transform scale-x-[-1]'} transition ${
+                      className={`w-full h-full ${screenSharing ? 'object-contain bg-black' : 'object-cover transform scale-x-[-1]'} transition-transform duration-500 ${
                         !screenSharing && blurBackground ? 'blur-md scale-105' : ''
                       }`}
                     />
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center bg-[#090d1a] p-2 text-center space-y-1.5">
-                      <img
-                        src={user?.profileImage}
-                        alt={user?.fullName}
-                        className="w-9 h-9 rounded-full border border-white/15 object-cover"
-                      />
-                      <span className="font-mono text-[9px] uppercase tracking-widest text-slate-400 truncate max-w-full">
+                    <div className={`w-full h-full flex flex-col items-center justify-center bg-[#080d1a] text-center relative ${isCompact ? 'p-2 space-y-1.5' : 'space-y-3'}`}>
+                      {isCompact ? (
+                        <img
+                          src={user?.profileImage}
+                          alt={user?.fullName}
+                          className="w-9 h-9 rounded-full border border-white/15 object-cover"
+                        />
+                      ) : (
+                        <div className="relative">
+                          <span className="absolute -inset-2 border border-white/10" />
+                          <img
+                            src={user?.profileImage}
+                            alt={user?.fullName}
+                            className="w-16 h-16 rounded-xl object-cover border border-white/20"
+                          />
+                        </div>
+                      )}
+                      <span className={`font-mono uppercase text-slate-400 truncate ${isCompact ? 'text-[9px] tracking-widest max-w-full' : 'text-[10px] tracking-[0.2em] max-w-[80%]'}`}>
                         {user?.fullName}
                       </span>
                     </div>
                   )}
 
-                  <div className="absolute bottom-2 left-2 bg-[#050811]/85 backdrop-blur-md px-2 py-0.5 border border-white/10 font-mono text-[9px] uppercase tracking-wider flex items-center gap-1.5">
-                    {isCurrentUserHost && <span className="text-amber-400 font-bold">HOST</span>}
-                    <span className="text-slate-100">{user?.fullName} (You)</span>
+                  {!isCompact && (
+                    <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-amber-400 transition-colors" />
+                  )}
+
+                  {isPinned && !isCompact && (
+                    <div className="absolute top-3 left-3 z-20 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-mono text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
+                      <Pin className="w-2.5 h-2.5" />
+                      Pinned
+                    </div>
+                  )}
+
+                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#050811]/85 backdrop-blur-md border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
+                    {isCurrentUserHost && (
+                      <span className={`text-amber-400 font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
+                    )}
+                    <span className="text-white truncate max-w-[180px]">{user?.fullName} (You)</span>
                   </div>
 
-                  <div className="absolute top-2 right-2 flex items-center gap-1">
-                    {micMuted && <MicOff className="w-3.5 h-3.5 text-red-400 p-0.5 bg-[#050811]/85 border border-red-500/40" />}
-                    {cameraOff && <VideoOff className="w-3.5 h-3.5 text-red-400 p-0.5 bg-[#050811]/85 border border-red-500/40" />}
-                    {isHandRaised && <span className="text-xs px-1 bg-amber-400/20 border border-amber-400/60">✋</span>}
+                  <div className={`absolute ${isCompact ? 'top-2 right-2 gap-1' : 'top-3 right-3 gap-1.5'} z-20 flex items-center`}>
+                    {renderPinButton('local', user?.fullName || 'You', isCompact)}
+                    {micMuted && (
+                      <MicOff className={`${isCompact ? 'w-4 h-4 p-0.5' : 'w-5 h-5 p-1'} text-red-400 bg-[#050811]/85 border border-red-500/40 rounded`} />
+                    )}
+                    {cameraOff && (
+                      <VideoOff className={`${isCompact ? 'w-4 h-4 p-0.5' : 'w-5 h-5 p-1'} text-red-400 bg-[#050811]/85 border border-red-500/40 rounded`} />
+                    )}
+                    {isHandRaised && (
+                      <span className={`${isCompact ? 'text-xs px-1' : 'text-sm px-1.5 py-0.5 animate-pulse'} bg-amber-400/20 border border-amber-400/70 rounded`}>✋</span>
+                    )}
                   </div>
 
-                  {/* Active laser bottom bar */}
                   <span
-                    className={`absolute bottom-0 left-0 right-0 h-[2px] transition-opacity duration-300 ${
-                      !micMuted ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)] opacity-80' : 'opacity-0'
+                    className={`pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] transition-all duration-300 ${
+                      !micMuted
+                        ? 'bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.9)] opacity-85'
+                        : 'opacity-0'
                     }`}
                   />
 
                   {floatingEmojis.filter((e) => e.socketId === 'local').map((e) => (
-                    <span key={e.id} className="absolute inset-0 flex items-center justify-center text-3xl animate-bounce-slow pointer-events-none">
+                    <span key={e.id} className={`absolute inset-0 flex items-center justify-center ${isCompact ? 'text-3xl' : 'text-5xl'} animate-bounce-slow pointer-events-none`}>
                       {e.emoji}
                     </span>
                   ))}
                 </div>
+              );
+            };
 
-                {/* Remote Participant Frames */}
-                {peers.map((peer) => (
-                  <div
-                    key={`sidebar-${peer.socketId}`}
-                    className={`peer-video-container group aspect-video rounded-xl bg-[#0b1020] border overflow-hidden relative shrink-0 transition-all duration-300 ${
-                      peer.isRaised ? 'border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.22)]' : 'border-white/[0.08]'
-                    }`}
-                  >
-                    {peer.stream && (
-                      <video
-                        key={`sidebar-video-${peer.socketId}`}
-                        ref={(el) => {
-                          if (el) {
-                            remoteVideoRefs.current[peer.socketId] = el;
-                            if (el.srcObject !== peer.stream) {
-                              el.srcObject = peer.stream;
-                              el.play().catch(() => setAutoplayBlocked(true));
-                            }
+            const renderRemoteTile = (peer, variant) => {
+              const isCompact = variant === 'sidebar' || variant === 'strip';
+              const isSpotlight = variant === 'spotlight';
+              const isPeerHost = peer.user._id === meeting?.host?._id;
+              const isPinned = effectivePinnedId === peer.socketId;
+              const sizeClass =
+                variant === 'sidebar'
+                  ? 'aspect-video rounded-xl shrink-0'
+                  : variant === 'strip'
+                  ? 'aspect-video w-40 sm:w-48 lg:w-full rounded-xl shrink-0'
+                  : isSpotlight
+                  ? 'w-full h-full max-h-full rounded-2xl'
+                  : 'aspect-video w-full rounded-2xl';
+              const borderClass = peer.isRaised || isPinned
+                ? isCompact
+                  ? 'border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
+                  : 'border-amber-400 ring-1 ring-inset ring-amber-400 shadow-[inset_0_0_40px_rgba(251,191,36,0.16)]'
+                : isCompact
+                ? 'border-white/[0.08]'
+                : 'border-white/[0.1]';
+              const showStatus =
+                peer.turnError ||
+                peer.iceState === 'failed' ||
+                peer.iceState === 'disconnected' ||
+                peer.iceState === 'checking' ||
+                !peer.stream;
+
+              return (
+                <div
+                  key={`${variant}-${peer.socketId}`}
+                  className={`peer-video-container group ${sizeClass} bg-[#080d1a] border overflow-hidden relative transition-all duration-300 ${borderClass}`}
+                >
+                  {peer.stream && (
+                    <video
+                      key={`${variant}-video-${peer.socketId}`}
+                      ref={(el) => {
+                        if (el) {
+                          remoteVideoRefs.current[peer.socketId] = el;
+                          if (el.srcObject !== peer.stream) {
+                            el.srcObject = peer.stream;
+                            el.play().catch(() => setAutoplayBlocked(true));
                           }
-                        }}
-                        autoPlay
-                        playsInline
-                        webkit-playsinline="true"
-                        className={peer.videoMuted ? 'hidden' : 'w-full h-full object-cover'}
-                      />
-                    )}
-                    {(!peer.stream || peer.videoMuted) && (
-                      <div className="w-full h-full flex flex-col items-center justify-center bg-[#090d1a] p-2 text-center space-y-1.5">
+                        }
+                      }}
+                      autoPlay
+                      playsInline
+                      webkit-playsinline="true"
+                      className={peer.videoMuted ? 'hidden' : `w-full h-full ${isSpotlight ? 'object-contain bg-black' : 'object-cover'}`}
+                    />
+                  )}
+                  {showStatus && (
+                    <div
+                      className={`absolute ${isCompact ? 'top-2 left-2 px-1.5 py-0.5 text-[10px]' : 'top-3 left-3 px-2.5 py-1 text-xs'} z-20 rounded-lg text-white font-semibold ${
+                        peer.turnError || peer.iceState === 'failed'
+                          ? 'bg-rose-500/90'
+                          : peer.iceState === 'disconnected'
+                          ? 'bg-amber-500/90 text-[#11172a]'
+                          : 'bg-[#050811]/85 border border-white/15'
+                      }`}
+                    >
+                      {peer.turnError
+                        ? `${peer.turnError} · Check credentials`
+                        : peer.iceState === 'failed'
+                        ? isCompact ? 'Network blocked' : 'Network blocked · TURN needed'
+                        : peer.iceState === 'disconnected'
+                        ? 'Reconnecting...'
+                        : `Connecting...${!isCompact && peer.trackInfo ? ` (${peer.trackInfo})` : ''}`}
+                    </div>
+                  )}
+                  {!showStatus && isPinned && !isCompact && (
+                    <div className="absolute top-3 left-3 z-20 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-mono text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
+                      <Pin className="w-2.5 h-2.5" />
+                      Pinned
+                    </div>
+                  )}
+                  {autoplayBlocked && peer.stream && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const el = remoteVideoRefs.current[peer.socketId];
+                        if (el) el.play().then(() => setAutoplayBlocked(false)).catch(() => {});
+                      }}
+                      className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 text-white text-xs font-bold"
+                    >
+                      Tap to enable audio &amp; video
+                    </button>
+                  )}
+                  {(!peer.stream || peer.videoMuted) && (
+                    <div className={`w-full h-full flex flex-col items-center justify-center bg-[#080d1a] text-center ${isCompact ? 'p-2 space-y-1.5' : 'space-y-3'}`}>
+                      {isCompact ? (
                         <img
                           src={peer.user.profileImage}
                           alt={peer.user.fullName}
                           className="w-9 h-9 rounded-full border border-white/15 object-cover"
                         />
-                        <span className="font-mono text-[9px] uppercase tracking-widest text-slate-400 truncate max-w-full">
-                          {peer.user.fullName}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="absolute bottom-2 left-2 bg-[#050811]/85 backdrop-blur-md px-2 py-0.5 border border-white/10 font-mono text-[9px] uppercase tracking-wider flex items-center gap-1.5">
-                      {peer.user._id === meeting?.host?._id && <span className="text-amber-400 font-bold">HOST</span>}
-                      <span className="text-slate-100">{peer.user.fullName}</span>
-                    </div>
-
-                    <div className="absolute top-2 right-2 flex items-center gap-1">
-                      {peer.isRaised && <span className="text-xs px-1 bg-amber-400/20 border border-amber-400/60">✋</span>}
-                    </div>
-
-                    <span
-                      className={`absolute bottom-0 left-0 right-0 h-[2px] transition-opacity duration-300 ${
-                        !peer.audioMuted ? 'bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)] opacity-80' : 'opacity-0'
-                      }`}
-                    />
-
-                    {floatingEmojis.filter((e) => e.socketId === peer.socketId).map((e) => (
-                      <div key={e.id} className="absolute inset-0 flex items-center justify-center text-3xl animate-pulse pointer-events-none">
-                        {e.emoji}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {!whiteboardActive && (
-            <div className={`w-full h-full max-w-7xl grid ${peers.length === 0 ? 'grid-cols-1 max-w-4xl items-center' : peers.length === 1 ? 'grid-cols-1 sm:grid-cols-2 items-center' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 content-center'} gap-3 overflow-y-auto`}>
-              {/* Local Participant Frame */}
-              <div
-                key="grid-local-frame"
-                className={`peer-video-container group aspect-video w-full rounded-2xl bg-[#080d1a] border overflow-hidden relative transition-all duration-300 ${
-                  isHandRaised ? 'border-amber-400 ring-1 ring-inset ring-amber-400 shadow-[inset_0_0_40px_rgba(251,191,36,0.16)]' : 'border-white/[0.1]'
-                }`}
-              >
-                {!cameraOff || screenSharing ? (
-                  <video
-                    key="grid-local-video"
-                    ref={localVideoRef}
-                    autoPlay
-                    playsInline
-                    muted
-                    className={`w-full h-full ${screenSharing ? 'object-contain bg-black' : 'object-cover transform scale-x-[-1]'} transition-transform duration-500 ${
-                      !screenSharing && blurBackground ? 'blur-md scale-105' : ''
-                    }`}
-                  />
-                ) : (
-                  <div className="w-full h-full flex flex-col items-center justify-center bg-[#080d1a] space-y-3 text-center relative">
-                    <div className="relative">
-                      <span className="absolute -inset-2 border border-white/10" />
-                      <img
-                        src={user?.profileImage}
-                        alt={user?.fullName}
-                        className="w-16 h-16 rounded-xl object-cover border border-white/20"
-                      />
-                    </div>
-                    <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400 truncate max-w-[80%]">
-                      {user?.fullName}
-                    </span>
-                  </div>
-                )}
-
-                {/* Corner architectural reticle on hover */}
-                <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-amber-400 transition-colors" />
-
-                {/* Visual states details */}
-                <div className="absolute bottom-3 left-3 rounded-lg bg-[#050811]/85 backdrop-blur-md px-2.5 py-1 border border-white/10 font-mono text-[10px] uppercase tracking-wider flex items-center gap-2">
-                  {isCurrentUserHost && (
-                    <span className="text-amber-400 font-bold border-r border-white/15 pr-2">HOST</span>
-                  )}
-                  <span className="text-white">{user?.fullName} (You)</span>
-                </div>
-
-                <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                  {micMuted && <MicOff className="w-5 h-5 text-red-400 p-1 bg-[#050811]/85 border border-red-500/40" />}
-                  {cameraOff && <VideoOff className="w-5 h-5 text-red-400 p-1 bg-[#050811]/85 border border-red-500/40" />}
-                  {isHandRaised && (
-                    <span className="text-sm px-1.5 py-0.5 bg-amber-400/20 border border-amber-400/70 animate-pulse">✋</span>
-                  )}
-                </div>
-
-                {/* Live active-audio bottom laser bar */}
-                <span
-                  className={`pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] transition-all duration-300 ${
-                    !micMuted
-                      ? 'bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.9)] opacity-85'
-                      : 'opacity-0'
-                  }`}
-                />
-
-                {/* Local floating reactions */}
-                {floatingEmojis.filter((e) => e.socketId === 'local').map((e) => (
-                  <span key={e.id} className="absolute inset-0 flex items-center justify-center text-5xl animate-bounce-slow pointer-events-none">
-                    {e.emoji}
-                  </span>
-                ))}
-              </div>
-
-              {/* Remote Participants List */}
-              {peers.map((peer) => {
-                const isPeerHost = peer.user._id === meeting?.host?._id;
-                return (
-                  <div
-                    key={`grid-${peer.socketId}`}
-                    className={`peer-video-container group aspect-video w-full rounded-2xl bg-[#080d1a] border overflow-hidden relative transition-all duration-300 ${
-                      peer.isRaised ? 'border-amber-400 ring-1 ring-inset ring-amber-400 shadow-[inset_0_0_40px_rgba(251,191,36,0.16)]' : 'border-white/[0.1]'
-                    }`}
-                  >
-                    {peer.stream && (
-                      <video
-                        key={`grid-video-${peer.socketId}`}
-                        ref={(el) => {
-                          if (el) {
-                            remoteVideoRefs.current[peer.socketId] = el;
-                            if (el.srcObject !== peer.stream) {
-                              el.srcObject = peer.stream;
-                              el.play().catch(() => setAutoplayBlocked(true));
-                            }
-                          }
-                        }}
-                        autoPlay
-                        playsInline
-                        webkit-playsinline="true"
-                        className={peer.videoMuted ? 'hidden' : 'w-full h-full object-cover'}
-                      />
-                    )}
-                    {(peer.turnError || peer.iceState === 'failed' || peer.iceState === 'disconnected' || peer.iceState === 'checking' || !peer.stream) && (
-                      <div
-                        className={`absolute top-3 left-3 z-20 px-2.5 py-1 rounded-lg text-white text-xs font-semibold ${
-                          peer.turnError || peer.iceState === 'failed'
-                            ? 'bg-rose-500/90'
-                            : peer.iceState === 'disconnected'
-                            ? 'bg-amber-500/90 text-[#11172a]'
-                            : 'bg-[#050811]/85 border border-white/15'
-                        }`}
-                      >
-                        {peer.turnError
-                          ? `${peer.turnError} · Check credentials`
-                          : peer.iceState === 'failed'
-                          ? 'Network blocked · TURN needed'
-                          : peer.iceState === 'disconnected'
-                          ? 'Reconnecting...'
-                          : `Connecting...${peer.trackInfo ? ` (${peer.trackInfo})` : ''}`}
-                      </div>
-                    )}
-                    {autoplayBlocked && peer.stream && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const el = remoteVideoRefs.current[peer.socketId];
-                          if (el) el.play().then(() => setAutoplayBlocked(false)).catch(() => {});
-                        }}
-                        className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 text-white text-xs font-bold"
-                      >
-                        Tap to enable audio &amp; video
-                      </button>
-                    )}
-                    {(!peer.stream || peer.videoMuted) && (
-                      <div className="w-full h-full flex flex-col items-center justify-center bg-[#080d1a] space-y-3 text-center">
+                      ) : (
                         <div className="relative">
                           <span className="absolute -inset-2 border border-white/10" />
                           <img
@@ -2118,46 +2103,116 @@ const MeetingRoom = () => {
                             className="w-16 h-16 rounded-xl object-cover border border-white/20"
                           />
                         </div>
-                        <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400 truncate max-w-[80%]">
-                          {peer.user.fullName}
-                        </span>
+                      )}
+                      <span className={`font-mono uppercase text-slate-400 truncate ${isCompact ? 'text-[9px] tracking-widest max-w-full' : 'text-[10px] tracking-[0.2em] max-w-[80%]'}`}>
+                        {peer.user.fullName}
+                      </span>
+                    </div>
+                  )}
+
+                  {!isCompact && (
+                    <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-amber-400 transition-colors" />
+                  )}
+
+                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#050811]/85 backdrop-blur-md border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
+                    {isPeerHost && (
+                      <span className={`text-amber-400 font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
+                    )}
+                    <span className="text-white truncate max-w-[180px]">{peer.user.fullName}</span>
+                  </div>
+
+                  <div className={`absolute ${isCompact ? 'top-2 right-2 gap-1' : 'top-3 right-3 gap-1.5'} z-20 flex items-center`}>
+                    {renderPinButton(peer.socketId, peer.user.fullName, isCompact)}
+                    {peer.audioMuted && (
+                      <MicOff className={`${isCompact ? 'w-4 h-4 p-0.5' : 'w-5 h-5 p-1'} text-red-400 bg-[#050811]/85 border border-red-500/40 rounded`} />
+                    )}
+                    {peer.isRaised && (
+                      <span className={`${isCompact ? 'text-xs px-1' : 'text-sm px-1.5 py-0.5 animate-pulse'} bg-amber-400/20 border border-amber-400/70 rounded`}>✋</span>
+                    )}
+                  </div>
+
+                  <span
+                    className={`pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] transition-all duration-300 ${
+                      !peer.audioMuted
+                        ? 'bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.9)] opacity-85'
+                        : 'opacity-0'
+                    }`}
+                  />
+
+                  {floatingEmojis.filter((e) => e.socketId === peer.socketId).map((e) => (
+                    <div key={e.id} className={`absolute inset-0 flex items-center justify-center ${isCompact ? 'text-3xl' : 'text-5xl'} animate-pulse pointer-events-none`}>
+                      {e.emoji}
+                    </div>
+                  ))}
+                </div>
+              );
+            };
+
+            const sidebarPeers = pinnedPeer
+              ? [pinnedPeer, ...peers.filter((p) => p.socketId !== pinnedPeer.socketId)]
+              : peers;
+
+            return (
+              <>
+                <div className={whiteboardActive ? 'w-full h-full flex flex-col lg:flex-row gap-4 overflow-hidden min-h-0' : 'hidden'}>
+                  {/* Left Side: Persistent Whiteboard Canvas */}
+                  <div className="flex-1 min-w-0 h-full relative">
+                    <Whiteboard active={whiteboardActive} meetingId={meetingId} isHost={isCurrentUserHost} />
+                  </div>
+
+                  {whiteboardActive && (
+                    <div className="w-full lg:w-72 shrink-0 flex flex-row lg:flex-col gap-3 overflow-auto max-h-[22vh] lg:max-h-full pr-1 scrollbar-thin">
+                      {effectivePinnedId === 'local' ? (
+                        <>
+                          {renderLocalTile('sidebar')}
+                          {sidebarPeers.map((peer) => renderRemoteTile(peer, 'sidebar'))}
+                        </>
+                      ) : pinnedPeer ? (
+                        <>
+                          {renderRemoteTile(pinnedPeer, 'sidebar')}
+                          {renderLocalTile('sidebar')}
+                          {peers.filter((p) => p.socketId !== pinnedPeer.socketId).map((peer) => renderRemoteTile(peer, 'sidebar'))}
+                        </>
+                      ) : (
+                        <>
+                          {renderLocalTile('sidebar')}
+                          {peers.map((peer) => renderRemoteTile(peer, 'sidebar'))}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {!whiteboardActive && effectivePinnedId && (
+                  <div className="w-full h-full max-w-7xl flex flex-col lg:flex-row gap-3 min-h-0 overflow-hidden">
+                    <div className="flex-1 min-w-0 min-h-0 flex items-center justify-center">
+                      {effectivePinnedId === 'local'
+                        ? renderLocalTile('spotlight')
+                        : pinnedPeer
+                        ? renderRemoteTile(pinnedPeer, 'spotlight')
+                        : null}
+                    </div>
+
+                    {(effectivePinnedId !== 'local' || peers.length > 0) && (
+                      <div className="w-full lg:w-64 shrink-0 flex flex-row lg:flex-col gap-2.5 overflow-auto max-h-[18vh] lg:max-h-full pr-1 scrollbar-thin">
+                        {effectivePinnedId !== 'local' && renderLocalTile('strip')}
+                        {peers
+                          .filter((p) => p.socketId !== effectivePinnedId)
+                          .map((peer) => renderRemoteTile(peer, 'strip'))}
                       </div>
                     )}
-
-                    <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-amber-400 transition-colors" />
-
-                    <div className="absolute bottom-3 left-3 rounded-lg bg-[#050811]/85 backdrop-blur-md px-2.5 py-1 border border-white/10 font-mono text-[10px] uppercase tracking-wider flex items-center gap-2">
-                      {isPeerHost && (
-                        <span className="text-amber-400 font-bold border-r border-white/15 pr-2">HOST</span>
-                      )}
-                      <span className="text-white">{peer.user.fullName}</span>
-                    </div>
-
-                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
-                      {peer.isRaised && (
-                        <span className="text-sm px-1.5 py-0.5 bg-amber-400/20 border border-amber-400/70 animate-pulse">✋</span>
-                      )}
-                    </div>
-
-                    <span
-                      className={`pointer-events-none absolute bottom-0 left-0 right-0 h-[2px] transition-all duration-300 ${
-                        !peer.audioMuted
-                          ? 'bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,0.9)] opacity-85'
-                          : 'opacity-0'
-                      }`}
-                    />
-
-                    {/* Floating emoji overlay */}
-                    {floatingEmojis.filter((e) => e.socketId === peer.socketId).map((e) => (
-                      <div key={e.id} className="absolute inset-0 flex items-center justify-center text-5xl animate-pulse pointer-events-none">
-                        {e.emoji}
-                      </div>
-                    ))}
                   </div>
-                );
-              })}
-            </div>
-          )}
+                )}
+
+                {!whiteboardActive && !effectivePinnedId && (
+                  <div className={`w-full h-full max-w-7xl grid ${peers.length === 0 ? 'grid-cols-1 max-w-4xl items-center' : peers.length === 1 ? 'grid-cols-1 sm:grid-cols-2 items-center' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 content-center'} gap-3 overflow-y-auto`}>
+                    {renderLocalTile('grid')}
+                    {peers.map((peer) => renderRemoteTile(peer, 'grid'))}
+                  </div>
+                )}
+              </>
+            );
+          })()}
 
           {/* Subtitles/Captions Overlay */}
           {captionsActive && liveCaptions.length > 0 && (
@@ -2222,6 +2277,8 @@ const MeetingRoom = () => {
                 blockedUsers={blockedUsers}
                 isHost={isCurrentUserHost}
                 hostId={meeting?.host?._id}
+                pinnedSocketId={pinnedSocketId}
+                onTogglePin={togglePin}
                 onMuteParticipant={handleHostMute}
                 onRestrictParticipant={handleHostRestrict}
                 onBlockParticipant={handleHostBlock}
