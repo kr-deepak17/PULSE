@@ -126,23 +126,52 @@ const MeetingRoom = () => {
   // Meeting Timer
   const [timer, setTimer] = useState(0);
 
-  // ICE STUN + optional TURN Configuration (fixed Google STUN port 19302!)
-  const rtcConfig = {
-    iceServers: [
+  // ICE STUN + TURN Configuration (auto-expands host to UDP/TCP/TLS 80 & 443 for firewall traversal)
+  const buildRtcConfig = () => {
+    const clean = (v) => (typeof v === 'string' ? v.trim().replace(/^["']|["']$/g, '') : '');
+    const rawTurn = clean(import.meta.env.VITE_TURN_URL);
+    const turnUser = clean(import.meta.env.VITE_TURN_USERNAME);
+    const turnCred = clean(import.meta.env.VITE_TURN_CREDENTIAL);
+
+    const iceServers = [
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' },
       { urls: 'stun:stun2.l.google.com:19302' },
       { urls: 'stun:global.stun.twilio.com:3478' },
-      ...(import.meta.env.VITE_TURN_URL
-        ? [{
-            urls: import.meta.env.VITE_TURN_URL.split(',').map((u) => u.trim()).filter(Boolean),
-            username: import.meta.env.VITE_TURN_USERNAME || undefined,
-            credential: import.meta.env.VITE_TURN_CREDENTIAL || undefined,
-          }]
-        : []),
-    ],
-    iceCandidatePoolSize: 4,
+    ];
+
+    if (rawTurn && turnUser && turnCred) {
+      const urlSet = new Set(rawTurn.split(',').map((u) => clean(u)).filter(Boolean));
+      // Expand Metered/standard TURN host across UDP 80, TCP 80, UDP 443 & TLS 443
+      for (const u of [...urlSet]) {
+        const match = u.match(/^turns?:([^:/?]+)/i);
+        if (match && match[1]) {
+          const host = match[1];
+          if (host.includes('metered.ca')) {
+            iceServers.push({ urls: 'stun:stun.relay.metered.ca:80' });
+          }
+          urlSet.add(`turn:${host}:80`);
+          urlSet.add(`turn:${host}:80?transport=tcp`);
+          urlSet.add(`turn:${host}:443`);
+          urlSet.add(`turns:${host}:443?transport=tcp`);
+        }
+      }
+      for (const url of urlSet) {
+        iceServers.push({
+          urls: url,
+          username: turnUser,
+          credential: turnCred,
+        });
+      }
+    }
+
+    return {
+      iceServers,
+      iceCandidatePoolSize: 6,
+    };
   };
+
+  const rtcConfig = buildRtcConfig();
 
   // Fetch meeting profile from DB
   useEffect(() => {
@@ -772,16 +801,46 @@ const MeetingRoom = () => {
       }
     };
 
+    pc.onicecandidateerror = (event) => {
+      // Surface TURN auth errors (401/403) visibly so misconfigured credentials are obvious
+      if (event.errorCode === 401 || event.errorCode === 403) {
+        console.error('TURN auth error:', event.errorCode, event.errorText, event.url);
+        setPeers((prev) =>
+          prev.map((p) => (p.socketId === peerSocketId ? { ...p, turnError: `TURN ${event.errorCode}` } : p))
+        );
+      }
+    };
+
+    const triggerIceRestart = async () => {
+      if (!socket || pc.signalingState === 'closed') return;
+      try {
+        pc.restartIce?.();
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer });
+      } catch (err) {
+        console.warn('ICE restart error:', err?.message);
+      }
+    };
+
     pc.oniceconnectionstatechange = () => {
       const state = pc.iceConnectionState;
       console.log(`ICE state [${peerSocketId}]:`, state);
       setPeers((prev) =>
-        prev.map((p) => (p.socketId === peerSocketId ? { ...p, iceState: state } : p))
+        prev.map((p) =>
+          p.socketId === peerSocketId
+            ? { ...p, iceState: state, ...(state === 'connected' || state === 'completed' ? { turnError: null } : {}) }
+            : p
+        )
       );
       if (state === 'failed') {
-        try {
-          pc.restartIce?.();
-        } catch {}
+        triggerIceRestart();
+      } else if (state === 'disconnected') {
+        setTimeout(() => {
+          if (pc.iceConnectionState === 'disconnected') {
+            triggerIceRestart();
+          }
+        }, 3000);
       }
     };
 
@@ -1838,17 +1897,19 @@ const MeetingRoom = () => {
                         className={peer.videoMuted ? 'hidden' : 'w-full h-full object-cover'}
                       />
                     )}
-                    {(peer.iceState === 'failed' || peer.iceState === 'disconnected' || peer.iceState === 'checking' || !peer.stream) && (
+                    {(peer.turnError || peer.iceState === 'failed' || peer.iceState === 'disconnected' || peer.iceState === 'checking' || !peer.stream) && (
                       <div
                         className={`absolute top-3 left-3 z-20 px-2.5 py-1 rounded-lg text-white text-xs font-semibold ${
-                          peer.iceState === 'failed'
+                          peer.turnError || peer.iceState === 'failed'
                             ? 'bg-rose-500/90'
                             : peer.iceState === 'disconnected'
                             ? 'bg-amber-500/90 text-[#11172a]'
                             : 'bg-[#050811]/85 border border-white/15'
                         }`}
                       >
-                        {peer.iceState === 'failed'
+                        {peer.turnError
+                          ? `${peer.turnError} · Check credentials`
+                          : peer.iceState === 'failed'
                           ? 'Network blocked · TURN needed'
                           : peer.iceState === 'disconnected'
                           ? 'Reconnecting...'
