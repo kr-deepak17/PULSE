@@ -231,14 +231,20 @@ const MeetingRoom = () => {
         localStream.getTracks().forEach((track) => track.stop());
       }
 
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'user' },
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true,
-        },
-      });
+      let stream = null;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'user' },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
+        });
+      } catch (firstErr) {
+        console.warn('Primary getUserMedia failed, retrying basic constraints:', firstErr?.name);
+        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      }
       setLocalStream(stream);
       localStreamRef.current = stream;
       if (localVideoRef.current) {
@@ -327,7 +333,9 @@ const MeetingRoom = () => {
     peerConnections.current = {};
     pendingCandidatesRef.current = {};
     remoteStreamsRef.current = {};
+    remoteVideoRefs.current = {};
     setPeers([]);
+    setMediaReady(false);
   };
 
   // Socket.io WebRTC signal listeners
@@ -416,7 +424,7 @@ const MeetingRoom = () => {
 
     // Handle Ice Candidates (queue if remoteDescription isn't set yet!)
     socket.on('webrtc-candidate', async ({ senderSocketId, candidate }) => {
-      if (!candidate) return;
+      if (!candidate || !candidate.candidate) return;
       const pc = peerConnections.current[senderSocketId];
       if (pc && pc.remoteDescription && pc.remoteDescription.type) {
         try {
@@ -712,8 +720,13 @@ const MeetingRoom = () => {
 
   // Create WebRTC connection
   const createPeerConnection = async (peerSocketId, peerUserInfo, isInitiator) => {
-    if (peerConnections.current[peerSocketId]) {
-      return peerConnections.current[peerSocketId];
+    const existing = peerConnections.current[peerSocketId];
+    if (existing && existing.connectionState !== 'closed' && existing.iceConnectionState !== 'failed') {
+      return existing;
+    }
+    if (existing) {
+      try { existing.close(); } catch {}
+      delete peerConnections.current[peerSocketId];
     }
 
     const pc = new RTCPeerConnection(rtcConfig);
@@ -787,11 +800,20 @@ const MeetingRoom = () => {
         remoteStreamsRef.current[peerSocketId] = remoteStream;
       }
 
+      // Always create a fresh MediaStream wrapper so React/mobile browsers re-bind newly arrived audio+video tracks cleanly
+      const updatedStream = new MediaStream(remoteStream.getTracks());
+      const audioCount = updatedStream.getAudioTracks().length;
+      const videoCount = updatedStream.getVideoTracks().length;
+
       setPeers((prev) => {
         const index = prev.findIndex((p) => p.socketId === peerSocketId);
         if (index > -1) {
           const updated = [...prev];
-          updated[index] = { ...updated[index], stream: remoteStream };
+          updated[index] = {
+            ...updated[index],
+            stream: updatedStream,
+            trackInfo: `A:${audioCount} V:${videoCount}`,
+          };
           return updated;
         } else {
           return [
@@ -799,7 +821,8 @@ const MeetingRoom = () => {
             {
               socketId: peerSocketId,
               user: peerUserInfo || { fullName: 'External Peer', profileImage: '' },
-              stream: remoteStream,
+              stream: updatedStream,
+              trackInfo: `A:${audioCount} V:${videoCount}`,
               isRaised: false,
               audioMuted: false,
               videoMuted: false,
@@ -807,6 +830,12 @@ const MeetingRoom = () => {
           ];
         }
       });
+
+      const el = remoteVideoRefs.current[peerSocketId];
+      if (el) {
+        el.srcObject = updatedStream;
+        el.play().catch(() => setAutoplayBlocked(true));
+      }
     };
 
     if (isInitiator) {
@@ -1809,9 +1838,21 @@ const MeetingRoom = () => {
                         className={peer.videoMuted ? 'hidden' : 'w-full h-full object-cover'}
                       />
                     )}
-                    {peer.iceState === 'failed' && (
-                      <div className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-lg bg-rose-500/90 text-white text-xs font-semibold">
-                        Network blocked · Retry
+                    {(peer.iceState === 'failed' || peer.iceState === 'disconnected' || peer.iceState === 'checking' || !peer.stream) && (
+                      <div
+                        className={`absolute top-3 left-3 z-20 px-2.5 py-1 rounded-lg text-white text-xs font-semibold ${
+                          peer.iceState === 'failed'
+                            ? 'bg-rose-500/90'
+                            : peer.iceState === 'disconnected'
+                            ? 'bg-amber-500/90 text-[#11172a]'
+                            : 'bg-[#050811]/85 border border-white/15'
+                        }`}
+                      >
+                        {peer.iceState === 'failed'
+                          ? 'Network blocked · TURN needed'
+                          : peer.iceState === 'disconnected'
+                          ? 'Reconnecting...'
+                          : `Connecting...${peer.trackInfo ? ` (${peer.trackInfo})` : ''}`}
                       </div>
                     )}
                     {autoplayBlocked && peer.stream && (
