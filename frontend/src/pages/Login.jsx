@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
+import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import FrostBackdrop from '../components/FrostBackdrop';
@@ -27,6 +28,11 @@ const Login = () => {
       setErrorMsg(result?.message || 'Google Sign-in failed. Please try again.');
     }
   };
+
+  // Wake up Render free-tier backend silently while user views the Login page
+  useEffect(() => {
+    axios.get('/api/health').catch(() => {});
+  }, []);
 
   useEffect(() => {
     const initializeGoogle = () => {

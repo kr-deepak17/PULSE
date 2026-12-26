@@ -40,19 +40,28 @@ export const AuthProvider = ({ children }) => {
     loadUser();
   }, [token]);
 
+  const formatAuthError = (err, fallback) => {
+    if (err?.response?.data?.message) return err.response.data.message;
+    if (!err?.response) {
+      return 'Could not reach server (may be waking up). Please wait 10–15s and try again.';
+    }
+    return `${fallback} (HTTP ${err.response.status})`;
+  };
+
   const login = async (email, password) => {
     try {
-      const res = await axios.post('/api/auth/login', { email, password });
+      const res = await axios.post('/api/auth/login', { email, password }, { timeout: 25000 });
       if (res.data.success) {
         localStorage.setItem('token', res.data.token);
         setToken(res.data.token);
         setUser(res.data.user);
         return { success: true };
       }
+      return { success: false, message: res.data?.message || 'Login failed. Please verify credentials.' };
     } catch (err) {
       return {
         success: false,
-        message: err.response?.data?.message || 'Login failed. Please verify credentials.',
+        message: formatAuthError(err, 'Login failed. Please verify credentials.'),
       };
     }
   };
@@ -63,6 +72,7 @@ export const AuthProvider = ({ children }) => {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        timeout: 30000,
       });
       if (res.data.success) {
         localStorage.setItem('token', res.data.token);
@@ -70,27 +80,42 @@ export const AuthProvider = ({ children }) => {
         setUser(res.data.user);
         return { success: true };
       }
+      return { success: false, message: res.data?.message || 'Registration failed. Check inputs.' };
     } catch (err) {
       return {
         success: false,
-        message: err.response?.data?.message || 'Registration failed. Check inputs.',
+        message: formatAuthError(err, 'Registration failed. Check inputs.'),
       };
     }
   };
 
   const loginWithGoogle = async (googleToken) => {
+    const attempt = () => axios.post('/api/auth/google', { token: googleToken }, { timeout: 25000 });
     try {
-      const res = await axios.post('/api/auth/google', { token: googleToken });
+      let res;
+      try {
+        res = await attempt();
+      } catch (firstErr) {
+        // Retry once if Render free tier was waking up or returned transient 502/503
+        const status = firstErr?.response?.status;
+        if (!firstErr?.response || status === 502 || status === 503 || status === 504) {
+          await new Promise((r) => setTimeout(r, 2500));
+          res = await attempt();
+        } else {
+          throw firstErr;
+        }
+      }
       if (res.data.success) {
         localStorage.setItem('token', res.data.token);
         setToken(res.data.token);
         setUser(res.data.user);
         return { success: true };
       }
+      return { success: false, message: res.data?.message || 'Google authentication failed.' };
     } catch (err) {
       return {
         success: false,
-        message: err.response?.data?.message || 'Google authentication failed.',
+        message: formatAuthError(err, 'Google authentication failed.'),
       };
     }
   };

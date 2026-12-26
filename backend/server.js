@@ -108,12 +108,21 @@ const meetingCreateLimiter = rateLimit({
   message: { success: false, message: 'Too many meetings created, please try again later.' },
 });
 
+const iceLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many ICE credential requests, please try again later.' },
+});
+
 app.use('/api', apiLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/google', authLimiter);
 app.use('/api/files/upload', uploadLimiter);
 app.use('/api/meetings/create', meetingCreateLimiter);
+app.use('/api/meetings/:id/ice-servers', iceLimiter);
 app.use('/api/meetings/:id/ai-notes', aiNotesLimiter);
 
 // Serve ONLY safe public avatar images from /uploads; private meeting files require authenticated /api/files/download/:id

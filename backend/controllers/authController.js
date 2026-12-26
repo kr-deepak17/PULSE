@@ -375,7 +375,8 @@ const googleAuthUser = async (req, res) => {
 
     // Verify Google Token with Google API (URL-encoded + audience & email verification)
     const response = await fetch(
-      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`
+      `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`,
+      { signal: AbortSignal.timeout(10000) }
     );
     if (!response.ok) {
       return res.status(400).json({ success: false, message: 'Invalid Google token' });

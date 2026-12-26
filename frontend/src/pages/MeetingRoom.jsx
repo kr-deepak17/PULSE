@@ -175,52 +175,33 @@ const MeetingRoom = () => {
   // Meeting Timer
   const [timer, setTimer] = useState(0);
 
-  // ICE STUN + TURN Configuration (auto-expands host to UDP/TCP/TLS 80 & 443 for firewall traversal)
-  const buildRtcConfig = () => {
-    const clean = (v) => (typeof v === 'string' ? v.trim().replace(/^["']|["']$/g, '') : '');
-    const rawTurn = clean(import.meta.env.VITE_TURN_URL);
-    const turnUser = clean(import.meta.env.VITE_TURN_USERNAME);
-    const turnCred = clean(import.meta.env.VITE_TURN_CREDENTIAL);
+  // Free unlimited STUN baseline; short-lived Cloudflare TURN credentials are fetched from our protected backend
+  const DEFAULT_STUN_SERVERS = [
+    { urls: 'stun:stun.cloudflare.com:3478' },
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' },
+    { urls: 'stun:global.stun.twilio.com:3478' },
+  ];
 
-    const iceServers = [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' },
-      { urls: 'stun:stun2.l.google.com:19302' },
-      { urls: 'stun:global.stun.twilio.com:3478' },
-    ];
+  const rtcConfigRef = useRef({
+    iceServers: DEFAULT_STUN_SERVERS,
+    iceCandidatePoolSize: 6,
+  });
 
-    if (rawTurn && turnUser && turnCred) {
-      const urlSet = new Set(rawTurn.split(',').map((u) => clean(u)).filter(Boolean));
-      // Expand Metered/standard TURN host across UDP 80, TCP 80, UDP 443 & TLS 443
-      for (const u of [...urlSet]) {
-        const match = u.match(/^turns?:([^:/?]+)/i);
-        if (match && match[1]) {
-          const host = match[1];
-          if (host.includes('metered.ca')) {
-            iceServers.push({ urls: 'stun:stun.relay.metered.ca:80' });
-          }
-          urlSet.add(`turn:${host}:80`);
-          urlSet.add(`turn:${host}:80?transport=tcp`);
-          urlSet.add(`turn:${host}:443`);
-          urlSet.add(`turns:${host}:443?transport=tcp`);
-        }
+  const fetchIceServers = async () => {
+    try {
+      const res = await axios.get(`/api/meetings/${meetingId}/ice-servers`, { timeout: 6000 });
+      if (res.data?.success && Array.isArray(res.data.iceServers) && res.data.iceServers.length > 0) {
+        rtcConfigRef.current = {
+          iceServers: res.data.iceServers,
+          iceCandidatePoolSize: 6,
+        };
+        console.info('[PULSE-RTC] ICE provider:', res.data.provider, 'servers:', res.data.iceServers.length);
       }
-      for (const url of urlSet) {
-        iceServers.push({
-          urls: url,
-          username: turnUser,
-          credential: turnCred,
-        });
-      }
+    } catch (err) {
+      console.warn('[PULSE-RTC] Falling back to STUN-only ICE servers:', err?.message);
     }
-
-    return {
-      iceServers,
-      iceCandidatePoolSize: 6,
-    };
   };
-
-  const rtcConfig = buildRtcConfig();
 
   // Fetch meeting profile from DB
   useEffect(() => {
@@ -346,6 +327,8 @@ const MeetingRoom = () => {
       localStreamRef.current = null;
       setLocalStream(null);
     } finally {
+      // Fetch short-lived Cloudflare TURN credentials before emitting join-room so first offer/answer includes relay!
+      await fetchIceServers();
       // Mark media step complete so the dedicated join-room effect ALWAYS emits join-room once socket is ready
       setMediaReady(true);
     }
@@ -989,7 +972,7 @@ const MeetingRoom = () => {
       delete peerConnections.current[peerSocketId];
     }
 
-    const pc = new RTCPeerConnection(rtcConfig);
+    const pc = new RTCPeerConnection(rtcConfigRef.current);
     peerConnections.current[peerSocketId] = pc;
 
     // ONLY the offerer pre-adds tracks/transceivers.
