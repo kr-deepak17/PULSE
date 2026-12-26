@@ -94,11 +94,49 @@ const MeetingRoom = () => {
   const remoteStreamsRef = useRef({}); // maps socketId -> MediaStream (fallback when event.streams[0] is missing)
   const localVideoRef = useRef(null);
   const localScreenStreamRef = useRef(null);
+  const screenMixAudioCtxRef = useRef(null);
+  const screenMixAudioTrackRef = useRef(null);
+  const screenMicGainRef = useRef(null);
   const localStreamRef = useRef(null);
   const cameraOffRef = useRef(false);
   const screenSharingRef = useRef(false);
   useEffect(() => { cameraOffRef.current = cameraOff; }, [cameraOff]);
   useEffect(() => { screenSharingRef.current = screenSharing; }, [screenSharing]);
+
+  // Boost Opus SDP to studio HD quality (48kHz, stereo, 128kbps, FEC on, DTX off)
+  const enhanceOpusSdp = (sdp) => {
+    if (typeof sdp !== 'string') return sdp;
+    const lines = sdp.split('\r\n');
+    const opusLine = lines.find((l) => /^a=rtpmap:\d+\s+opus\/48000/i.test(l));
+    if (!opusLine) return sdp;
+    const pt = opusLine.match(/^a=rtpmap:(\d+)/)?.[1];
+    if (!pt) return sdp;
+    const fmtpPrefix = `a=fmtp:${pt} `;
+    const desired = {
+      stereo: '1',
+      'sprop-stereo': '1',
+      maxaveragebitrate: '128000',
+      maxplaybackrate: '48000',
+      usedtx: '0',
+      useinbandfec: '1',
+      cbr: '0',
+    };
+    const idx = lines.findIndex((l) => l.startsWith(fmtpPrefix));
+    if (idx !== -1) {
+      const existing = lines[idx].slice(fmtpPrefix.length).split(';').map((s) => s.trim()).filter(Boolean);
+      const map = new Map();
+      for (const pair of existing) {
+        const [k, v] = pair.split('=');
+        if (k) map.set(k.trim(), (v ?? '').trim());
+      }
+      for (const [k, v] of Object.entries(desired)) map.set(k, v);
+      lines[idx] = `${fmtpPrefix}${Array.from(map.entries()).map(([k, v]) => `${k}=${v}`).join(';')}`;
+    } else {
+      const rtpIdx = lines.indexOf(opusLine);
+      lines.splice(rtpIdx + 1, 0, `${fmtpPrefix}${Object.entries(desired).map(([k, v]) => `${k}=${v}`).join(';')}`);
+    }
+    return lines.join('\r\n');
+  };
   const [mediaReady, setMediaReady] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const hasJoinedRoomRef = useRef(false);
@@ -272,6 +310,8 @@ const MeetingRoom = () => {
             echoCancellation: true,
             noiseSuppression: true,
             autoGainControl: true,
+            sampleRate: 48000,
+            channelCount: 1,
           },
         });
       } catch (firstErr) {
@@ -348,6 +388,12 @@ const MeetingRoom = () => {
     if (localScreenStreamRef.current) {
       localScreenStreamRef.current.getTracks().forEach((track) => track.stop());
       localScreenStreamRef.current = null;
+    }
+    if (screenMixAudioCtxRef.current && screenMixAudioCtxRef.current.state !== 'closed') {
+      try { screenMixAudioCtxRef.current.close(); } catch {}
+      screenMixAudioCtxRef.current = null;
+      screenMixAudioTrackRef.current = null;
+      screenMicGainRef.current = null;
     }
     if (recordingIntervalRef.current) {
       clearInterval(recordingIntervalRef.current);
@@ -434,9 +480,10 @@ const MeetingRoom = () => {
         const pc = await createPeerConnection(senderSocketId, null, false);
         await pc.setRemoteDescription(new RTCSessionDescription(offer));
         await flushPendingCandidates(senderSocketId, pc);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        socket.emit('webrtc-answer', { targetSocketId: senderSocketId, answer });
+        const rawAnswer = await pc.createAnswer();
+        const hdAnswer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
+        await pc.setLocalDescription(hdAnswer);
+        socket.emit('webrtc-answer', { targetSocketId: senderSocketId, answer: hdAnswer });
       } catch (err) {
         console.error('Error handling WebRTC offer:', err);
       }
@@ -785,7 +832,9 @@ const MeetingRoom = () => {
       }
     }
 
-    if (activeLocalStream) {
+    if (screenMixAudioTrackRef.current) {
+      pc.addTrack(screenMixAudioTrackRef.current, localScreenStreamRef.current || new MediaStream([screenMixAudioTrackRef.current]));
+    } else if (activeLocalStream) {
       const audioTrack = activeLocalStream.getAudioTracks()[0];
       if (audioTrack) {
         pc.addTrack(audioTrack, activeLocalStream);
@@ -819,9 +868,10 @@ const MeetingRoom = () => {
       if (!socket || pc.signalingState === 'closed') return;
       try {
         pc.restartIce?.();
-        const offer = await pc.createOffer({ iceRestart: true });
-        await pc.setLocalDescription(offer);
-        socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer });
+        const rawOffer = await pc.createOffer({ iceRestart: true });
+        const hdOffer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+        await pc.setLocalDescription(hdOffer);
+        socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer: hdOffer });
       } catch (err) {
         console.warn('ICE restart error:', err?.message);
       }
@@ -902,9 +952,10 @@ const MeetingRoom = () => {
     };
 
     if (isInitiator) {
-      const offer = await pc.createOffer();
-      await pc.setLocalDescription(offer);
-      socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer });
+      const rawOffer = await pc.createOffer();
+      const hdOffer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+      await pc.setLocalDescription(hdOffer);
+      socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer: hdOffer });
     }
 
     return pc;
@@ -917,6 +968,10 @@ const MeetingRoom = () => {
     if (audioTrack) {
       const newState = forcedState !== null ? forcedState : !audioTrack.enabled;
       audioTrack.enabled = newState;
+      // Mute/unmute ONLY the mic branch when screen-share tab audio is mixed in
+      if (screenMicGainRef.current) {
+        screenMicGainRef.current.gain.value = newState ? 1 : 0;
+      }
       const isMuted = !newState;
       setMicMuted(isMuted);
       if (socket) {
@@ -981,7 +1036,34 @@ const MeetingRoom = () => {
     }
   };
 
-  // Screen Sharing toggle
+  const replaceAudioTrack = (newTrack) => {
+    Object.values(peerConnections.current).forEach(async (pc) => {
+      try {
+        const transceiver = pc.getTransceivers().find(
+          (t) => t.receiver?.track?.kind === 'audio' || t.sender?.track?.kind === 'audio'
+        );
+        if (transceiver && transceiver.sender) {
+          await transceiver.sender.replaceTrack(newTrack);
+        }
+      } catch (err) {
+        console.warn('replaceAudioTrack error:', err?.message);
+      }
+    });
+  };
+
+  const stopScreenShareAudioMix = () => {
+    if (screenMixAudioCtxRef.current && screenMixAudioCtxRef.current.state !== 'closed') {
+      try { screenMixAudioCtxRef.current.close(); } catch {}
+    }
+    screenMixAudioCtxRef.current = null;
+    screenMixAudioTrackRef.current = null;
+    screenMicGainRef.current = null;
+
+    const origAudioTrack = localStreamRef.current?.getAudioTracks?.()[0] || null;
+    replaceAudioTrack(origAudioTrack);
+  };
+
+  // Screen Sharing toggle (with Tab/System Audio mixing!)
   const toggleScreenSharing = async () => {
     if (screenSharing) {
       // Stop sharing
@@ -989,6 +1071,7 @@ const MeetingRoom = () => {
         localScreenStreamRef.current.getTracks().forEach((t) => t.stop());
         localScreenStreamRef.current = null;
       }
+      stopScreenShareAudioMix();
       setScreenSharing(false);
       restoreCameraStream();
     } else {
@@ -999,15 +1082,58 @@ const MeetingRoom = () => {
       try {
         const stream = await navigator.mediaDevices.getDisplayMedia({
           video: { cursor: 'always' },
-          audio: false,
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+            sampleRate: 48000,
+            channelCount: 2,
+          },
         });
         const screenTrack = stream.getVideoTracks()[0];
         if (!screenTrack) return;
         localScreenStreamRef.current = stream;
 
+        // Mix tab/system audio + mic audio in HD stereo if user checked "Share tab/system audio"
+        const screenAudioTrack = stream.getAudioTracks()[0];
+        if (screenAudioTrack) {
+          try {
+            const mixCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000 });
+            if (mixCtx.state === 'suspended') await mixCtx.resume();
+            const dest = mixCtx.createMediaStreamDestination();
+
+            const screenSrc = mixCtx.createMediaStreamSource(new MediaStream([screenAudioTrack]));
+            const screenGain = mixCtx.createGain();
+            screenGain.gain.value = 0.95;
+            screenSrc.connect(screenGain);
+            screenGain.connect(dest);
+
+            const micTrack = localStreamRef.current?.getAudioTracks?.()[0];
+            if (micTrack && micTrack.readyState === 'live') {
+              const micSrc = mixCtx.createMediaStreamSource(new MediaStream([micTrack]));
+              const micGain = mixCtx.createGain();
+              micGain.gain.value = micTrack.enabled ? 1 : 0;
+              micSrc.connect(micGain);
+              micGain.connect(dest);
+              screenMicGainRef.current = micGain;
+            }
+
+            const mixedTrack = dest.stream.getAudioTracks()[0];
+            if (mixedTrack) {
+              screenMixAudioCtxRef.current = mixCtx;
+              screenMixAudioTrackRef.current = mixedTrack;
+              replaceAudioTrack(mixedTrack);
+            }
+          } catch (mixErr) {
+            console.warn('Audio mix fallback to screen audio only:', mixErr?.message);
+            replaceAudioTrack(screenAudioTrack);
+          }
+        }
+
         // Listen to screen share stop button inside browser banner
         screenTrack.onended = () => {
           localScreenStreamRef.current = null;
+          stopScreenShareAudioMix();
           setScreenSharing(false);
           restoreCameraStream();
         };
@@ -1044,17 +1170,19 @@ const MeetingRoom = () => {
           if (newTrack && transceiver.direction === 'recvonly') {
             transceiver.direction = 'sendrecv';
             if (socket) {
-              const offer = await pc.createOffer();
-              await pc.setLocalDescription(offer);
-              socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer });
+              const rawOffer = await pc.createOffer();
+              const hdOffer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+              await pc.setLocalDescription(hdOffer);
+              socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer: hdOffer });
             }
           }
         } else if (newTrack) {
           pc.addTrack(newTrack, localScreenStreamRef.current || localStreamRef.current || new MediaStream([newTrack]));
           if (socket) {
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer });
+            const rawOffer = await pc.createOffer();
+            const hdOffer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+            await pc.setLocalDescription(hdOffer);
+            socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer: hdOffer });
           }
         }
       } catch (err) {
