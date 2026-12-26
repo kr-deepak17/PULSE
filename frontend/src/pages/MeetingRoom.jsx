@@ -95,6 +95,10 @@ const MeetingRoom = () => {
   const localVideoRef = useRef(null);
   const localScreenStreamRef = useRef(null);
   const localStreamRef = useRef(null);
+  const [mediaReady, setMediaReady] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const hasJoinedRoomRef = useRef(false);
+  const remoteVideoRefs = useRef({});
 
   // Waiting Room state
   const [inWaitingRoom, setInWaitingRoom] = useState(false);
@@ -228,7 +232,7 @@ const MeetingRoom = () => {
       }
 
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: true,
+        video: { facingMode: 'user' },
         audio: {
           echoCancellation: true,
           noiseSuppression: true,
@@ -240,19 +244,51 @@ const MeetingRoom = () => {
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = stream;
       }
-      
-      // Connect to Socket room
-      if (socket) {
-        socket.emit('join-room', { meetingId, user });
-      }
     } catch (err) {
       console.warn('Unable to grab webcam/microphone feeds. Initializing stream-less participation.', err);
-      // Fallback for devices without webcam/microphone
-      if (socket) {
-        socket.emit('join-room', { meetingId, user });
-      }
+    } finally {
+      // Mark media step complete so the dedicated join-room effect ALWAYS emits join-room once socket is ready
+      setMediaReady(true);
     }
   };
+
+  // Dedicated join-room emitter: guarantees WebRTC signaling starts even when socket finishes connecting AFTER camera permission
+  useEffect(() => {
+    if (!socket || !meeting || inWaitingRoom || !mediaReady) return;
+
+    const emitJoinRoom = () => {
+      if (socket.connected) {
+        hasJoinedRoomRef.current = true;
+        socket.emit('join-room', { meetingId });
+      }
+    };
+
+    emitJoinRoom();
+    socket.on('connect', emitJoinRoom);
+
+    return () => {
+      socket.off('connect', emitJoinRoom);
+    };
+  }, [socket, meeting, inWaitingRoom, mediaReady, meetingId]);
+
+  // Mobile autoplay unlock: tapping anywhere replays any blocked remote media elements
+  useEffect(() => {
+    const unlockMedia = () => {
+      const els = Object.values(remoteVideoRefs.current).filter(Boolean);
+      if (els.length === 0) return;
+      let stillBlocked = false;
+      els.forEach((el) => {
+        if (el.paused) {
+          el.play().catch(() => {
+            stillBlocked = true;
+          });
+        }
+      });
+      if (!stillBlocked) setAutoplayBlocked(false);
+    };
+    window.addEventListener('pointerdown', unlockMedia, { passive: true });
+    return () => window.removeEventListener('pointerdown', unlockMedia);
+  }, []);
 
   // Re-attach local stream to localVideoRef when layout changes, stream updates, or camera status toggles
   useEffect(() => {
@@ -524,7 +560,7 @@ const MeetingRoom = () => {
       socket.off('kick-command');
       socket.off('meeting-ended');
     };
-  }, [socket, inWaitingRoom, localStream]);
+  }, [socket, inWaitingRoom]);
 
   // Dedicated Poll toast + Poll/Canvas unread light listeners (survives reconnects & independent of localStream)
   useEffect(() => {
@@ -724,7 +760,16 @@ const MeetingRoom = () => {
     };
 
     pc.oniceconnectionstatechange = () => {
-      console.log(`ICE state [${peerSocketId}]:`, pc.iceConnectionState);
+      const state = pc.iceConnectionState;
+      console.log(`ICE state [${peerSocketId}]:`, state);
+      setPeers((prev) =>
+        prev.map((p) => (p.socketId === peerSocketId ? { ...p, iceState: state } : p))
+      );
+      if (state === 'failed') {
+        try {
+          pc.restartIce?.();
+        } catch {}
+      }
     };
 
     pc.ontrack = (event) => {
@@ -1611,13 +1656,17 @@ const MeetingRoom = () => {
                       <video
                         key={`sidebar-video-${peer.socketId}`}
                         ref={(el) => {
-                          if (el && el.srcObject !== peer.stream) {
-                            el.srcObject = peer.stream;
-                            el.play().catch(() => {});
+                          if (el) {
+                            remoteVideoRefs.current[peer.socketId] = el;
+                            if (el.srcObject !== peer.stream) {
+                              el.srcObject = peer.stream;
+                              el.play().catch(() => setAutoplayBlocked(true));
+                            }
                           }
                         }}
                         autoPlay
                         playsInline
+                        webkit-playsinline="true"
                         className={peer.videoMuted ? 'hidden' : 'w-full h-full object-cover'}
                       />
                     )}
@@ -1746,15 +1795,36 @@ const MeetingRoom = () => {
                       <video
                         key={`grid-video-${peer.socketId}`}
                         ref={(el) => {
-                          if (el && el.srcObject !== peer.stream) {
-                            el.srcObject = peer.stream;
-                            el.play().catch(() => {});
+                          if (el) {
+                            remoteVideoRefs.current[peer.socketId] = el;
+                            if (el.srcObject !== peer.stream) {
+                              el.srcObject = peer.stream;
+                              el.play().catch(() => setAutoplayBlocked(true));
+                            }
                           }
                         }}
                         autoPlay
                         playsInline
+                        webkit-playsinline="true"
                         className={peer.videoMuted ? 'hidden' : 'w-full h-full object-cover'}
                       />
+                    )}
+                    {peer.iceState === 'failed' && (
+                      <div className="absolute top-3 left-3 z-20 px-2.5 py-1 rounded-lg bg-rose-500/90 text-white text-xs font-semibold">
+                        Network blocked · Retry
+                      </div>
+                    )}
+                    {autoplayBlocked && peer.stream && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const el = remoteVideoRefs.current[peer.socketId];
+                          if (el) el.play().then(() => setAutoplayBlocked(false)).catch(() => {});
+                        }}
+                        className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 text-white text-xs font-bold"
+                      >
+                        Tap to enable audio &amp; video
+                      </button>
                     )}
                     {(!peer.stream || peer.videoMuted) && (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-[#080d1a] space-y-3 text-center">
