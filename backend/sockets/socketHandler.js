@@ -300,6 +300,10 @@ module.exports = (io) => {
       relaySignaling('webrtc-candidate', targetSocketId, { candidate });
     });
 
+    socket.on('request-video-resync', ({ targetSocketId }) => {
+      relaySignaling('request-video-resync', targetSocketId, {});
+    });
+
     // Real-Time Chat Relays (validated & length-capped)
     socket.on('send-message', (messageData) => {
       if (!socket.meetingId || !messageData) return;
