@@ -15,15 +15,25 @@ const buildStaticTurnServers = () => {
   const credential = clean(process.env.TURN_CREDENTIAL);
   if (!rawTurn || !username || !credential) return [];
 
-  const urlSet = new Set(rawTurn.split(',').map(clean).filter(Boolean));
-  for (const u of [...urlSet]) {
-    const match = u.match(/^turns?:([^:/?]+)/i);
-    if (match && match[1]) {
-      const host = match[1];
-      urlSet.add(`turn:${host}:80`);
-      urlSet.add(`turn:${host}:80?transport=tcp`);
-      urlSet.add(`turn:${host}:443`);
-      urlSet.add(`turns:${host}:443?transport=tcp`);
+  const urlSet = new Set();
+  for (const item of rawTurn.split(',').map(clean).filter(Boolean)) {
+    const normalized = /^turns?:/i.test(item) ? item : `turn:${item}`;
+    urlSet.add(normalized);
+    // Keep ExpressTURN / standard custom port with both UDP & TCP
+    const match = normalized.match(/^(turns?):([^:/?]+)(?::(\d+))?/i);
+    if (match && match[2]) {
+      const host = match[2];
+      const port = match[3] || '3478';
+      urlSet.add(`turn:${host}:${port}`);
+      urlSet.add(`turn:${host}:${port}?transport=tcp`);
+      if (host.includes('metered.ca')) {
+        urlSet.add(`turn:${host}:80`);
+        urlSet.add(`turn:${host}:80?transport=tcp`);
+        urlSet.add(`turn:${host}:443`);
+        urlSet.add(`turns:${host}:443?transport=tcp`);
+      } else {
+        urlSet.add(`turns:${host}:443?transport=tcp`);
+      }
     }
   }
   return Array.from(urlSet).map((url) => ({ urls: url, username, credential }));
