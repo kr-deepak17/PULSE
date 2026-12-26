@@ -95,6 +95,10 @@ const MeetingRoom = () => {
   const localVideoRef = useRef(null);
   const localScreenStreamRef = useRef(null);
   const localStreamRef = useRef(null);
+  const cameraOffRef = useRef(false);
+  const screenSharingRef = useRef(false);
+  useEffect(() => { cameraOffRef.current = cameraOff; }, [cameraOff]);
+  useEffect(() => { screenSharingRef.current = screenSharing; }, [screenSharing]);
   const [mediaReady, setMediaReady] = useState(false);
   const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const hasJoinedRoomRef = useRef(false);
@@ -764,8 +768,8 @@ const MeetingRoom = () => {
     // Use live ref so we never send empty tracks due to a stale React closure
     const activeLocalStream = localStreamRef.current || localStream;
 
-    // Push local tracks into connection
-    if (screenSharing && localScreenStreamRef.current) {
+    // Push local tracks into connection (use live refs so late joiners see active screen share!)
+    if (screenSharingRef.current && localScreenStreamRef.current) {
       const screenTrack = localScreenStreamRef.current.getVideoTracks()[0];
       if (screenTrack) {
         pc.addTrack(screenTrack, localScreenStreamRef.current);
@@ -983,53 +987,101 @@ const MeetingRoom = () => {
       // Stop sharing
       if (localScreenStreamRef.current) {
         localScreenStreamRef.current.getTracks().forEach((t) => t.stop());
+        localScreenStreamRef.current = null;
       }
       setScreenSharing(false);
       restoreCameraStream();
     } else {
+      if (!navigator.mediaDevices || typeof navigator.mediaDevices.getDisplayMedia !== 'function') {
+        alert('Screen sharing is not supported in this mobile browser. Please share your screen from a laptop or desktop browser (Chrome, Edge, Firefox, Safari).');
+        return;
+      }
       try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+        const stream = await navigator.mediaDevices.getDisplayMedia({
+          video: { cursor: 'always' },
+          audio: false,
+        });
+        const screenTrack = stream.getVideoTracks()[0];
+        if (!screenTrack) return;
         localScreenStreamRef.current = stream;
 
         // Listen to screen share stop button inside browser banner
-        stream.getVideoTracks()[0].onended = () => {
+        screenTrack.onended = () => {
+          localScreenStreamRef.current = null;
           setScreenSharing(false);
           restoreCameraStream();
         };
 
         // Replace local video track on all peer connections
-        replaceVideoTrack(stream.getVideoTracks()[0]);
+        replaceVideoTrack(screenTrack);
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = stream;
         }
         setScreenSharing(true);
+
+        // CRITICAL: tell remote peers video is ON even if host camera was turned off!
+        if (socket) {
+          socket.emit('toggle-mute', { trackType: 'video', isMuted: false });
+        }
       } catch (err) {
-        console.error('Screen sharing canceled/failed:', err);
+        if (err?.name !== 'NotAllowedError') {
+          console.error('Screen sharing canceled/failed:', err);
+          alert('Could not start screen sharing. Please try again.');
+        }
       }
     }
   };
 
   const replaceVideoTrack = (newTrack) => {
-    Object.values(peerConnections.current).forEach((pc) => {
-      const transceiver = pc.getTransceivers().find((t) => t.receiver.track.kind === 'video');
-      if (transceiver && transceiver.sender) {
-        transceiver.sender.replaceTrack(newTrack);
+    Object.entries(peerConnections.current).forEach(async ([peerSocketId, pc]) => {
+      try {
+        const transceiver = pc.getTransceivers().find(
+          (t) => t.receiver?.track?.kind === 'video' || t.sender?.track?.kind === 'video'
+        );
+        if (transceiver && transceiver.sender) {
+          await transceiver.sender.replaceTrack(newTrack);
+          // Ensure transceiver direction allows sending when switching from null -> screen/cam track
+          if (newTrack && transceiver.direction === 'recvonly') {
+            transceiver.direction = 'sendrecv';
+            if (socket) {
+              const offer = await pc.createOffer();
+              await pc.setLocalDescription(offer);
+              socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer });
+            }
+          }
+        } else if (newTrack) {
+          pc.addTrack(newTrack, localScreenStreamRef.current || localStreamRef.current || new MediaStream([newTrack]));
+          if (socket) {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer });
+          }
+        }
+      } catch (err) {
+        console.warn('replaceVideoTrack error:', err?.message);
       }
     });
   };
 
-  const restoreCameraStream = async () => {
-    if (!localStream) return;
-    const originalTrack = localStream.getVideoTracks()[0];
-    if (originalTrack && !cameraOff) {
+  const restoreCameraStream = () => {
+    const activeLocal = localStreamRef.current;
+    const isCamOff = cameraOffRef.current;
+    const originalTrack = activeLocal ? activeLocal.getVideoTracks()[0] : null;
+    if (originalTrack && !isCamOff && originalTrack.readyState === 'live') {
       replaceVideoTrack(originalTrack);
       if (localVideoRef.current) {
-        localVideoRef.current.srcObject = localStream;
+        localVideoRef.current.srcObject = activeLocal;
+      }
+      if (socket) {
+        socket.emit('toggle-mute', { trackType: 'video', isMuted: false });
       }
     } else {
       replaceVideoTrack(null);
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = null;
+      }
+      if (socket) {
+        socket.emit('toggle-mute', { trackType: 'video', isMuted: true });
       }
     }
   };
@@ -1690,8 +1742,8 @@ const MeetingRoom = () => {
                       autoPlay
                       playsInline
                       muted
-                      className={`w-full h-full object-cover transform scale-x-[-1] transition ${
-                        blurBackground ? 'blur-md scale-105' : ''
+                      className={`w-full h-full ${screenSharing ? 'object-contain bg-black' : 'object-cover transform scale-x-[-1]'} transition ${
+                        !screenSharing && blurBackground ? 'blur-md scale-105' : ''
                       }`}
                     />
                   ) : (
@@ -1813,8 +1865,8 @@ const MeetingRoom = () => {
                     autoPlay
                     playsInline
                     muted
-                    className={`w-full h-full object-cover transform scale-x-[-1] transition-transform duration-500 ${
-                      blurBackground ? 'blur-md scale-105' : ''
+                    className={`w-full h-full ${screenSharing ? 'object-contain bg-black' : 'object-cover transform scale-x-[-1]'} transition-transform duration-500 ${
+                      !screenSharing && blurBackground ? 'blur-md scale-105' : ''
                     }`}
                   />
                 ) : (
