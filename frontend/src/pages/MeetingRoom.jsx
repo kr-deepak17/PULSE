@@ -44,10 +44,10 @@ const MeetingRoom = () => {
     setPinnedSocketId((prev) => (prev === socketId ? null : socketId));
   };
   
-  // Media tracks states
+  // Media tracks states (default OFF on join)
   const [localStream, setLocalStream] = useState(null);
-  const [micMuted, setMicMuted] = useState(false);
-  const [cameraOff, setCameraOff] = useState(false);
+  const [micMuted, setMicMuted] = useState(true);
+  const [cameraOff, setCameraOff] = useState(true);
   const [screenSharing, setScreenSharing] = useState(false);
   const [blurBackground, setBlurBackground] = useState(false);
 
@@ -103,8 +103,10 @@ const MeetingRoom = () => {
   const screenMixAudioTrackRef = useRef(null);
   const screenMicGainRef = useRef(null);
   const localStreamRef = useRef(null);
-  const cameraOffRef = useRef(false);
+  const micMutedRef = useRef(true);
+  const cameraOffRef = useRef(true);
   const screenSharingRef = useRef(false);
+  useEffect(() => { micMutedRef.current = micMuted; }, [micMuted]);
   useEffect(() => { cameraOffRef.current = cameraOff; }, [cameraOff]);
   useEffect(() => { screenSharingRef.current = screenSharing; }, [screenSharing]);
 
@@ -292,9 +294,9 @@ const MeetingRoom = () => {
     }
   }, [inWaitingRoom, meeting]);
 
-  // Initialize Media Devices (Audio/Video)
+  // Initialize Media Devices: join with BOTH camera & mic OFF by default
   const initMeetingRoom = async () => {
-    if (localStreamRef.current && localStreamRef.current.getTracks().some(t => t.readyState === 'live')) {
+    if (localStreamRef.current && localStreamRef.current.getTracks().some((t) => t.readyState === 'live')) {
       console.log('Meeting room already initialized with active tracks.');
       return;
     }
@@ -307,10 +309,10 @@ const MeetingRoom = () => {
         localStream.getTracks().forEach((track) => track.stop());
       }
 
+      // Grab mic track only (keep camera hardware completely OFF on join) and mute it immediately
       let stream = null;
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'user' },
           audio: {
             echoCancellation: true,
             noiseSuppression: true,
@@ -318,32 +320,49 @@ const MeetingRoom = () => {
             sampleRate: 48000,
             channelCount: 1,
           },
+          video: false,
         });
       } catch (firstErr) {
-        console.warn('Primary getUserMedia failed, retrying basic constraints:', firstErr?.name);
-        stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        console.warn('Primary audio getUserMedia failed, retrying basic audio:', firstErr?.name);
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       }
+
+      stream.getAudioTracks().forEach((t) => {
+        t.enabled = false;
+      });
+
+      micMutedRef.current = true;
+      cameraOffRef.current = true;
+      setMicMuted(true);
+      setCameraOff(true);
       setLocalStream(stream);
       localStreamRef.current = stream;
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
-      }
     } catch (err) {
-      console.warn('Unable to grab webcam/microphone feeds. Initializing stream-less participation.', err);
+      console.warn('Unable to grab microphone feed. Initializing stream-less participation.', err);
+      micMutedRef.current = true;
+      cameraOffRef.current = true;
+      setMicMuted(true);
+      setCameraOff(true);
+      localStreamRef.current = null;
+      setLocalStream(null);
     } finally {
       // Mark media step complete so the dedicated join-room effect ALWAYS emits join-room once socket is ready
       setMediaReady(true);
     }
   };
 
-  // Dedicated join-room emitter: guarantees WebRTC signaling starts even when socket finishes connecting AFTER camera permission
+  // Dedicated join-room emitter: guarantees WebRTC signaling starts even when socket finishes connecting AFTER media setup
   useEffect(() => {
     if (!socket || !meeting || inWaitingRoom || !mediaReady) return;
 
     const emitJoinRoom = () => {
       if (socket.connected) {
         hasJoinedRoomRef.current = true;
-        socket.emit('join-room', { meetingId });
+        socket.emit('join-room', {
+          meetingId,
+          audioMuted: micMutedRef.current,
+          videoMuted: cameraOffRef.current && !screenSharingRef.current,
+        });
       }
     };
 
@@ -431,17 +450,25 @@ const MeetingRoom = () => {
     socket.on('room-users', async (usersList) => {
       console.log('Existing users in room:', usersList);
       setPeers((prev) => {
-        let updated = [...prev];
-        usersList.forEach(u => {
-          if (!updated.some(p => p.socketId === u.socketId)) {
+        const updated = [...prev];
+        usersList.forEach((u) => {
+          const existingIdx = updated.findIndex((p) => p.socketId === u.socketId);
+          if (existingIdx === -1) {
             updated.push({
               socketId: u.socketId,
               user: u.user,
               stream: null,
-              isRaised: u.isRaised || false,
-              audioMuted: u.audioMuted || false,
-              videoMuted: u.videoMuted || false
+              isRaised: Boolean(u.isRaised),
+              audioMuted: u.audioMuted !== undefined ? Boolean(u.audioMuted) : true,
+              videoMuted: u.videoMuted !== undefined ? Boolean(u.videoMuted) : true,
             });
+          } else {
+            updated[existingIdx] = {
+              ...updated[existingIdx],
+              isRaised: Boolean(u.isRaised),
+              audioMuted: u.audioMuted !== undefined ? Boolean(u.audioMuted) : updated[existingIdx].audioMuted,
+              videoMuted: u.videoMuted !== undefined ? Boolean(u.videoMuted) : updated[existingIdx].videoMuted,
+            };
           }
         });
         return updated;
@@ -455,15 +482,18 @@ const MeetingRoom = () => {
     socket.on('user-joined', ({ socketId, user: joinedUser, audioMuted, videoMuted, isRaised }) => {
       console.log('New peer joined:', joinedUser.fullName);
       setPeers((prev) => {
-        if (prev.some(p => p.socketId === socketId)) return prev;
-        return [...prev, { 
-          socketId, 
-          user: joinedUser, 
-          stream: null, 
-          isRaised: isRaised || false, 
-          audioMuted: audioMuted || false, 
-          videoMuted: videoMuted || false 
-        }];
+        if (prev.some((p) => p.socketId === socketId)) return prev;
+        return [
+          ...prev,
+          {
+            socketId,
+            user: joinedUser,
+            stream: null,
+            isRaised: Boolean(isRaised),
+            audioMuted: audioMuted !== undefined ? Boolean(audioMuted) : true,
+            videoMuted: videoMuted !== undefined ? Boolean(videoMuted) : true,
+          },
+        ];
       });
     });
 
@@ -480,11 +510,19 @@ const MeetingRoom = () => {
       }
     };
 
-    // Handle RTC Offer
+    // Handle RTC Offer (spec-correct Unified Plan: setRemoteDescription FIRST, then attach local tracks to matched transceivers!)
     socket.on('webrtc-offer', async ({ senderSocketId, offer }) => {
       try {
         const pc = await createPeerConnection(senderSocketId, null, false);
+        if (pc.signalingState !== 'stable') {
+          try {
+            await pc.setLocalDescription({ type: 'rollback' });
+          } catch (rbErr) {
+            console.warn('Offer rollback warning:', rbErr?.message);
+          }
+        }
         await pc.setRemoteDescription(new RTCSessionDescription(offer));
+        await attachLocalTracksToAnswerer(pc);
         await flushPendingCandidates(senderSocketId, pc);
         const rawAnswer = await pc.createAnswer();
         const hdAnswer = { type: rawAnswer.type, sdp: enhanceOpusSdp(rawAnswer.sdp) };
@@ -499,7 +537,7 @@ const MeetingRoom = () => {
     socket.on('webrtc-answer', async ({ senderSocketId, answer }) => {
       try {
         const pc = peerConnections.current[senderSocketId];
-        if (pc) {
+        if (pc && pc.signalingState === 'have-local-offer') {
           await pc.setRemoteDescription(new RTCSessionDescription(answer));
           await flushPendingCandidates(senderSocketId, pc);
         }
@@ -615,10 +653,10 @@ const MeetingRoom = () => {
       }
     });
 
-    // Moderator Commands
+    // Moderator Commands (muteState: true = mute, false = unmute)
     socket.on('mute-command', ({ trackType, muteState }) => {
       if (trackType === 'audio') {
-        toggleMic(muteState);
+        toggleMic(!muteState);
       }
     });
 
@@ -805,6 +843,57 @@ const MeetingRoom = () => {
     navigate('/dashboard');
   };
 
+  // Helper: get currently active outbound tracks (uses live refs so late joiners always see host video/screen share)
+  const getCurrentOutboundTracks = () => {
+    const activeLocalStream = localStreamRef.current;
+    let videoTrack = null;
+    if (screenSharingRef.current && localScreenStreamRef.current) {
+      const st = localScreenStreamRef.current.getVideoTracks()[0];
+      if (st && st.readyState === 'live') videoTrack = st;
+    } else if (!cameraOffRef.current && activeLocalStream) {
+      const ct = activeLocalStream.getVideoTracks()[0];
+      if (ct && ct.readyState === 'live') videoTrack = ct;
+    }
+
+    let audioTrack = null;
+    if (screenMixAudioTrackRef.current && screenMixAudioTrackRef.current.readyState === 'live') {
+      audioTrack = screenMixAudioTrackRef.current;
+    } else if (activeLocalStream) {
+      const at = activeLocalStream.getAudioTracks()[0];
+      if (at && at.readyState === 'live') {
+        at.enabled = !micMutedRef.current;
+        audioTrack = at;
+      }
+    }
+    return { videoTrack, audioTrack };
+  };
+
+  // Answerer track binding: called AFTER setRemoteDescription(offer) so transceiver mids ALWAYS match cleanly
+  const attachLocalTracksToAnswerer = async (pc) => {
+    const { videoTrack, audioTrack } = getCurrentOutboundTracks();
+    const transceivers = pc.getTransceivers();
+
+    const videoTransceiver = transceivers.find(
+      (t) => t.receiver?.track?.kind === 'video' || t.sender?.track?.kind === 'video'
+    );
+    if (videoTransceiver) {
+      videoTransceiver.direction = 'sendrecv';
+      await videoTransceiver.sender.replaceTrack(videoTrack || null);
+    } else if (videoTrack) {
+      pc.addTrack(videoTrack, localScreenStreamRef.current || localStreamRef.current || new MediaStream([videoTrack]));
+    }
+
+    const audioTransceiver = transceivers.find(
+      (t) => t.receiver?.track?.kind === 'audio' || t.sender?.track?.kind === 'audio'
+    );
+    if (audioTransceiver) {
+      audioTransceiver.direction = 'sendrecv';
+      await audioTransceiver.sender.replaceTrack(audioTrack || null);
+    } else if (audioTrack) {
+      pc.addTrack(audioTrack, localStreamRef.current || new MediaStream([audioTrack]));
+    }
+  };
+
   // Create WebRTC connection
   const createPeerConnection = async (peerSocketId, peerUserInfo, isInitiator) => {
     const existing = peerConnections.current[peerSocketId];
@@ -819,37 +908,21 @@ const MeetingRoom = () => {
     const pc = new RTCPeerConnection(rtcConfig);
     peerConnections.current[peerSocketId] = pc;
 
-    // Use live ref so we never send empty tracks due to a stale React closure
-    const activeLocalStream = localStreamRef.current || localStream;
-
-    // Push local tracks into connection (use live refs so late joiners see active screen share!)
-    if (screenSharingRef.current && localScreenStreamRef.current) {
-      const screenTrack = localScreenStreamRef.current.getVideoTracks()[0];
-      if (screenTrack) {
-        pc.addTrack(screenTrack, localScreenStreamRef.current);
-      } else {
-        pc.addTransceiver('video', { direction: 'sendrecv' });
-      }
-    } else {
-      const videoTrack = activeLocalStream ? activeLocalStream.getVideoTracks()[0] : null;
+    // ONLY the offerer pre-adds tracks/transceivers.
+    // The answerer binds its tracks AFTER setRemoteDescription(offer) in attachLocalTracksToAnswerer(pc)
+    // so video/audio mids never collide or become inactive!
+    if (isInitiator) {
+      const { videoTrack, audioTrack } = getCurrentOutboundTracks();
       if (videoTrack) {
-        pc.addTrack(videoTrack, activeLocalStream);
+        pc.addTrack(videoTrack, screenSharingRef.current ? localScreenStreamRef.current : (localStreamRef.current || new MediaStream([videoTrack])));
       } else {
         pc.addTransceiver('video', { direction: 'sendrecv' });
       }
-    }
-
-    if (screenMixAudioTrackRef.current) {
-      pc.addTrack(screenMixAudioTrackRef.current, localScreenStreamRef.current || new MediaStream([screenMixAudioTrackRef.current]));
-    } else if (activeLocalStream) {
-      const audioTrack = activeLocalStream.getAudioTracks()[0];
       if (audioTrack) {
-        pc.addTrack(audioTrack, activeLocalStream);
+        pc.addTrack(audioTrack, screenMixAudioTrackRef.current ? (localScreenStreamRef.current || new MediaStream([audioTrack])) : (localStreamRef.current || new MediaStream([audioTrack])));
       } else {
         pc.addTransceiver('audio', { direction: 'sendrecv' });
       }
-    } else {
-      pc.addTransceiver('audio', { direction: 'sendrecv' });
     }
 
     pc.onicecandidate = (event) => {
@@ -862,7 +935,6 @@ const MeetingRoom = () => {
     };
 
     pc.onicecandidateerror = (event) => {
-      // Surface TURN auth errors (401/403) visibly so misconfigured credentials are obvious
       if (event.errorCode === 401 || event.errorCode === 403) {
         console.error('TURN auth error:', event.errorCode, event.errorText, event.url);
         setPeers((prev) =>
@@ -872,7 +944,7 @@ const MeetingRoom = () => {
     };
 
     const triggerIceRestart = async () => {
-      if (!socket || pc.signalingState === 'closed') return;
+      if (!socket || pc.signalingState !== 'stable') return;
       try {
         pc.restartIce?.();
         const rawOffer = await pc.createOffer({ iceRestart: true });
@@ -920,42 +992,46 @@ const MeetingRoom = () => {
         remoteStreamsRef.current[peerSocketId] = remoteStream;
       }
 
-      // Always create a fresh MediaStream wrapper so React/mobile browsers re-bind newly arrived audio+video tracks cleanly
-      const updatedStream = new MediaStream(remoteStream.getTracks());
-      const audioCount = updatedStream.getAudioTracks().length;
-      const videoCount = updatedStream.getVideoTracks().length;
-
-      setPeers((prev) => {
-        const index = prev.findIndex((p) => p.socketId === peerSocketId);
-        if (index > -1) {
-          const updated = [...prev];
-          updated[index] = {
-            ...updated[index],
-            stream: updatedStream,
-            trackInfo: `A:${audioCount} V:${videoCount}`,
-          };
-          return updated;
-        } else {
+      const refreshPeerStream = () => {
+        const base = remoteStreamsRef.current[peerSocketId] || remoteStream;
+        const freshStream = new MediaStream(base.getTracks());
+        const aCount = freshStream.getAudioTracks().length;
+        const vCount = freshStream.getVideoTracks().length;
+        setPeers((prev) => {
+          const index = prev.findIndex((p) => p.socketId === peerSocketId);
+          if (index > -1) {
+            const updated = [...prev];
+            updated[index] = {
+              ...updated[index],
+              stream: freshStream,
+              trackInfo: `A:${aCount} V:${vCount}`,
+            };
+            return updated;
+          }
           return [
             ...prev,
             {
               socketId: peerSocketId,
               user: peerUserInfo || { fullName: 'External Peer', profileImage: '' },
-              stream: updatedStream,
-              trackInfo: `A:${audioCount} V:${videoCount}`,
+              stream: freshStream,
+              trackInfo: `A:${aCount} V:${vCount}`,
               isRaised: false,
-              audioMuted: false,
-              videoMuted: false,
+              audioMuted: true,
+              videoMuted: true,
             },
           ];
-        }
-      });
+        });
 
-      const el = remoteVideoRefs.current[peerSocketId];
-      if (el) {
-        el.srcObject = updatedStream;
-        el.play().catch(() => setAutoplayBlocked(true));
-      }
+        const el = remoteVideoRefs.current[peerSocketId];
+        if (el) {
+          el.srcObject = freshStream;
+          el.play().catch(() => setAutoplayBlocked(true));
+        }
+      };
+
+      // Mobile browsers often deliver video tracks muted until the first keyframe arrives
+      event.track.onunmute = refreshPeerStream;
+      refreshPeerStream();
     };
 
     if (isInitiator) {
@@ -968,89 +1044,160 @@ const MeetingRoom = () => {
     return pc;
   };
 
-  // Mic Toggle Action
-  const toggleMic = (forcedState = null) => {
-    if (!localStream) return;
-    const audioTrack = localStream.getAudioTracks()[0];
+  // Mic Toggle Action (handles stream-less join cleanly too!)
+  const toggleMic = async (forcedEnabled = null) => {
+    const activeStream = localStreamRef.current;
+    let audioTrack = activeStream ? activeStream.getAudioTracks().find((t) => t.readyState === 'live') : null;
+
+    const wantEnabled = forcedEnabled !== null ? Boolean(forcedEnabled) : micMutedRef.current;
+
+    if (wantEnabled && !audioTrack) {
+      try {
+        const micStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+            sampleRate: 48000,
+            channelCount: 1,
+          },
+          video: false,
+        });
+        audioTrack = micStream.getAudioTracks()[0];
+        if (!audioTrack) return;
+
+        let nextStream = activeStream;
+        if (!nextStream) {
+          nextStream = new MediaStream();
+          localStreamRef.current = nextStream;
+        }
+        nextStream.getAudioTracks().forEach((t) => {
+          t.stop();
+          nextStream.removeTrack(t);
+        });
+        nextStream.addTrack(audioTrack);
+        setLocalStream(new MediaStream(nextStream.getTracks()));
+        if (!screenMixAudioTrackRef.current) {
+          replaceAudioTrack(audioTrack, true);
+        }
+      } catch (err) {
+        console.error('Failed to start microphone:', err);
+        alert('Could not access microphone. Please allow microphone permission in your browser.');
+        return;
+      }
+    }
+
     if (audioTrack) {
-      const newState = forcedState !== null ? forcedState : !audioTrack.enabled;
-      audioTrack.enabled = newState;
-      // Mute/unmute ONLY the mic branch when screen-share tab audio is mixed in
-      if (screenMicGainRef.current) {
-        screenMicGainRef.current.gain.value = newState ? 1 : 0;
-      }
-      const isMuted = !newState;
-      setMicMuted(isMuted);
-      if (socket) {
-        socket.emit('toggle-mute', { trackType: 'audio', isMuted });
-      }
+      audioTrack.enabled = wantEnabled;
+    }
+    if (screenMicGainRef.current) {
+      screenMicGainRef.current.gain.value = wantEnabled ? 1 : 0;
+    }
+
+    const isMuted = !wantEnabled;
+    micMutedRef.current = isMuted;
+    setMicMuted(isMuted);
+    if (socket) {
+      socket.emit('toggle-mute', { trackType: 'audio', isMuted });
     }
   };
 
-  // Camera Toggle Action
+  // Camera Toggle Action (works even when joining with camera OFF / no initial stream!)
   const toggleCamera = async () => {
-    if (!localStream) return;
-
-    if (cameraOff) {
+    if (cameraOffRef.current) {
       // Turn camera ON
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        const newTrack = stream.getVideoTracks()[0];
+        let camStream = null;
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        } catch (firstErr) {
+          camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+        const newTrack = camStream.getVideoTracks()[0];
+        if (!newTrack) return;
+
+        let nextStream = localStreamRef.current;
+        if (!nextStream) {
+          nextStream = new MediaStream();
+          localStreamRef.current = nextStream;
+        }
 
         // Remove existing video tracks from localStream and stop them
-        localStream.getVideoTracks().forEach((track) => {
+        nextStream.getVideoTracks().forEach((track) => {
           track.stop();
-          localStream.removeTrack(track);
+          nextStream.removeTrack(track);
         });
 
-        // Add the new track to localStream
-        localStream.addTrack(newTrack);
+        nextStream.addTrack(newTrack);
+        const updatedLocalStream = new MediaStream(nextStream.getTracks());
+        localStreamRef.current = updatedLocalStream;
+        setLocalStream(updatedLocalStream);
 
-        // If not screen sharing, replace track on peer connections and update local video ref
-        if (!screenSharing) {
-          replaceVideoTrack(newTrack);
+        cameraOffRef.current = false;
+        setCameraOff(false);
+
+        if (!screenSharingRef.current) {
+          replaceVideoTrack(newTrack, true);
           if (localVideoRef.current) {
-            localVideoRef.current.srcObject = localStream;
+            localVideoRef.current.srcObject = updatedLocalStream;
           }
         }
 
-        setCameraOff(false);
         if (socket) {
           socket.emit('toggle-mute', { trackType: 'video', isMuted: false });
         }
       } catch (err) {
         console.error('Failed to start camera:', err);
+        alert('Could not access camera. Please allow camera permission in your browser.');
       }
     } else {
       // Turn camera OFF
-      localStream.getVideoTracks().forEach((track) => {
-        track.stop(); // Stops the camera hardware, turning off the green light!
-        localStream.removeTrack(track);
-      });
+      if (localStreamRef.current) {
+        localStreamRef.current.getVideoTracks().forEach((track) => {
+          track.stop(); // Stops camera hardware (green light OFF)
+          localStreamRef.current.removeTrack(track);
+        });
+        setLocalStream(new MediaStream(localStreamRef.current.getTracks()));
+      }
 
-      // If not screen sharing, send black frames / replace track with null
-      if (!screenSharing) {
-        replaceVideoTrack(null);
+      cameraOffRef.current = true;
+      setCameraOff(true);
+
+      if (!screenSharingRef.current) {
+        replaceVideoTrack(null, false);
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = null;
         }
       }
 
-      setCameraOff(true);
       if (socket) {
         socket.emit('toggle-mute', { trackType: 'video', isMuted: true });
       }
     }
   };
 
-  const replaceAudioTrack = (newTrack) => {
-    Object.values(peerConnections.current).forEach(async (pc) => {
+  const replaceAudioTrack = (newTrack, forceRenegotiate = false) => {
+    Object.entries(peerConnections.current).forEach(async ([peerSocketId, pc]) => {
       try {
         const transceiver = pc.getTransceivers().find(
           (t) => t.receiver?.track?.kind === 'audio' || t.sender?.track?.kind === 'audio'
         );
+        let needsOffer = forceRenegotiate;
         if (transceiver && transceiver.sender) {
           await transceiver.sender.replaceTrack(newTrack);
+          if (newTrack && transceiver.direction !== 'sendrecv') {
+            transceiver.direction = 'sendrecv';
+            needsOffer = true;
+          }
+        } else if (newTrack) {
+          pc.addTrack(newTrack, localStreamRef.current || new MediaStream([newTrack]));
+          needsOffer = true;
+        }
+        if (needsOffer && socket && pc.signalingState === 'stable') {
+          const rawOffer = await pc.createOffer();
+          const hdOffer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+          await pc.setLocalDescription(hdOffer);
+          socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer: hdOffer });
         }
       } catch (err) {
         console.warn('replaceAudioTrack error:', err?.message);
@@ -1079,6 +1226,7 @@ const MeetingRoom = () => {
         localScreenStreamRef.current = null;
       }
       stopScreenShareAudioMix();
+      screenSharingRef.current = false;
       setScreenSharing(false);
       restoreCameraStream();
     } else {
@@ -1141,15 +1289,17 @@ const MeetingRoom = () => {
         screenTrack.onended = () => {
           localScreenStreamRef.current = null;
           stopScreenShareAudioMix();
+          screenSharingRef.current = false;
           setScreenSharing(false);
           restoreCameraStream();
         };
 
-        // Replace local video track on all peer connections
-        replaceVideoTrack(screenTrack);
+        // Replace local video track on all peer connections (renegotiate so remote peers ALWAYS decode immediately!)
+        replaceVideoTrack(screenTrack, true);
         if (localVideoRef.current) {
           localVideoRef.current.srcObject = stream;
         }
+        screenSharingRef.current = true;
         setScreenSharing(true);
 
         // CRITICAL: tell remote peers video is ON even if host camera was turned off!
@@ -1165,32 +1315,28 @@ const MeetingRoom = () => {
     }
   };
 
-  const replaceVideoTrack = (newTrack) => {
+  const replaceVideoTrack = (newTrack, forceRenegotiate = false) => {
     Object.entries(peerConnections.current).forEach(async ([peerSocketId, pc]) => {
       try {
         const transceiver = pc.getTransceivers().find(
           (t) => t.receiver?.track?.kind === 'video' || t.sender?.track?.kind === 'video'
         );
+        let needsOffer = forceRenegotiate;
         if (transceiver && transceiver.sender) {
           await transceiver.sender.replaceTrack(newTrack);
-          // Ensure transceiver direction allows sending when switching from null -> screen/cam track
-          if (newTrack && transceiver.direction === 'recvonly') {
+          if (newTrack && transceiver.direction !== 'sendrecv') {
             transceiver.direction = 'sendrecv';
-            if (socket) {
-              const rawOffer = await pc.createOffer();
-              const hdOffer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
-              await pc.setLocalDescription(hdOffer);
-              socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer: hdOffer });
-            }
+            needsOffer = true;
           }
         } else if (newTrack) {
           pc.addTrack(newTrack, localScreenStreamRef.current || localStreamRef.current || new MediaStream([newTrack]));
-          if (socket) {
-            const rawOffer = await pc.createOffer();
-            const hdOffer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
-            await pc.setLocalDescription(hdOffer);
-            socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer: hdOffer });
-          }
+          needsOffer = true;
+        }
+        if (needsOffer && socket && pc.signalingState === 'stable') {
+          const rawOffer = await pc.createOffer();
+          const hdOffer = { type: rawOffer.type, sdp: enhanceOpusSdp(rawOffer.sdp) };
+          await pc.setLocalDescription(hdOffer);
+          socket.emit('webrtc-offer', { targetSocketId: peerSocketId, offer: hdOffer });
         }
       } catch (err) {
         console.warn('replaceVideoTrack error:', err?.message);
@@ -1203,7 +1349,7 @@ const MeetingRoom = () => {
     const isCamOff = cameraOffRef.current;
     const originalTrack = activeLocal ? activeLocal.getVideoTracks()[0] : null;
     if (originalTrack && !isCamOff && originalTrack.readyState === 'live') {
-      replaceVideoTrack(originalTrack);
+      replaceVideoTrack(originalTrack, true);
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = activeLocal;
       }

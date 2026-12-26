@@ -180,7 +180,7 @@ module.exports = (io) => {
     console.log(`Socket connected: ${socket.id} (${authUser.fullName})`);
 
     // Join a meeting room (strictly verified against DB approval & block list)
-    socket.on('join-room', async ({ meetingId } = {}) => {
+    socket.on('join-room', async ({ meetingId, audioMuted, videoMuted } = {}) => {
       if (typeof meetingId !== 'string' || !meetingId.trim() || meetingId.length > 64) return;
 
       if (mongoose.connection.readyState === 1) {
@@ -216,8 +216,9 @@ module.exports = (io) => {
 
       socket.meetingId = meetingId;
       socket.user = authUser;
-      socket.audioMuted = false;
-      socket.videoMuted = false;
+      // Preserve caller's actual mic/cam state (default OFF on join) instead of blindly resetting to false
+      socket.audioMuted = audioMuted !== undefined ? Boolean(audioMuted) : true;
+      socket.videoMuted = videoMuted !== undefined ? Boolean(videoMuted) : true;
       socket.isRaised = false;
 
       socket.join(meetingId);
@@ -235,9 +236,9 @@ module.exports = (io) => {
               otherUsers.push({
                 socketId: clientSocketId,
                 user: clientSocket.authUser,
-                audioMuted: clientSocket.audioMuted || false,
-                videoMuted: clientSocket.videoMuted || false,
-                isRaised: clientSocket.isRaised || false,
+                audioMuted: clientSocket.audioMuted !== undefined ? Boolean(clientSocket.audioMuted) : true,
+                videoMuted: clientSocket.videoMuted !== undefined ? Boolean(clientSocket.videoMuted) : true,
+                isRaised: Boolean(clientSocket.isRaised),
               });
             }
           }
@@ -249,8 +250,8 @@ module.exports = (io) => {
       socket.to(meetingId).emit('user-joined', {
         socketId: socket.id,
         user: authUser,
-        audioMuted: false,
-        videoMuted: false,
+        audioMuted: socket.audioMuted,
+        videoMuted: socket.videoMuted,
         isRaised: false,
       });
 
