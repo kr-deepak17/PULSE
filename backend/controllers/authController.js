@@ -28,6 +28,7 @@ const normalizeProfileImageUrl = (rawUrl) => {
   return rawUrl;
 };
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,24}$/;
 const asCleanString = (v) => (typeof v === 'string' ? v.trim() : '');
 const isOfflineAllowed = () => mongoose.connection.readyState !== 1 && process.env.NODE_ENV !== 'production';
 
@@ -69,6 +70,9 @@ const registerUser = async (req, res) => {
 
     if (!fullName || !email || !password) {
       return res.status(400).json({ success: false, message: 'Please enter all fields' });
+    }
+    if (!EMAIL_REGEX.test(email) || email.length > 254) {
+      return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
     }
     if (password.length < 6 || password.length > 128) {
       return res.status(400).json({ success: false, message: 'Password must be between 6 and 128 characters' });
@@ -149,6 +153,9 @@ const loginUser = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Please enter all fields' });
     }
+    if (!EMAIL_REGEX.test(email)) {
+      return res.status(401).json({ success: false, message: 'Invalid email or password' });
+    }
 
     // Check for user email
     const user = await User.findOne({ email }).select('+password');
@@ -184,8 +191,11 @@ const loginUser = async (req, res) => {
 // @access  Private
 const getUserProfile = async (req, res) => {
   try {
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (!isOfflineAllowed()) {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.json({
         success: true,
         user: {
@@ -283,6 +293,9 @@ const updateUserProfile = async (req, res) => {
 
     // Check if updating email to one that already exists
     if (isChangingEmail) {
+      if (!EMAIL_REGEX.test(nextEmail) || nextEmail.length > 254) {
+        return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
+      }
       const emailExists = await User.findOne({ email: nextEmail });
       if (emailExists) {
         return res.status(400).json({ success: false, message: 'Email already in use' });
@@ -380,10 +393,11 @@ const googleAuthUser = async (req, res) => {
     const googleId = asCleanString(payload.sub);
     const email = asCleanString(payload.email).toLowerCase();
     const fullName = asCleanString(payload.name).slice(0, 80) || email.split('@')[0];
-    const profileImage = asCleanString(payload.picture);
+    const rawPicture = asCleanString(payload.picture);
+    const profileImage = /^https:\/\//i.test(rawPicture) ? rawPicture : '';
 
-    if (!email) {
-      return res.status(400).json({ success: false, message: 'Google account has no email associated' });
+    if (!googleId || !email) {
+      return res.status(400).json({ success: false, message: 'Google account verification incomplete' });
     }
 
     // Find user

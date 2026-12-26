@@ -25,15 +25,25 @@ const normalizeFileUrl = (rawUrl) => {
   return `/uploads/${path.basename(rawUrl)}`;
 };
 
+const cleanupUploadedFile = async (file) => {
+  if (!file) return;
+  if (!isCloudinaryActive && file.path && fs.existsSync(file.path)) {
+    try { fs.unlinkSync(file.path); } catch {}
+  } else if (isCloudinaryActive && file.filename) {
+    try { await cloudinary.uploader.destroy(file.filename, { resource_type: 'auto' }); } catch {}
+  }
+};
+
 // @desc    Upload a file in a meeting
 // @route   POST /api/files/upload
 // @access  Private
 const uploadFile = async (req, res) => {
   try {
-    const { meetingId } = req.body;
+    const meetingId = typeof req.body.meetingId === 'string' ? req.body.meetingId.trim() : '';
 
-    if (!meetingId) {
-      return res.status(400).json({ success: false, message: 'Please specify a meeting ID' });
+    if (!meetingId || meetingId.length > 64) {
+      await cleanupUploadedFile(req.file);
+      return res.status(400).json({ success: false, message: 'Please specify a valid meeting ID' });
     }
 
     if (!req.file) {
@@ -42,12 +52,7 @@ const uploadFile = async (req, res) => {
 
     const access = await verifyMeetingAccess(meetingId, req.user._id);
     if (!access.allowed) {
-      // Remove uploaded file if user isn't allowed in this meeting (local disk OR Cloudinary)
-      if (!isCloudinaryActive && req.file.path && fs.existsSync(req.file.path)) {
-        try { fs.unlinkSync(req.file.path); } catch {}
-      } else if (isCloudinaryActive && req.file.filename) {
-        try { await cloudinary.uploader.destroy(req.file.filename, { resource_type: 'auto' }); } catch {}
-      }
+      await cleanupUploadedFile(req.file);
       return res.status(access.status).json({ success: false, message: access.message });
     }
 
@@ -60,8 +65,12 @@ const uploadFile = async (req, res) => {
       fileUrl = `/uploads/${req.file.filename}`;
     }
 
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (process.env.NODE_ENV === 'production') {
+        await cleanupUploadedFile(req.file);
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.status(201).json({
         success: true,
         file: {
@@ -72,23 +81,25 @@ const uploadFile = async (req, res) => {
             fullName: req.user?.fullName || 'Demo User',
             profileImage: req.user?.profileImage || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
           },
-          fileName: req.file.originalname,
+          fileName: path.basename(String(req.file.originalname || 'file')).replace(/[\r\n"]/g, '_'),
           fileUrl,
           uploadedAt: new Date(),
         }
       });
     }
 
+    const safeOriginalName = path.basename(String(req.file.originalname || 'file')).replace(/[\r\n"\0]/g, '_').slice(0, 180);
+
     const fileRecord = await File.create({
       meetingId,
       uploadedBy: req.user._id,
-      fileName: req.file.originalname,
+      fileName: safeOriginalName,
       fileUrl,
       uploadedAt: new Date(),
     });
 
     const populatedFile = await File.findById(fileRecord._id)
-      .populate('uploadedBy', 'fullName email profileImage');
+      .populate('uploadedBy', 'fullName profileImage');
 
     res.status(201).json({
       success: true,
@@ -105,8 +116,11 @@ const uploadFile = async (req, res) => {
 // @access  Private
 const getFilesByMeeting = async (req, res) => {
   try {
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.json({
         success: true,
         files: [],
@@ -118,8 +132,9 @@ const getFilesByMeeting = async (req, res) => {
     }
 
     const files = await File.find({ meetingId: req.params.meetingId })
-      .populate('uploadedBy', 'fullName email profileImage')
-      .sort({ uploadedAt: -1 });
+      .populate('uploadedBy', 'fullName profileImage')
+      .sort({ uploadedAt: -1 })
+      .limit(100);
 
     const normalizedFiles = files.map((f) => {
       const obj = f.toObject();
@@ -158,19 +173,32 @@ const downloadFile = async (req, res) => {
 
     const fileUrl = normalizeFileUrl(fileRecord.fileUrl);
 
-    // Remote Cloudinary file
+    // Remote Cloudinary file (validate trusted host to prevent open redirect)
     if (/^https?:\/\//i.test(fileUrl)) {
-      return res.redirect(fileUrl);
+      try {
+        const parsed = new URL(fileUrl);
+        if (parsed.protocol === 'https:' && parsed.hostname === 'res.cloudinary.com') {
+          return res.redirect(parsed.toString());
+        }
+        return res.status(400).json({ success: false, message: 'Untrusted file storage URL' });
+      } catch {
+        return res.status(400).json({ success: false, message: 'Invalid file URL' });
+      }
     }
 
-    // Local disk file (safe path inside backend/uploads)
+    // Local disk file (strictly confined inside backend/uploads)
     const safeFilename = path.basename(fileUrl);
-    const localPath = path.join(UPLOADS_DIR, safeFilename);
+    const resolvedUploads = path.resolve(UPLOADS_DIR);
+    const localPath = path.resolve(UPLOADS_DIR, safeFilename);
+    if (!localPath.startsWith(resolvedUploads + path.sep)) {
+      return res.status(403).json({ success: false, message: 'Invalid file path' });
+    }
     if (!fs.existsSync(localPath)) {
       return res.status(404).json({ success: false, message: 'File missing on server' });
     }
 
-    return res.download(localPath, fileRecord.fileName || safeFilename);
+    const downloadName = path.basename(String(fileRecord.fileName || safeFilename)).replace(/[\r\n"\0]/g, '_');
+    return res.download(localPath, downloadName);
   } catch (error) {
     console.error(error);
     res.status(500).json({ success: false, message: 'Server Error downloading file' });

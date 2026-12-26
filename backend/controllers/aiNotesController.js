@@ -208,7 +208,10 @@ const callGeminiVision = async ({ apiKey, promptText, imageDataUrl }) => {
 // @access  Private
 const generateMeetingNotes = async (req, res) => {
   try {
-    const meetingId = req.params.id;
+    const meetingId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!meetingId || meetingId.length > 64) {
+      return res.status(400).json({ success: false, message: 'Invalid meeting ID' });
+    }
     const {
       canvasImage = '',
       captureSource = 'whiteboard',
@@ -217,6 +220,12 @@ const generateMeetingNotes = async (req, res) => {
       polls = [],
       participants = [],
     } = req.body || {};
+
+    const safeCanvasImage =
+      typeof canvasImage === 'string' && canvasImage.length <= 1500000 ? canvasImage : '';
+    const safeScreenText = typeof screenText === 'string' ? screenText.slice(0, 4000) : '';
+    const safeCaptureSource = captureSource === 'screen' ? 'screen' : 'whiteboard';
+    const safePolls = Array.isArray(polls) ? polls.slice(0, 10) : [];
 
     const access = await verifyMeetingAccess(meetingId, req.user._id);
     if (!access.allowed) {
@@ -241,12 +250,12 @@ const generateMeetingNotes = async (req, res) => {
     }
 
     const cleanParticipants = Array.isArray(participants)
-      ? [...new Set(participants.map(cleanLine).filter(Boolean))]
+      ? [...new Set(participants.slice(0, 30).map(cleanLine).filter(Boolean))]
       : [];
     const cleanCaptions = Array.isArray(captions)
       ? captions.map(cleanLine).filter(Boolean).slice(-20)
       : [];
-    const hasImage = typeof canvasImage === 'string' && canvasImage.startsWith('data:image/');
+    const hasImage = Boolean(safeCanvasImage && safeCanvasImage.startsWith('data:image/'));
 
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
     if (apiKey) {
@@ -254,7 +263,7 @@ const generateMeetingNotes = async (req, res) => {
         ? messages.map((m) => `- ${m.sender?.fullName || 'User'}: ${cleanLine(m.message)}`).join('\n')
         : '(none)';
       const fileBlock = files.length ? files.map((f) => `- ${f.fileName}`).join('\n') : '(none)';
-      const pollLines = formatPollSummary(polls);
+      const pollLines = formatPollSummary(safePolls);
       const pollBlock = pollLines.length ? pollLines.map((p) => `- ${p}`).join('\n') : '(none)';
       const captionBlock = cleanCaptions.length ? cleanCaptions.map((c) => `- ${c}`).join('\n') : '(none)';
 
@@ -262,7 +271,7 @@ const generateMeetingNotes = async (req, res) => {
         'You are PULSE AI Note-Taker inside a live video meeting.',
         'Generate very SHORT, crisp, scannable plain-text bullet notes (no markdown tables, keep under 180 words).',
         hasImage
-          ? `Read ALL text, labels, diagrams, or handwritten notes visible in the attached ${captureSource === 'screen' ? 'shared screen' : 'whiteboard'} image first.`
+          ? `Read ALL text, labels, diagrams, or handwritten notes visible in the attached ${safeCaptureSource === 'screen' ? 'shared screen' : 'whiteboard'} image first.`
           : 'No screenshot was attached.',
         'Include only sections that have real info:',
         '1. Quick Summary (1-2 lines)',
@@ -273,7 +282,7 @@ const generateMeetingNotes = async (req, res) => {
         `Meeting ID: ${meetingId}`,
         `Host: ${meetingInfo?.host?.fullName || 'Host'}`,
         `Participants: ${cleanParticipants.join(', ') || 'Active users'}`,
-        screenText ? `User-pasted screen text:\n${String(screenText).slice(0, 3000)}` : '',
+        safeScreenText ? `User-pasted screen text:\n${safeScreenText.slice(0, 3000)}` : '',
         `Chat messages:\n${chatBlock}`,
         `Polls:\n${pollBlock}`,
         `Shared files:\n${fileBlock}`,
@@ -284,7 +293,7 @@ const generateMeetingNotes = async (req, res) => {
         const result = await callGeminiVision({
           apiKey,
           promptText,
-          imageDataUrl: hasImage ? canvasImage : '',
+          imageDataUrl: hasImage ? safeCanvasImage : '',
         });
 
         return res.json({
@@ -292,7 +301,7 @@ const generateMeetingNotes = async (req, res) => {
           source: 'gemini',
           model: result.model,
           capturedImage: hasImage,
-          captureSource: hasImage ? captureSource : null,
+          captureSource: hasImage ? safeCaptureSource : null,
           notes: result.text,
         });
       } catch (aiErr) {
@@ -301,12 +310,12 @@ const generateMeetingNotes = async (req, res) => {
           meetingId,
           messages,
           files,
-          polls,
+          polls: safePolls,
           captions: cleanCaptions,
           participants: cleanParticipants,
-          screenText,
+          screenText: safeScreenText,
           hasImage,
-          captureSource,
+          captureSource: safeCaptureSource,
           geminiNote: 'Gemini API could not be reached on this network — showing smart summary of meeting data.',
         });
 
@@ -314,7 +323,7 @@ const generateMeetingNotes = async (req, res) => {
           success: true,
           source: 'local',
           capturedImage: hasImage,
-          captureSource: hasImage ? captureSource : null,
+          captureSource: hasImage ? safeCaptureSource : null,
           notes: fallbackNotes,
         });
       }
@@ -325,12 +334,12 @@ const generateMeetingNotes = async (req, res) => {
       meetingId,
       messages,
       files,
-      polls,
+      polls: safePolls,
       captions: cleanCaptions,
       participants: cleanParticipants,
-      screenText,
+      screenText: safeScreenText,
       hasImage,
-      captureSource,
+      captureSource: safeCaptureSource,
       geminiNote: hasImage
         ? 'Add GEMINI_API_KEY in backend/.env to enable AI OCR reading of handwritten/drawn whiteboard & screen text.'
         : 'Add GEMINI_API_KEY in backend/.env for full Gemini AI rewriting.',
@@ -340,7 +349,7 @@ const generateMeetingNotes = async (req, res) => {
       success: true,
       source: 'local',
       capturedImage: hasImage,
-      captureSource: hasImage ? captureSource : null,
+      captureSource: hasImage ? safeCaptureSource : null,
       notes: localNotes,
     });
   } catch (error) {

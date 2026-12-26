@@ -16,8 +16,11 @@ const createMeeting = async (req, res) => {
   try {
     const meetingId = generateMeetingId();
 
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.status(201).json({
         success: true,
         meeting: {
@@ -79,7 +82,8 @@ const getMeetings = async (req, res) => {
     })
       .populate('host', 'fullName profileImage')
       .populate('participants', 'fullName profileImage')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .limit(100);
 
     res.json({
       success: true,
@@ -226,7 +230,14 @@ const getMeetingById = async (req, res) => {
 // @access  Private
 const deleteMeeting = async (req, res) => {
   try {
-    const meeting = await Meeting.findOne({ meetingId: req.params.id });
+    const meetingId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!meetingId || meetingId.length > 64) {
+      return res.status(400).json({ success: false, message: 'Invalid meeting ID' });
+    }
+    if (mongoose.connection.readyState !== 1 && process.env.NODE_ENV === 'production') {
+      return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+    }
+    const meeting = await Meeting.findOne({ meetingId });
 
     if (!meeting) {
       return res.status(404).json({ success: false, message: 'Meeting not found' });

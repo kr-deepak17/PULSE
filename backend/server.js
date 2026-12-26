@@ -10,18 +10,25 @@ const fs = require('fs');
 const connectDB = require('./config/db');
 const socketHandler = require('./sockets/socketHandler');
 
+// Fail fast in production if JWT_SECRET is missing or too weak
+if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16)) {
+  console.error('FATAL: JWT_SECRET must be set and at least 16 characters long in production.');
+  process.exit(1);
+}
+
 // Express App setup
 const app = express();
 app.set('trust proxy', 1);
 const server = http.createServer(app);
 
-// Build CORS origin allowlist (localhost dev + optional CLIENT_URL env var)
+// Build CORS origin allowlist (localhost dev + optional CLIENT_URL env var, trailing slashes stripped)
+const stripSlash = (u) => u.trim().replace(/\/+$/, '');
 const allowedOrigins = [
   'http://localhost:5001',
   'http://localhost:5173',
   'http://127.0.0.1:5001',
   'http://127.0.0.1:5173',
-  ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map((s) => s.trim()).filter(Boolean) : []),
+  ...(process.env.CLIENT_URL ? process.env.CLIENT_URL.split(',').map(stripSlash).filter(Boolean) : []),
 ];
 
 const corsOriginCheck = (origin, callback) => {
@@ -77,10 +84,37 @@ const authLimiter = rateLimit({
   message: { success: false, message: 'Too many authentication attempts, please try again later.' },
 });
 
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many file uploads, please try again later.' },
+});
+
+const aiNotesLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many AI Notes requests, please try again later.' },
+});
+
+const meetingCreateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many meetings created, please try again later.' },
+});
+
 app.use('/api', apiLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
 app.use('/api/auth/google', authLimiter);
+app.use('/api/files/upload', uploadLimiter);
+app.use('/api/meetings/create', meetingCreateLimiter);
+app.use('/api/meetings/:id/ai-notes', aiNotesLimiter);
 
 // Serve ONLY safe public avatar images from /uploads; private meeting files require authenticated /api/files/download/:id
 const SAFE_INLINE_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
@@ -91,6 +125,8 @@ app.use('/uploads', (req, res, next) => {
   }
   return next();
 }, express.static(path.join(__dirname, 'uploads'), {
+  dotfiles: 'deny',
+  index: false,
   setHeaders: (res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
   },
@@ -131,9 +167,12 @@ if (fs.existsSync(path.join(frontendDistPath, 'index.html'))) {
   });
 }
 
-// Clean error handler (returns JSON for upload/CORS errors, hides stack traces)
+// Clean error handler (returns JSON for upload/CORS/payload errors, hides stack traces)
 app.use((err, req, res, next) => {
-  if (err && (err.message?.includes('not allowed') || err.code === 'LIMIT_FILE_SIZE')) {
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, message: 'Request payload too large.' });
+  }
+  if (err && (err.message?.includes('not allowed') || err.code === 'LIMIT_FILE_SIZE' || err.name === 'MulterError')) {
     return res.status(400).json({ success: false, message: err.message });
   }
   console.error(err);

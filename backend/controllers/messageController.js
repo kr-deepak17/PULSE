@@ -48,7 +48,7 @@ const saveMessage = async (req, res) => {
     });
 
     const populatedMessage = await Message.findById(newMessage._id)
-      .populate('sender', 'fullName email profileImage');
+      .populate('sender', 'fullName profileImage');
 
     res.status(201).json({
       success: true,
@@ -65,8 +65,11 @@ const saveMessage = async (req, res) => {
 // @access  Private
 const getMessagesByMeeting = async (req, res) => {
   try {
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.json({
         success: true,
         messages: [
@@ -91,8 +94,9 @@ const getMessagesByMeeting = async (req, res) => {
     }
 
     const messages = await Message.find({ meetingId: req.params.meetingId })
-      .populate('sender', 'fullName email profileImage')
-      .sort({ timestamp: 1 });
+      .populate('sender', 'fullName profileImage')
+      .sort({ timestamp: 1 })
+      .limit(500);
 
     res.json({
       success: true,

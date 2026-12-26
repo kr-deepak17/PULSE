@@ -6,8 +6,11 @@ const mongoose = require('mongoose');
 // @access  Private
 const getNotifications = async (req, res) => {
   try {
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.json({
         success: true,
         notifications: [
@@ -27,8 +30,9 @@ const getNotifications = async (req, res) => {
       });
     }
     const notifications = await Notification.find({ receiver: req.user._id })
-      .populate('sender', 'fullName email profileImage')
-      .sort({ createdAt: -1 });
+      .populate('sender', 'fullName profileImage')
+      .sort({ createdAt: -1 })
+      .limit(100);
 
     res.json({
       success: true,
@@ -45,8 +49,11 @@ const getNotifications = async (req, res) => {
 // @access  Private
 const markAsRead = async (req, res) => {
   try {
-    // MongoDB Offline Fallback
+    // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
+      if (process.env.NODE_ENV === 'production') {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
       return res.json({
         success: true,
         notification: {
@@ -54,6 +61,9 @@ const markAsRead = async (req, res) => {
           isRead: true,
         }
       });
+    }
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid notification ID' });
     }
     const notification = await Notification.findById(req.params.id);
 

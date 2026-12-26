@@ -22,7 +22,11 @@ const BLOCKED_MIMES = new Set([
 ]);
 
 const fileFilter = (req, file, cb) => {
-  const ext = path.extname(file.originalname || '').toLowerCase();
+  const rawName = String(file.originalname || '');
+  if (rawName.includes('\0') || rawName.includes('..')) {
+    return cb(new Error('Invalid filename.'), false);
+  }
+  const ext = path.extname(rawName).toLowerCase();
   const mime = (file.mimetype || '').toLowerCase();
 
   if (!ext || !ALLOWED_EXTENSIONS.has(ext) || BLOCKED_MIMES.has(mime)) {
@@ -73,7 +77,11 @@ if (isCloudinaryActive) {
 const AVATAR_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);
 
 const avatarFileFilter = (req, file, cb) => {
-  const ext = path.extname(file.originalname || '').toLowerCase();
+  const rawName = String(file.originalname || '');
+  if (rawName.includes('\0') || rawName.includes('..')) {
+    return cb(new Error('Invalid filename.'), false);
+  }
+  const ext = path.extname(rawName).toLowerCase();
   const mime = (file.mimetype || '').toLowerCase();
 
   if (!ext || !AVATAR_EXTENSIONS.has(ext) || !mime.startsWith('image/') || mime === 'image/svg+xml') {
