@@ -90,6 +90,8 @@ const MeetingRoom = () => {
   // Structure: { socketId, user, stream, isRaised, audioMuted, videoMuted, activeEmoji }
   const [peers, setPeers] = useState([]);
   const peerConnections = useRef({}); // maps socketId -> RTCPeerConnection
+  const pendingCandidatesRef = useRef({}); // queues ICE candidates arriving before remoteDescription
+  const remoteStreamsRef = useRef({}); // maps socketId -> MediaStream (fallback when event.streams[0] is missing)
   const localVideoRef = useRef(null);
   const localScreenStreamRef = useRef(null);
   const localStreamRef = useRef(null);
@@ -120,12 +122,22 @@ const MeetingRoom = () => {
   // Meeting Timer
   const [timer, setTimer] = useState(0);
 
-  // ICE STUN Configuration
+  // ICE STUN + optional TURN Configuration (fixed Google STUN port 19302!)
   const rtcConfig = {
     iceServers: [
-      { urls: 'stun:stun.l.google.com:19002' },
-      { urls: 'stun:stun1.l.google.com:19002' },
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun2.l.google.com:19302' },
+      { urls: 'stun:global.stun.twilio.com:3478' },
+      ...(import.meta.env.VITE_TURN_URL
+        ? [{
+            urls: import.meta.env.VITE_TURN_URL.split(',').map((u) => u.trim()).filter(Boolean),
+            username: import.meta.env.VITE_TURN_USERNAME || undefined,
+            credential: import.meta.env.VITE_TURN_CREDENTIAL || undefined,
+          }]
+        : []),
     ],
+    iceCandidatePoolSize: 4,
   };
 
   // Fetch meeting profile from DB
@@ -273,6 +285,8 @@ const MeetingRoom = () => {
       peerConnections.current[id].close();
     });
     peerConnections.current = {};
+    pendingCandidatesRef.current = {};
+    remoteStreamsRef.current = {};
     setPeers([]);
   };
 
@@ -320,28 +334,61 @@ const MeetingRoom = () => {
       });
     });
 
+    const flushPendingCandidates = async (peerSocketId, pc) => {
+      const queued = pendingCandidatesRef.current[peerSocketId];
+      if (!Array.isArray(queued) || queued.length === 0) return;
+      delete pendingCandidatesRef.current[peerSocketId];
+      for (const cand of queued) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(cand));
+        } catch (err) {
+          console.warn('Failed to add queued ICE candidate:', err?.message);
+        }
+      }
+    };
+
     // Handle RTC Offer
     socket.on('webrtc-offer', async ({ senderSocketId, offer }) => {
-      const pc = await createPeerConnection(senderSocketId, null, false);
-      await pc.setRemoteDescription(new RTCSessionDescription(offer));
-      const answer = await pc.createAnswer();
-      await pc.setLocalDescription(answer);
-      socket.emit('webrtc-answer', { targetSocketId: senderSocketId, answer });
+      try {
+        const pc = await createPeerConnection(senderSocketId, null, false);
+        await pc.setRemoteDescription(new RTCSessionDescription(offer));
+        await flushPendingCandidates(senderSocketId, pc);
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        socket.emit('webrtc-answer', { targetSocketId: senderSocketId, answer });
+      } catch (err) {
+        console.error('Error handling WebRTC offer:', err);
+      }
     });
 
     // Handle RTC Answer
     socket.on('webrtc-answer', async ({ senderSocketId, answer }) => {
-      const pc = peerConnections.current[senderSocketId];
-      if (pc) {
-        await pc.setRemoteDescription(new RTCSessionDescription(answer));
+      try {
+        const pc = peerConnections.current[senderSocketId];
+        if (pc) {
+          await pc.setRemoteDescription(new RTCSessionDescription(answer));
+          await flushPendingCandidates(senderSocketId, pc);
+        }
+      } catch (err) {
+        console.error('Error handling WebRTC answer:', err);
       }
     });
 
-    // Handle Ice Candidates
+    // Handle Ice Candidates (queue if remoteDescription isn't set yet!)
     socket.on('webrtc-candidate', async ({ senderSocketId, candidate }) => {
+      if (!candidate) return;
       const pc = peerConnections.current[senderSocketId];
-      if (pc) {
-        await pc.addIceCandidate(new RTCIceCandidate(candidate));
+      if (pc && pc.remoteDescription && pc.remoteDescription.type) {
+        try {
+          await pc.addIceCandidate(new RTCIceCandidate(candidate));
+        } catch (err) {
+          console.warn('Failed to add ICE candidate:', err?.message);
+        }
+      } else {
+        if (!pendingCandidatesRef.current[senderSocketId]) {
+          pendingCandidatesRef.current[senderSocketId] = [];
+        }
+        pendingCandidatesRef.current[senderSocketId].push(candidate);
       }
     });
 
@@ -352,6 +399,8 @@ const MeetingRoom = () => {
         peerConnections.current[socketId].close();
         delete peerConnections.current[socketId];
       }
+      delete pendingCandidatesRef.current[socketId];
+      delete remoteStreamsRef.current[socketId];
       setPeers((prev) => prev.filter((p) => p.socketId !== socketId));
     });
 
@@ -630,6 +679,9 @@ const MeetingRoom = () => {
     const pc = new RTCPeerConnection(rtcConfig);
     peerConnections.current[peerSocketId] = pc;
 
+    // Use live ref so we never send empty tracks due to a stale React closure
+    const activeLocalStream = localStreamRef.current || localStream;
+
     // Push local tracks into connection
     if (screenSharing && localScreenStreamRef.current) {
       const screenTrack = localScreenStreamRef.current.getVideoTracks()[0];
@@ -639,18 +691,18 @@ const MeetingRoom = () => {
         pc.addTransceiver('video', { direction: 'sendrecv' });
       }
     } else {
-      const videoTrack = localStream ? localStream.getVideoTracks()[0] : null;
+      const videoTrack = activeLocalStream ? activeLocalStream.getVideoTracks()[0] : null;
       if (videoTrack) {
-        pc.addTrack(videoTrack, localStream);
+        pc.addTrack(videoTrack, activeLocalStream);
       } else {
         pc.addTransceiver('video', { direction: 'sendrecv' });
       }
     }
 
-    if (localStream) {
-      const audioTrack = localStream.getAudioTracks()[0];
+    if (activeLocalStream) {
+      const audioTrack = activeLocalStream.getAudioTracks()[0];
       if (audioTrack) {
-        pc.addTrack(audioTrack, localStream);
+        pc.addTrack(audioTrack, activeLocalStream);
       } else {
         pc.addTransceiver('audio', { direction: 'sendrecv' });
       }
@@ -667,10 +719,25 @@ const MeetingRoom = () => {
       }
     };
 
+    pc.oniceconnectionstatechange = () => {
+      console.log(`ICE state [${peerSocketId}]:`, pc.iceConnectionState);
+    };
+
     pc.ontrack = (event) => {
-      console.log('Track received from peer:', peerSocketId);
-      const remoteStream = event.streams[0];
-      
+      console.log('Track received from peer:', peerSocketId, event.track?.kind);
+      let remoteStream = event.streams && event.streams[0];
+      if (!remoteStream) {
+        if (!remoteStreamsRef.current[peerSocketId]) {
+          remoteStreamsRef.current[peerSocketId] = new MediaStream();
+        }
+        remoteStream = remoteStreamsRef.current[peerSocketId];
+        if (!remoteStream.getTracks().some((t) => t.id === event.track.id)) {
+          remoteStream.addTrack(event.track);
+        }
+      } else {
+        remoteStreamsRef.current[peerSocketId] = remoteStream;
+      }
+
       setPeers((prev) => {
         const index = prev.findIndex((p) => p.socketId === peerSocketId);
         if (index > -1) {
@@ -1536,19 +1603,21 @@ const MeetingRoom = () => {
                       peer.isRaised ? 'border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.22)]' : 'border-white/[0.08]'
                     }`}
                   >
-                    {peer.stream && !peer.videoMuted ? (
+                    {peer.stream && (
                       <video
                         key={`sidebar-video-${peer.socketId}`}
                         ref={(el) => {
                           if (el && el.srcObject !== peer.stream) {
                             el.srcObject = peer.stream;
+                            el.play().catch(() => {});
                           }
                         }}
                         autoPlay
                         playsInline
-                        className="w-full h-full object-cover"
+                        className={peer.videoMuted ? 'hidden' : 'w-full h-full object-cover'}
                       />
-                    ) : (
+                    )}
+                    {(!peer.stream || peer.videoMuted) && (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-[#090d1a] p-2 text-center space-y-1.5">
                         <img
                           src={peer.user.profileImage}
@@ -1669,19 +1738,21 @@ const MeetingRoom = () => {
                       peer.isRaised ? 'border-amber-400 ring-1 ring-inset ring-amber-400 shadow-[inset_0_0_40px_rgba(251,191,36,0.16)]' : 'border-white/[0.1]'
                     }`}
                   >
-                    {peer.stream && !peer.videoMuted ? (
+                    {peer.stream && (
                       <video
                         key={`grid-video-${peer.socketId}`}
                         ref={(el) => {
                           if (el && el.srcObject !== peer.stream) {
                             el.srcObject = peer.stream;
+                            el.play().catch(() => {});
                           }
                         }}
                         autoPlay
                         playsInline
-                        className="w-full h-full object-cover"
+                        className={peer.videoMuted ? 'hidden' : 'w-full h-full object-cover'}
                       />
-                    ) : (
+                    )}
+                    {(!peer.stream || peer.videoMuted) && (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-[#080d1a] space-y-3 text-center">
                         <div className="relative">
                           <span className="absolute -inset-2 border border-white/10" />
