@@ -33,6 +33,7 @@ const MeetingRoom = () => {
   const [copied, setCopied] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
+  const [endingCall, setEndingCall] = useState(false);
   const [showAskAiModal, setShowAskAiModal] = useState(false);
 
   const handleCopyLink = () => {
@@ -794,7 +795,7 @@ const MeetingRoom = () => {
     socket.on('meeting-ended', () => {
       alert('The host has ended this meeting for everyone.');
       closeAllConnections();
-      navigate('/dashboard');
+      navigate(`/dashboard?openRecap=${encodeURIComponent(meetingId)}`);
     });
 
     return () => {
@@ -950,16 +951,44 @@ const MeetingRoom = () => {
     };
   }, [socket, inWaitingRoom, meetingId, user?._id]);
 
+  // Auto-save meeting summary so Dashboard opens it immediately after the call (no prompt!)
+  const saveAutoEndSummary = async () => {
+    try {
+      const activeNames = [
+        user?.fullName || 'You',
+        ...peers.map((p) => p.user?.fullName).filter(Boolean),
+      ];
+      await axios.post(
+        `/api/meetings/${meetingId}/ai-notes`,
+        {
+          label: 'Meeting Summary',
+          captions: liveCaptions,
+          participants: activeNames,
+          polls: [],
+        },
+        { timeout: 10000 }
+      );
+    } catch (err) {
+      console.warn('Auto end summary skipped:', err?.message);
+    }
+  };
+
   // Leave / End Meeting helpers
-  const handleLeaveMeeting = () => {
+  const handleLeaveMeeting = async () => {
+    if (endingCall) return;
+    setEndingCall(true);
+    await saveAutoEndSummary();
     if (socket) {
       socket.emit('leave-room', { meetingId });
     }
     closeAllConnections();
-    navigate('/dashboard');
+    navigate(`/dashboard?openRecap=${encodeURIComponent(meetingId)}`);
   };
 
   const handleEndMeetingForAll = async () => {
+    if (endingCall) return;
+    setEndingCall(true);
+    await saveAutoEndSummary();
     try {
       await axios.delete(`/api/meetings/${meetingId}`);
     } catch (err) {
@@ -969,7 +998,7 @@ const MeetingRoom = () => {
       socket.emit('end-meeting', { meetingId });
     }
     closeAllConnections();
-    navigate('/dashboard');
+    navigate(`/dashboard?openRecap=${encodeURIComponent(meetingId)}`);
   };
 
   // Helper: get currently active outbound tracks + streams (uses live refs so late joiners always see host video/screen share)
@@ -2424,16 +2453,6 @@ const MeetingRoom = () => {
 
           <button
             type="button"
-            onClick={handleCatchMeUp}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#625DF5]/50 bg-[#625DF5]/15 hover:bg-[#625DF5] text-[#625DF5] dark:text-[#C5C2FF] hover:text-white dark:hover:text-white transition font-mono text-[10px] uppercase tracking-[0.14em] font-bold"
-            title="AI Catch Me Up — quick recap of what happened so far"
-          >
-            <Zap className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Catch Up</span>
-          </button>
-
-          <button
-            type="button"
             onClick={() => setShowAskAiModal(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#625DF5]/50 bg-[#EFF0FF] dark:bg-[#2B1C50] hover:bg-[#625DF5] text-[#625DF5] dark:text-[#C5C2FF] hover:text-white dark:hover:text-white transition font-mono text-[10px] uppercase tracking-[0.14em] font-bold"
             title="Ask AI — view saved summaries, full transcript, download, or ask questions"
@@ -2924,38 +2943,6 @@ const MeetingRoom = () => {
             </div>
           )}
 
-          {/* Late Joiner Floating Catch-Me-Up Prompt */}
-          {showLateJoinerBanner && !showCatchUpModal && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92%] rounded-2xl bg-white/95 dark:bg-[#1F143B]/95 border border-[#625DF5]/50 shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur-xl px-4 py-3 flex items-center gap-3 animate-fade-in">
-              <div className="w-8 h-8 rounded-lg border border-[#625DF5]/40 bg-[#625DF5]/15 flex items-center justify-center shrink-0">
-                <Zap className="w-4 h-4 text-amber-500 dark:text-[#A5A1FF]" />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] font-bold text-amber-600 dark:text-[#A5A1FF] truncate">
-                  Joined late · {lateJoinerMins}m in
-                </p>
-                <p className="text-xs text-[#2B1C50] dark:text-slate-200 truncate mt-0.5">
-                  Want an instant AI recap of what you missed?
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={handleCatchMeUp}
-                className="px-3 py-1.5 rounded-lg bg-[#625DF5] hover:bg-[#514BE0] text-white font-mono text-[10px] uppercase tracking-wider font-bold transition shrink-0"
-              >
-                Catch Me Up
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowLateJoinerBanner(false)}
-                className="text-[#5A5472] dark:text-slate-500 hover:text-[#2B1C50] dark:hover:text-white transition shrink-0"
-                title="Dismiss"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
-
           {/* Poll Created Toast Notification */}
           {pollToast && (
             <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92%] rounded-2xl bg-white/95 dark:bg-[#1F143B]/95 border border-[#625DF5]/30 dark:border-[#625DF5]/50 shadow-[0_24px_80px_rgba(0,0,0,0.35)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.7)] backdrop-blur-xl px-4 py-3 flex items-center gap-3 animate-fade-in">
@@ -3073,124 +3060,6 @@ const MeetingRoom = () => {
           </div>
         )}
       </div>
-
-      {/* Catch Me Up Modal (Late Joiner Mode) */}
-      {showCatchUpModal && (
-        <div className="fixed inset-0 bg-[#150D29]/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
-          <div className="max-w-lg w-full rounded-2xl bg-[#1F143B] border border-[#625DF5]/35 p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4 text-white">
-            <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h3 className="font-mono text-xs font-bold tracking-[0.18em] text-white uppercase flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-[#A5A1FF]" />
-                  Catch Me Up
-                </h3>
-                {catchUpData?.source && (
-                  <span
-                    className={`px-2 py-0.5 rounded font-mono text-[9px] uppercase tracking-wider font-bold border ${
-                      catchUpData.source === 'gemini'
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-[#625DF5]/15 border-[#625DF5]/40 text-[#C5C2FF]'
-                    }`}
-                  >
-                    {catchUpData.source === 'gemini' ? 'PULSE AI' : 'Smart Recap'}
-                  </span>
-                )}
-                {typeof catchUpData?.stats?.startedMinsAgo === 'number' && (
-                  <span className="px-2 py-0.5 rounded font-mono text-[9px] uppercase tracking-wider bg-white/[0.06] border border-white/10 text-slate-300">
-                    {catchUpData.stats.startedMinsAgo > 0 ? `${catchUpData.stats.startedMinsAgo}m elapsed` : 'Just started'}
-                  </span>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCatchUpModal(false)}
-                className="p-1.5 rounded-lg border border-white/10 hover:border-[#625DF5]/50 text-slate-400 hover:text-white transition"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {catchUpLoading ? (
-              <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
-                <Zap className="w-7 h-7 text-[#A5A1FF] animate-pulse" />
-                <p className="font-mono text-[11px] uppercase tracking-[0.16em]">Catching you up on the meeting...</p>
-              </div>
-            ) : (
-              <>
-                {catchUpData?.stats && (
-                  <div className="grid grid-cols-5 gap-2 text-center">
-                    <div className="rounded-xl bg-white/[0.04] border border-[#625DF5]/25 py-2">
-                      <p className="text-sm font-bold text-[#C5C2FF]">{catchUpData.stats.voiceCount ?? 0}</p>
-                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">Voice</p>
-                    </div>
-                    <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] py-2">
-                      <p className="text-sm font-bold text-white">{catchUpData.stats.messageCount ?? 0}</p>
-                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">Chat</p>
-                    </div>
-                    <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] py-2">
-                      <p className="text-sm font-bold text-white">{catchUpData.stats.pollCount ?? 0}</p>
-                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">Polls</p>
-                    </div>
-                    <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] py-2">
-                      <p className="text-sm font-bold text-white">{catchUpData.stats.fileCount ?? 0}</p>
-                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">Files</p>
-                    </div>
-                    <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] py-2">
-                      <p className="text-sm font-bold text-white">{catchUpData.stats.participantCount ?? peers.length + 1}</p>
-                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">In Call</p>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex-1 overflow-y-auto rounded-xl bg-[#150D29] border border-white/[0.08] p-4 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap font-sans">
-                  {showCatchUpTranscript
-                    ? (catchUpData?.transcript?.length > 0
-                        ? catchUpData.transcript.join('\n')
-                        : 'No spoken transcript captured yet. Unmute your mic in Chrome/Edge to capture speech automatically!')
-                    : (catchUpData?.notes || 'Nothing to summarize yet.')}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
-                  <button
-                    type="button"
-                    onClick={() => setShowCatchUpTranscript((v) => !v)}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-[#625DF5]/50 text-slate-200 hover:text-[#C5C2FF] font-mono text-[10px] uppercase tracking-wider font-bold transition"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    {showCatchUpTranscript ? 'Show Summary' : `Transcript (${catchUpData?.transcript?.length ?? 0})`}
-                  </button>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={handleCatchMeUp}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-[#625DF5]/50 text-slate-200 hover:text-[#C5C2FF] font-mono text-[10px] uppercase tracking-wider font-bold transition"
-                      title="Refresh recap"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDownloadCatchUp}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-[#625DF5]/50 text-slate-200 hover:text-[#C5C2FF] font-mono text-[10px] uppercase tracking-wider font-bold transition"
-                      title="Download summary + transcript"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCopyCatchUp}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#625DF5] hover:bg-[#514BE0] text-white font-mono text-[10px] uppercase tracking-wider font-bold transition"
-                    >
-                      {catchUpCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      {catchUpCopied ? 'Copied' : 'Copy'}
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Saved Summary, Full Transcript & Ask AI Modal (same as Meeting History!) */}
       <MeetingRecapModal
@@ -3775,32 +3644,26 @@ const MeetingRoom = () => {
 
             <div className="flex flex-col gap-2 pt-1 font-mono text-[11px] uppercase tracking-[0.14em] font-bold">
               <button
-                type="button"
-                onClick={handleCatchMeUp}
-                className="w-full py-3 rounded-xl bg-[#625DF5] hover:bg-[#514BE0] text-white transition flex items-center justify-center gap-2"
-              >
-                <Zap className="w-4 h-4" />
-                Get Voice + Chat Summary First
-              </button>
-
-              <button
                 onClick={handleEndMeetingForAll}
-                className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white transition flex items-center justify-center gap-2"
+                disabled={endingCall}
+                className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 disabled:opacity-60 text-white transition flex items-center justify-center gap-2"
               >
                 <VideoOff className="w-4 h-4" />
-                End Meeting for Everyone
+                {endingCall ? 'Saving Summary...' : 'End Meeting for Everyone'}
               </button>
 
               <button
                 onClick={handleLeaveMeeting}
-                className="w-full py-3 rounded-xl bg-[#FAF9FF] hover:bg-[#EFF0FF] dark:bg-transparent dark:hover:bg-white/[0.06] border border-[#2B1C50]/15 dark:border-white/15 text-[#2B1C50] dark:text-slate-200 transition flex items-center justify-center gap-2"
+                disabled={endingCall}
+                className="w-full py-3 rounded-xl bg-[#FAF9FF] hover:bg-[#EFF0FF] dark:bg-transparent dark:hover:bg-white/[0.06] border border-[#2B1C50]/15 dark:border-white/15 text-[#2B1C50] dark:text-slate-200 disabled:opacity-60 transition flex items-center justify-center gap-2"
               >
                 <ArrowLeft className="w-4 h-4" />
-                Just Leave
+                {endingCall ? 'Saving Summary...' : 'Just Leave'}
               </button>
 
               <button
                 onClick={() => setShowEndModal(false)}
+                disabled={endingCall}
                 className="w-full py-2 text-[10px] text-[#5A5472] dark:text-slate-500 hover:text-[#2B1C50] dark:hover:text-white transition"
               >
                 Cancel

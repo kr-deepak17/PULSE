@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
@@ -14,6 +14,7 @@ import {
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   
@@ -29,6 +30,14 @@ const Dashboard = () => {
   const [copied, setCopied] = useState(false);
   const [recapMeetingId, setRecapMeetingId] = useState(null);
   const [time, setTime] = useState(new Date());
+
+  // Automatically open saved Summary modal right after leaving/ending a call
+  useEffect(() => {
+    const autoRecap = searchParams.get('openRecap');
+    if (autoRecap) {
+      setRecapMeetingId(autoRecap);
+    }
+  }, [searchParams]);
 
   // Clock tick effect
   useEffect(() => {
@@ -556,7 +565,12 @@ const Dashboard = () => {
       )}
       <MeetingRecapModal
         meetingId={recapMeetingId}
-        onClose={() => setRecapMeetingId(null)}
+        onClose={() => {
+          setRecapMeetingId(null);
+          if (searchParams.get('openRecap')) {
+            setSearchParams({}, { replace: true });
+          }
+        }}
         onRecapDeleted={(id, remainingCount) => {
           setMeetings((prev) =>
             prev.map((item) => (item.meetingId === id ? { ...item, recapCount: remainingCount } : item))

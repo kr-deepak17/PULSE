@@ -572,9 +572,19 @@ const generateMeetingNotes = async (req, res) => {
           geminiNote: 'AI service could not be reached right now — showing smart summary of meeting data.',
         });
 
+        const recapId = await persistRecap({
+          meetingId,
+          userId: req.user._id,
+          label: req.body?.label || 'Meeting Summary',
+          summary: fallbackNotes,
+          transcript: captionBlock && captionBlock !== 'None' ? captionBlock : '',
+        });
+
         return res.json({
           success: true,
           source: 'local',
+          recapId,
+          saved: Boolean(recapId),
           capturedImage: hasImage,
           captureSource: hasImage ? safeCaptureSource : null,
           notes: fallbackNotes,
@@ -582,7 +592,7 @@ const generateMeetingNotes = async (req, res) => {
       }
     }
 
-    // No GEMINI_API_KEY configured yet: real smart summary (zero mock names)
+    // No AI key configured yet: real smart summary (zero mock names)
     const localNotes = buildLocalSummary({
       meetingId,
       messages,
@@ -593,14 +603,22 @@ const generateMeetingNotes = async (req, res) => {
       screenText: safeScreenText,
       hasImage,
       captureSource: safeCaptureSource,
-      geminiNote: hasImage
-        ? 'Add GEMINI_API_KEY in backend/.env to enable AI OCR reading of handwritten/drawn whiteboard & screen text.'
-        : 'Add GEMINI_API_KEY in backend/.env for full Gemini AI rewriting.',
+      geminiNote: '',
+    });
+
+    const recapId = await persistRecap({
+      meetingId,
+      userId: req.user._id,
+      label: req.body?.label || 'Meeting Summary',
+      summary: localNotes,
+      transcript: captionBlock && captionBlock !== 'None' ? captionBlock : '',
     });
 
     return res.json({
       success: true,
       source: 'local',
+      recapId,
+      saved: Boolean(recapId),
       capturedImage: hasImage,
       captureSource: hasImage ? safeCaptureSource : null,
       notes: localNotes,
@@ -1049,9 +1067,19 @@ const askMeetingRecap = async (req, res) => {
     let summaryCtx = typeof req.body?.summary === 'string' ? req.body.summary.slice(0, 12000) : '';
     let transcriptCtx = typeof req.body?.transcript === 'string' ? req.body.transcript.slice(0, 28000) : '';
     let liveTranscriptCtx = '';
+    let chatCtx = '';
+    let fileCtx = '';
 
     if (mongoose.connection.readyState === 1) {
-      const meeting = await Meeting.findOne({ meetingId }).select('savedRecaps transcript').lean();
+      const [meeting, messages, files] = await Promise.all([
+        Meeting.findOne({ meetingId }).select('savedRecaps transcript').lean(),
+        Message.find({ meetingId })
+          .sort({ timestamp: -1 })
+          .limit(60)
+          .populate('sender', 'fullName')
+          .lean(),
+        File.find({ meetingId }).sort({ uploadedAt: -1 }).limit(15).lean(),
+      ]);
       if (meeting) {
         if (recapId && mongoose.Types.ObjectId.isValid(recapId)) {
           const match = (meeting.savedRecaps || []).find((r) => String(r._id) === recapId);
@@ -1071,18 +1099,32 @@ const askMeetingRecap = async (req, res) => {
           .join('\n')
           .slice(0, 12000);
       }
+
+      chatCtx = (messages || [])
+        .reverse()
+        .map((m) => `${m.sender?.fullName || 'Participant'}: ${cleanLine(m.message)}`)
+        .filter((l) => l.length > 3)
+        .join('\n')
+        .slice(0, 8000);
+
+      fileCtx = (files || [])
+        .map((f) => cleanLine(f.fileName))
+        .filter(Boolean)
+        .join(', ');
     }
 
     const combinedContext = [
       summaryCtx ? `Saved Summary:\n${sanitizeForPrompt(summaryCtx, 12000)}` : '',
       transcriptCtx ? `Full Voice Transcript:\n${sanitizeForPrompt(transcriptCtx, 28000)}` : '',
       liveTranscriptCtx ? `Live Call Transcript:\n${sanitizeForPrompt(liveTranscriptCtx, 12000)}` : '',
+      chatCtx ? `Meeting Chat:\n${sanitizeForPrompt(chatCtx, 8000)}` : '',
+      fileCtx ? `Shared Files: ${sanitizeForPrompt(fileCtx, 1000)}` : '',
     ].filter(Boolean).join('\n\n');
 
     if (!combinedContext) {
       return res.status(400).json({
         success: false,
-        message: 'No summary or transcript saved for this meeting yet. Record Voice AI first!',
+        message: 'No voice transcript, chat, or summary captured in this meeting yet.',
       });
     }
 
