@@ -2456,7 +2456,7 @@ const MeetingRoom = () => {
 
       {/* Center Layout: Main stream feeds + Sidebar Panels */}
       <div className="flex-1 flex overflow-hidden min-h-0 relative z-10">
-        <div className="flex-1 p-3 sm:p-4 flex flex-col items-center justify-center min-h-0 relative">
+        <div className="flex-1 p-3 sm:p-4 flex flex-col items-center justify-center min-h-0 overflow-hidden relative">
 
           {/* Main Display: Whiteboard overlay or Video grids */}
           {(() => {
@@ -2504,8 +2504,8 @@ const MeetingRoom = () => {
                   ? 'aspect-video rounded-xl shrink-0'
                   : variant === 'strip'
                   ? 'aspect-video w-40 sm:w-48 lg:w-full rounded-xl shrink-0'
-                  : isSpotlight
-                  ? 'w-full h-full max-h-full rounded-2xl'
+                  : isSpotlight || variant === 'solo' || (variant === 'grid' && peers.length <= 5)
+                  ? 'w-full h-full max-h-full min-h-0 rounded-2xl'
                   : 'aspect-video w-full rounded-2xl';
               const borderClass = isHandRaised || isPinned
                 ? isCompact
@@ -2613,8 +2613,8 @@ const MeetingRoom = () => {
                   ? 'aspect-video rounded-xl shrink-0'
                   : variant === 'strip'
                   ? 'aspect-video w-40 sm:w-48 lg:w-full rounded-xl shrink-0'
-                  : isSpotlight
-                  ? 'w-full h-full max-h-full rounded-2xl'
+                  : isSpotlight || (variant === 'grid' && peers.length <= 5)
+                  ? 'w-full h-full max-h-full min-h-0 rounded-2xl'
                   : 'aspect-video w-full rounded-2xl';
               const borderClass = peer.isRaised || isPinned
                 ? isCompact
@@ -2843,8 +2843,20 @@ const MeetingRoom = () => {
                 )}
 
                 {!whiteboardActive && !effectivePinnedId && (
-                  <div className={`w-full h-full max-w-7xl grid ${peers.length === 0 ? 'grid-cols-1 max-w-4xl items-center' : peers.length === 1 ? 'grid-cols-1 sm:grid-cols-2 items-center' : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 content-center'} gap-3 overflow-y-auto`}>
-                    {renderLocalTile('grid')}
+                  <div
+                    className={
+                      peers.length === 0
+                        ? 'w-full h-full max-w-6xl min-h-0 flex items-center justify-center overflow-hidden'
+                        : peers.length === 1
+                        ? 'w-full h-full max-w-7xl min-h-0 grid grid-cols-1 sm:grid-cols-2 auto-rows-fr gap-3 overflow-hidden'
+                        : peers.length <= 3
+                        ? 'w-full h-full max-w-7xl min-h-0 grid grid-cols-1 sm:grid-cols-2 auto-rows-fr gap-3 overflow-hidden'
+                        : peers.length <= 5
+                        ? 'w-full h-full max-w-7xl min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 auto-rows-fr gap-3 overflow-hidden'
+                        : 'w-full h-full max-w-7xl min-h-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 content-start gap-3 overflow-y-auto'
+                    }
+                  >
+                    {renderLocalTile(peers.length === 0 ? 'solo' : 'grid')}
                     {peers.map((peer) => renderRemoteTile(peer, 'grid'))}
                   </div>
                 )}
