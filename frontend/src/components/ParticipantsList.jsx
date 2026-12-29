@@ -1,6 +1,6 @@
 import React from 'react';
 import { useAuth } from '../context/AuthContext';
-import { Mic, MicOff, Video, VideoOff, Star, Lock, Ban, ShieldCheck, Pin, PinOff } from 'lucide-react';
+import { Mic, MicOff, Video, VideoOff, Star, Lock, Ban, ShieldCheck, Pin, PinOff, UserX } from 'lucide-react';
 
 const ParticipantsList = ({
   participants,
@@ -10,6 +10,7 @@ const ParticipantsList = ({
   pinnedSocketId,
   onTogglePin,
   onMuteParticipant,
+  onKickParticipant,
   onRestrictParticipant,
   onBlockParticipant,
   onUnblockParticipant,
@@ -112,11 +113,11 @@ const ParticipantsList = ({
 
               {/* Host Controls */}
               {isHost && !isParticipantMe && (
-                <div className="flex items-center gap-px rounded-lg overflow-hidden bg-[#1a1932]/10 dark:bg-white/[0.08] border border-[#1a1932]/10 dark:border-white/[0.08] font-mono text-[9px] uppercase tracking-wider font-bold">
+                <div className="grid grid-cols-2 gap-px rounded-lg overflow-hidden bg-[#1a1932]/10 dark:bg-white/[0.08] border border-[#1a1932]/10 dark:border-white/[0.08] font-mono text-[9px] uppercase tracking-wider font-bold">
                   <button
                     type="button"
                     onClick={() => onMuteParticipant(p.socketId, 'audio', !p.audioMuted)}
-                    className="flex-1 flex items-center justify-center gap-1 py-1.5 bg-[#f4f6fc] dark:bg-[#050811] hover:bg-white dark:hover:bg-white/[0.06] text-[#1a1932] dark:text-slate-300 transition"
+                    className="flex items-center justify-center gap-1 py-1.5 bg-[#f4f6fc] dark:bg-[#050811] hover:bg-white dark:hover:bg-white/[0.06] text-[#1a1932] dark:text-slate-300 transition"
                     title={p.audioMuted ? 'Unmute Peer' : 'Mute Peer'}
                   >
                     {p.audioMuted ? <Mic className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> : <MicOff className="w-3 h-3 text-red-500 dark:text-red-400" />}
@@ -125,8 +126,18 @@ const ParticipantsList = ({
 
                   <button
                     type="button"
+                    onClick={() => onKickParticipant && onKickParticipant(p.socketId, p.user.fullName)}
+                    className="flex items-center justify-center gap-1 py-1.5 bg-[#f4f6fc] dark:bg-[#050811] hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 transition"
+                    title="Kick out immediately (they can request to rejoin)"
+                  >
+                    <UserX className="w-3 h-3" />
+                    Kick Out
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => onRestrictParticipant(p.socketId, p.user._id, p.user.fullName)}
-                    className="flex-1 flex items-center justify-center gap-1 py-1.5 bg-[#f4f6fc] dark:bg-[#050811] hover:bg-amber-400/20 text-amber-700 dark:text-amber-300 transition"
+                    className="flex items-center justify-center gap-1 py-1.5 bg-[#f4f6fc] dark:bg-[#050811] hover:bg-amber-400/20 text-amber-700 dark:text-amber-300 transition"
                     title="Restrict: require host permission again to rejoin"
                   >
                     <Lock className="w-3 h-3" />
@@ -136,7 +147,7 @@ const ParticipantsList = ({
                   <button
                     type="button"
                     onClick={() => onBlockParticipant(p.socketId, p.user._id, p.user.fullName)}
-                    className="flex-1 flex items-center justify-center gap-1 py-1.5 bg-[#f4f6fc] dark:bg-[#050811] hover:bg-red-500/20 text-red-600 dark:text-red-400 transition"
+                    className="flex items-center justify-center gap-1 py-1.5 bg-[#f4f6fc] dark:bg-[#050811] hover:bg-red-500/20 text-red-600 dark:text-red-400 transition"
                     title="Block: cannot join this meeting again"
                   >
                     <Ban className="w-3 h-3" />

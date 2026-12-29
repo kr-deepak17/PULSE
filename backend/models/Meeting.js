@@ -30,6 +30,13 @@ const MeetingSchema = new mongoose.Schema({
       ref: 'User',
     },
   ],
+  transcript: [
+    {
+      speaker: { type: String, trim: true, maxlength: 80 },
+      text: { type: String, trim: true, maxlength: 500 },
+      timestamp: { type: Date, default: Date.now },
+    },
+  ],
   startTime: {
     type: Date,
     default: Date.now,

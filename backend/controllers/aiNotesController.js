@@ -203,7 +203,99 @@ const callGeminiVision = async ({ apiKey, promptText, imageDataUrl }) => {
   throw lastError || new Error('Gemini request failed');
 };
 
-// @desc    Generate concise AI meeting notes from whiteboard/screen snapshot, chat, polls, files & captions
+const buildCatchUpSummary = ({
+  meetingId,
+  startedMinsAgo,
+  messages,
+  files,
+  polls,
+  captions,
+  transcriptLines,
+  participants,
+}) => {
+  const uniqueMsgs = [];
+  const seen = new Set();
+  for (const m of messages) {
+    const text = cleanLine(m.message);
+    if (!text) continue;
+    const key = text.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    uniqueMsgs.push({
+      sender: m.sender?.fullName || 'Participant',
+      text,
+    });
+  }
+
+  const voiceLines = Array.isArray(transcriptLines) ? transcriptLines : [];
+  const allCandidates = [
+    ...voiceLines,
+    ...uniqueMsgs.map((m) => `${m.sender}: ${m.text}`),
+    ...captions.map(cleanLine).filter(Boolean),
+  ];
+
+  const decisions = allCandidates.filter((t) => DECISION_REGEX.test(t)).slice(-5);
+  const actions = allCandidates.filter((t) => ACTION_REGEX.test(t)).slice(-5);
+  const pollLines = formatPollSummary(polls);
+  const fileNames = files.slice(0, 6).map((f) => cleanLine(f.fileName)).filter(Boolean);
+  const highlights = uniqueMsgs.slice(-5).map((m) => `${m.sender}: ${m.text}`);
+
+  const lines = [];
+  lines.push(`Catch Me Up — ${meetingId} (${startedMinsAgo > 0 ? `started ${startedMinsAgo}m ago` : 'just started'})`);
+  if (participants.length > 0) {
+    lines.push(`In call: ${participants.slice(0, 12).join(', ')}`);
+  }
+  lines.push('');
+
+  if (voiceLines.length === 0 && highlights.length === 0 && pollLines.length === 0 && fileNames.length === 0 && captions.length === 0) {
+    lines.push('Nothing major missed yet!');
+    lines.push('• Keep speaking (mic ON), chat, or create a poll — PULSE tracks it live.');
+  } else {
+    if (voiceLines.length > 0) {
+      lines.push('Spoken Highlights (Voice Transcript):');
+      voiceLines.slice(-8).forEach((v) => lines.push(`• ${v}`));
+      lines.push('');
+    }
+    if (highlights.length > 0) {
+      lines.push('Chat Highlights:');
+      highlights.forEach((h) => lines.push(`• ${h}`));
+      lines.push('');
+    }
+    if (decisions.length > 0) {
+      lines.push('Decisions Made:');
+      decisions.forEach((d) => lines.push(`• ${d}`));
+      lines.push('');
+    }
+    if (pollLines.length > 0) {
+      lines.push('Polls So Far:');
+      pollLines.forEach((p) => lines.push(`• ${p}`));
+      lines.push('');
+    }
+    if (actions.length > 0) {
+      lines.push('Action Items:');
+      actions.forEach((a) => lines.push(`• ${a}`));
+      lines.push('');
+    }
+    if (fileNames.length > 0) {
+      lines.push('Shared Files:');
+      fileNames.forEach((f) => lines.push(`• ${f}`));
+    }
+  }
+
+  return {
+    text: lines.join('\n').trim(),
+    sections: {
+      voiceLines: voiceLines.slice(-10),
+      highlights,
+      decisions,
+      actions,
+      pollLines,
+      files: fileNames,
+    },
+  };
+};
+
+// @desc    Generate concise AI meeting notes (or Late-Joiner Catch Me Up briefing)
 // @route   POST /api/meetings/:id/ai-notes
 // @access  Private
 const generateMeetingNotes = async (req, res) => {
@@ -213,6 +305,7 @@ const generateMeetingNotes = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Invalid meeting ID' });
     }
     const {
+      mode = 'notes',
       canvasImage = '',
       captureSource = 'whiteboard',
       screenText = '',
@@ -220,6 +313,8 @@ const generateMeetingNotes = async (req, res) => {
       polls = [],
       participants = [],
     } = req.body || {};
+
+    const safeMode = mode === 'catchup' ? 'catchup' : 'notes';
 
     const safeCanvasImage =
       typeof canvasImage === 'string' && canvasImage.length <= 1500000 ? canvasImage : '';
@@ -255,7 +350,113 @@ const generateMeetingNotes = async (req, res) => {
     const cleanCaptions = Array.isArray(captions)
       ? captions.map(cleanLine).filter(Boolean).slice(-20)
       : [];
-    const hasImage = Boolean(safeCanvasImage && safeCanvasImage.startsWith('data:image/'));
+    const persistedTranscript = Array.isArray(meetingInfo?.transcript)
+      ? meetingInfo.transcript
+          .slice(-120)
+          .map((t) => `${cleanLine(t.speaker || 'Speaker')}: ${cleanLine(t.text)}`)
+          .filter((l) => l.length > 3)
+      : [];
+    const bodyTranscript = Array.isArray(req.body?.transcript)
+      ? req.body.transcript
+          .slice(-120)
+          .map((t) =>
+            typeof t === 'string'
+              ? cleanLine(t)
+              : `${cleanLine(t?.speaker || 'Speaker')}: ${cleanLine(t?.text || '')}`
+          )
+          .filter((l) => l.length > 3)
+      : [];
+    const transcriptLines = persistedTranscript.length > 0 ? persistedTranscript : bodyTranscript;
+    const hasImage = safeMode === 'notes' && Boolean(safeCanvasImage && safeCanvasImage.startsWith('data:image/'));
+    const startedMs = meetingInfo?.startTime || meetingInfo?.createdAt
+      ? new Date(meetingInfo.startTime || meetingInfo.createdAt).getTime()
+      : Date.now();
+    const startedMinsAgo = Math.max(0, Math.round((Date.now() - startedMs) / 60000));
+
+    // Mode: Late-Joiner "Catch Me Up" briefing (reads REAL voice transcript + chat + polls + files!)
+    if (safeMode === 'catchup') {
+      const catchUpLocal = buildCatchUpSummary({
+        meetingId,
+        startedMinsAgo,
+        messages,
+        files,
+        polls: safePolls,
+        captions: cleanCaptions,
+        transcriptLines,
+        participants: cleanParticipants,
+      });
+
+      const stats = {
+        startedMinsAgo,
+        voiceCount: transcriptLines.length,
+        messageCount: messages.length,
+        pollCount: safePolls.length,
+        fileCount: files.length,
+        participantCount: cleanParticipants.length,
+      };
+
+      const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+      if (apiKey && (transcriptLines.length > 0 || messages.length > 0 || safePolls.length > 0 || files.length > 0 || cleanCaptions.length > 0)) {
+        const voiceBlock = transcriptLines.length
+          ? transcriptLines.slice(-80).map((v) => `- ${v}`).join('\n')
+          : '(none)';
+        const chatBlock = messages.length
+          ? messages.map((m) => `- ${m.sender?.fullName || 'User'}: ${cleanLine(m.message)}`).join('\n')
+          : '(none)';
+        const pollLines = formatPollSummary(safePolls);
+        const pollBlock = pollLines.length ? pollLines.map((p) => `- ${p}`).join('\n') : '(none)';
+        const fileBlock = files.length ? files.map((f) => `- ${f.fileName}`).join('\n') : '(none)';
+        const captionBlock = cleanCaptions.length ? cleanCaptions.map((c) => `- ${c}`).join('\n') : '(none)';
+
+        const catchUpPrompt = [
+          'You are PULSE "Catch Me Up" assistant summarizing a live video meeting (voice transcript may mix English and Hindi/Hinglish).',
+          'Write a super crisp, friendly, scannable plain-text briefing in clear English/Hinglish (strictly under 150 words, no markdown tables).',
+          'Use only sections that have real info:',
+          '1. TL;DR (2 crisp sentences on what was discussed)',
+          '2. Key Decisions (short bullets)',
+          '3. Polls So Far (short bullets)',
+          '4. Action Items (who needs to do what)',
+          '',
+          `Meeting started: ${startedMinsAgo} min ago`,
+          `Participants in call: ${cleanParticipants.join(', ') || 'Active users'}`,
+          `Live Voice Transcript (what people actually spoke):\n${voiceBlock}`,
+          `Chat messages:\n${chatBlock}`,
+          `Polls:\n${pollBlock}`,
+          `Shared files:\n${fileBlock}`,
+          `Live captions:\n${captionBlock}`,
+        ].join('\n\n');
+
+        try {
+          const result = await callGeminiVision({
+            apiKey,
+            promptText: catchUpPrompt,
+            imageDataUrl: '',
+          });
+          return res.json({
+            success: true,
+            mode: 'catchup',
+            source: 'gemini',
+            model: result.model,
+            notes: result.text,
+            transcript: transcriptLines.slice(-100),
+            stats,
+            sections: catchUpLocal.sections,
+          });
+        } catch (aiErr) {
+          console.warn('Gemini Catch-Me-Up fallback triggered:', aiErr?.code || aiErr?.message);
+        }
+      }
+
+      return res.json({
+        success: true,
+        mode: 'catchup',
+        source: 'local',
+        notes: catchUpLocal.text,
+        transcript: transcriptLines.slice(-100),
+        stats,
+        sections: catchUpLocal.sections,
+      });
+    }
 
     const apiKey = (process.env.GEMINI_API_KEY || '').trim();
     if (apiKey) {
@@ -358,4 +559,258 @@ const generateMeetingNotes = async (req, res) => {
   }
 };
 
-module.exports = { generateMeetingNotes };
+const transcribeWithGroq = async ({ apiKey, buffer, mimeType, fileName }) => {
+  const form = new FormData();
+  const blob = new Blob([buffer], { type: mimeType || 'audio/webm' });
+  form.append('file', blob, fileName || 'meeting-audio.webm');
+  form.append('model', 'whisper-large-v3-turbo');
+  form.append('response_format', 'json');
+
+  const res = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}` },
+    body: form,
+    signal: AbortSignal.timeout(45000),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Groq Whisper returned ${res.status}: ${errText.slice(0, 140)}`);
+  }
+  const data = await res.json();
+  return String(data?.text || '').trim();
+};
+
+const summarizeTextWithGroq = async ({ apiKey, transcriptText }) => {
+  const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'llama-3.3-70b-versatile',
+      temperature: 0.3,
+      max_tokens: 550,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are PULSE AI Meeting Summarizer. Turn meeting transcripts (English, Hindi, or Hinglish) into crisp plain-text bullet notes under 160 words with sections: Quick Summary, Key Points, Decisions, and Action Items. No markdown tables.',
+        },
+        {
+          role: 'user',
+          content: transcriptText.slice(0, 14000),
+        },
+      ],
+    }),
+    signal: AbortSignal.timeout(25000),
+  });
+  if (!res.ok) {
+    throw new Error(`Groq summary returned ${res.status}`);
+  }
+  const data = await res.json();
+  return String(data?.choices?.[0]?.message?.content || '').trim();
+};
+
+const transcribeAndSummarizeWithGemini = async ({ apiKey, buffer, mimeType }) => {
+  const base64Audio = buffer.toString('base64');
+  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const promptText = [
+    'Listen carefully to this meeting audio recording (may be English, Hindi, or Hinglish).',
+    'Return ONLY valid JSON with two string fields: {"transcript": "...", "summary": "..."}.',
+    '- "transcript": clean verbatim text of what was spoken.',
+    '- "summary": crisp plain-text bullet summary (under 160 words) with sections: Quick Summary, Key Points, Decisions, Action Items.',
+    'Do not include markdown code fences.',
+  ].join('\n');
+
+  let lastErr = null;
+  for (const model of models) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                { text: promptText },
+                {
+                  inline_data: {
+                    mime_type: (mimeType || 'audio/webm').split(';')[0],
+                    data: base64Audio,
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 1600,
+          },
+        }),
+        signal: AbortSignal.timeout(45000),
+      });
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => '');
+        lastErr = new Error(`Gemini audio ${model} returned ${response.status}: ${errBody.slice(0, 140)}`);
+        if (response.status === 404) continue;
+        break;
+      }
+      const data = await response.json();
+      const raw = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim() || '';
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+      try {
+        const parsed = JSON.parse(cleaned);
+        return {
+          transcript: String(parsed.transcript || '').trim(),
+          summary: String(parsed.summary || '').trim(),
+          model,
+        };
+      } catch {
+        return { transcript: raw, summary: raw, model };
+      }
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr || new Error('Gemini audio transcription failed');
+};
+
+// @desc    Transcribe an uploaded meeting voice recording and generate an AI summary
+// @route   POST /api/meetings/:id/transcribe-summarize
+// @access  Private
+const transcribeAndSummarizeAudio = async (req, res) => {
+  try {
+    const meetingId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
+    if (!meetingId || meetingId.length > 64) {
+      return res.status(400).json({ success: false, message: 'Invalid meeting ID' });
+    }
+
+    const access = await verifyMeetingAccess(meetingId, req.user._id);
+    if (!access.allowed) {
+      return res.status(access.status).json({ success: false, message: access.message });
+    }
+
+    if (!req.file || !req.file.buffer || req.file.buffer.length < 200) {
+      return res.status(400).json({ success: false, message: 'Audio recording is empty or missing.' });
+    }
+
+    const groqKey = (process.env.GROQ_API_KEY || '').trim();
+    const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
+
+    if (!groqKey && !geminiKey) {
+      return res.status(503).json({
+        success: false,
+        needsKey: true,
+        message:
+          'Voice transcription AI key not configured yet. Add free GEMINI_API_KEY (aistudio.google.com) or GROQ_API_KEY (console.groq.com) in backend/.env (or Render Environment) and restart.',
+      });
+    }
+
+    // Priority 1: Groq Whisper (fastest & super accurate for Hinglish) + Gemini/Groq summary
+    if (groqKey) {
+      try {
+        const transcript = await transcribeWithGroq({
+          apiKey: groqKey,
+          buffer: req.file.buffer,
+          mimeType: req.file.mimetype,
+          fileName: req.file.originalname || 'recording.webm',
+        });
+
+        if (!transcript) {
+          return res.json({
+            success: true,
+            source: 'groq',
+            transcript: '',
+            summary: 'No clear speech was detected in that recording.',
+          });
+        }
+
+        let summary = '';
+        let source = 'groq';
+        if (geminiKey) {
+          try {
+            const gRes = await callGeminiVision({
+              apiKey: geminiKey,
+              promptText: `Summarize this meeting transcript (may mix English/Hindi/Hinglish) into crisp plain-text bullets under 160 words (Quick Summary, Key Points, Decisions, Action Items):\n\n${transcript.slice(0, 14000)}`,
+              imageDataUrl: '',
+            });
+            summary = gRes.text;
+            source = 'groq+gemini';
+          } catch {}
+        }
+        if (!summary) {
+          try {
+            summary = await summarizeTextWithGroq({ apiKey: groqKey, transcriptText: transcript });
+          } catch {
+            summary = transcript.slice(0, 600);
+          }
+        }
+
+        // Persist recorded voice transcript snippet to Meeting record
+        if (mongoose.connection.readyState === 1) {
+          Meeting.updateOne(
+            { meetingId },
+            {
+              $push: {
+                transcript: {
+                  speaker: 'Voice Recording',
+                  text: transcript.slice(0, 500),
+                  timestamp: new Date(),
+                },
+              },
+            }
+          ).catch(() => {});
+        }
+
+        return res.json({
+          success: true,
+          source,
+          transcript,
+          summary,
+        });
+      } catch (groqErr) {
+        console.warn('Groq audio transcription fallback to Gemini:', groqErr?.message);
+        if (!geminiKey) {
+          return res.status(502).json({ success: false, message: 'Voice transcription failed. Please try a shorter clip.' });
+        }
+      }
+    }
+
+    // Priority 2: Gemini 2.5 Flash native audio (single API key for both transcription + summary!)
+    const gOut = await transcribeAndSummarizeWithGemini({
+      apiKey: geminiKey,
+      buffer: req.file.buffer,
+      mimeType: req.file.mimetype,
+    });
+
+    if (mongoose.connection.readyState === 1 && gOut.transcript) {
+      Meeting.updateOne(
+        { meetingId },
+        {
+          $push: {
+            transcript: {
+              speaker: 'Voice Recording',
+              text: gOut.transcript.slice(0, 500),
+              timestamp: new Date(),
+            },
+          },
+        }
+      ).catch(() => {});
+    }
+
+    return res.json({
+      success: true,
+      source: 'gemini',
+      model: gOut.model,
+      transcript: gOut.transcript,
+      summary: gOut.summary,
+    });
+  } catch (error) {
+    console.error('Audio transcribe/summarize error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to transcribe and summarize audio recording.' });
+  }
+};
+
+module.exports = { generateMeetingNotes, transcribeAndSummarizeAudio };

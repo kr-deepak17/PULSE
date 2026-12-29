@@ -13,7 +13,7 @@ import {
   Mic, MicOff, Video, VideoOff, Monitor, X, Share2, Clipboard, 
   MessageSquare, Users, BarChart2, Smile, ArrowLeft, ShieldAlert,
   Download, Upload, Play, Pause, Sparkles, SmilePlus, HelpCircle,
-  Copy, Check, UserPlus, Disc, Sun, Moon, Pin, PinOff
+  Copy, Check, UserPlus, Disc, Sun, Moon, Pin, PinOff, Zap, RefreshCw, Radio, FileText
 } from 'lucide-react';
 
 const MeetingRoom = () => {
@@ -169,6 +169,32 @@ const MeetingRoom = () => {
   const [aiNotesCopied, setAiNotesCopied] = useState(false);
   const [showAiNotesModal, setShowAiNotesModal] = useState(false);
   const [generatingNotes, setGeneratingNotes] = useState(false);
+  // Late-Joiner "Catch Me Up" states
+  const [showCatchUpModal, setShowCatchUpModal] = useState(false);
+  const [catchUpLoading, setCatchUpLoading] = useState(false);
+  const [catchUpData, setCatchUpData] = useState(null);
+  const [catchUpCopied, setCatchUpCopied] = useState(false);
+  const [showLateJoinerBanner, setShowLateJoinerBanner] = useState(false);
+  const [lateJoinerMins, setLateJoinerMins] = useState(0);
+  const lateJoinerCheckedRef = useRef(false);
+  const [showCatchUpTranscript, setShowCatchUpTranscript] = useState(false);
+  // Shared live voice-to-text transcript (from Web Speech API across all participants)
+  const [sharedTranscript, setSharedTranscript] = useState([]);
+  const sharedTranscriptRef = useRef([]);
+  const speechRecRef = useRef(null);
+  const speechWantedRef = useRef(false);
+  // Audio Recording -> AI Transcribe + Summarize (Option 2 in bottom dock)
+  const [isAudioRecapping, setIsAudioRecapping] = useState(false);
+  const [audioRecapDuration, setAudioRecapDuration] = useState(0);
+  const [audioRecapLoading, setAudioRecapLoading] = useState(false);
+  const [audioRecapResult, setAudioRecapResult] = useState(null);
+  const [showAudioRecapModal, setShowAudioRecapModal] = useState(false);
+  const [audioRecapCopied, setAudioRecapCopied] = useState(false);
+  const [audioRecapTab, setAudioRecapTab] = useState('summary'); // 'summary' | 'transcript'
+  const audioRecapRecorderRef = useRef(null);
+  const audioRecapChunksRef = useRef([]);
+  const audioRecapCtxRef = useRef(null);
+  const audioRecapTimerRef = useRef(null);
   const [liveCaptions, setLiveCaptions] = useState([]);
   const [captionsActive, setCaptionsActive] = useState(false);
 
@@ -272,6 +298,16 @@ const MeetingRoom = () => {
   useEffect(() => {
     if (!inWaitingRoom && meeting) {
       fetchFiles();
+      // Show smart "Catch Me Up" banner once for late joiners when meeting started >= 2 min ago
+      if (!lateJoinerCheckedRef.current) {
+        lateJoinerCheckedRef.current = true;
+        const startMs = new Date(meeting.startTime || meeting.createdAt || Date.now()).getTime();
+        const minsAgo = Math.floor((Date.now() - startMs) / 60000);
+        if (minsAgo >= 2) {
+          setLateJoinerMins(minsAgo);
+          setShowLateJoinerBanner(true);
+        }
+      }
     }
   }, [inWaitingRoom, meeting]);
 
@@ -441,6 +477,22 @@ const MeetingRoom = () => {
     }
     if (audioContextRef.current && audioContextRef.current.state !== 'closed') {
       audioContextRef.current.close();
+    }
+    if (audioRecapTimerRef.current) {
+      clearInterval(audioRecapTimerRef.current);
+      audioRecapTimerRef.current = null;
+    }
+    if (audioRecapRecorderRef.current && audioRecapRecorderRef.current.state !== 'inactive') {
+      try { audioRecapRecorderRef.current.stop(); } catch {}
+    }
+    if (audioRecapCtxRef.current && audioRecapCtxRef.current.state !== 'closed') {
+      try { audioRecapCtxRef.current.close(); } catch {}
+      audioRecapCtxRef.current = null;
+    }
+    if (speechRecRef.current) {
+      speechWantedRef.current = false;
+      try { speechRecRef.current.stop(); } catch {}
+      speechRecRef.current = null;
     }
     Object.keys(peerConnections.current).forEach((id) => {
       peerConnections.current[id].close();
@@ -627,11 +679,28 @@ const MeetingRoom = () => {
       setPinnedSocketId((prev) => (prev === socketId ? null : prev));
     });
 
-    // Sync Hand raises
+    // Sync hand raises
     socket.on('hand-raised-status', ({ socketId, isRaised }) => {
       setPeers((prev) =>
         prev.map((p) => (p.socketId === socketId ? { ...p, isRaised } : p))
       );
+    });
+
+    // Shared live voice transcript sync
+    socket.on('transcript-sync', (list) => {
+      if (Array.isArray(list)) {
+        sharedTranscriptRef.current = list;
+        setSharedTranscript(list);
+      }
+    });
+
+    socket.on('transcript-updated', (entry) => {
+      if (!entry || !entry.text) return;
+      setSharedTranscript((prev) => {
+        const next = [...prev, entry].slice(-300);
+        sharedTranscriptRef.current = next;
+        return next;
+      });
     });
 
     // Sync mute status
@@ -712,6 +781,7 @@ const MeetingRoom = () => {
 
     socket.on('kick-command', () => {
       alert('You have been removed from this meeting by the host.');
+      closeAllConnections();
       navigate('/dashboard');
     });
 
@@ -730,6 +800,8 @@ const MeetingRoom = () => {
       socket.off('webrtc-candidate');
       socket.off('user-left');
       socket.off('hand-raised-status');
+      socket.off('transcript-sync');
+      socket.off('transcript-updated');
       socket.off('mute-status-changed');
       socket.off('emoji-received');
       socket.off('file-received');
@@ -1608,13 +1680,6 @@ const MeetingRoom = () => {
     }
   };
 
-  // Host Action: Kick attendee
-  const handleHostKick = (targetSocketId) => {
-    if (socket) {
-      socket.emit('remove-participant', { targetSocketId });
-    }
-  };
-
   // Authenticated file download (sends Bearer token & saves exact original filename)
   const handleDownloadFile = async (file) => {
     try {
@@ -1630,6 +1695,14 @@ const MeetingRoom = () => {
       window.URL.revokeObjectURL(blobUrl);
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to download file.');
+    }
+  };
+
+  // Host Action: Immediately kick attendee out of the live call (can still request to rejoin)
+  const handleHostKick = (targetSocketId, fullName) => {
+    if (!window.confirm(`Kick ${fullName} out of this meeting right now? They can request to rejoin later.`)) return;
+    if (socket) {
+      socket.emit('remove-participant', { targetSocketId });
     }
   };
 
@@ -1842,6 +1915,292 @@ const MeetingRoom = () => {
     setTimeout(() => setAiNotesCopied(false), 2000);
   };
 
+  // Automatic Live Voice-to-Text engine (runs whenever mic is ON in Chrome/Edge/supported browsers)
+  useEffect(() => {
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRec || !socket || inWaitingRoom || micMuted) {
+      speechWantedRef.current = false;
+      if (speechRecRef.current) {
+        try { speechRecRef.current.stop(); } catch {}
+        speechRecRef.current = null;
+      }
+      return;
+    }
+
+    speechWantedRef.current = true;
+    const rec = new SpeechRec();
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.lang = 'en-IN'; // Understands Indian English + Hinglish naturally
+
+    rec.onresult = (event) => {
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const result = event.results[i];
+        if (result.isFinal && result[0]?.transcript) {
+          const phrase = result[0].transcript.trim();
+          if (phrase.length >= 2 && socket.connected) {
+            socket.emit('transcript-entry', { text: phrase });
+          }
+        }
+      }
+    };
+
+    rec.onerror = (err) => {
+      if (err?.error === 'not-allowed' || err?.error === 'service-not-allowed') {
+        speechWantedRef.current = false;
+      }
+    };
+
+    rec.onend = () => {
+      if (speechWantedRef.current && !micMutedRef.current) {
+        setTimeout(() => {
+          if (speechWantedRef.current && !micMutedRef.current) {
+            try { rec.start(); } catch {}
+          }
+        }, 400);
+      }
+    };
+
+    try {
+      rec.start();
+      speechRecRef.current = rec;
+    } catch {}
+
+    return () => {
+      speechWantedRef.current = false;
+      try { rec.stop(); } catch {}
+      speechRecRef.current = null;
+    };
+  }, [socket, inWaitingRoom, micMuted]);
+
+  // One-Click "Catch Me Up" AI briefing for late joiners (or meeting-end summary)
+  const handleCatchMeUp = async () => {
+    setShowLateJoinerBanner(false);
+    setShowEndModal(false);
+    setShowCatchUpTranscript(false);
+    setShowCatchUpModal(true);
+    setCatchUpLoading(true);
+    setCatchUpCopied(false);
+
+    try {
+      const participantNames = [
+        user?.fullName,
+        ...peers.map((p) => p?.user?.fullName),
+      ].filter(Boolean);
+
+      const res = await axios.post(`/api/meetings/${meetingId}/ai-notes`, {
+        mode: 'catchup',
+        captions: liveCaptions,
+        transcript: sharedTranscriptRef.current || [],
+        polls: latestPollsRef.current || [],
+        participants: participantNames,
+      });
+
+      if (res.data?.success) {
+        setCatchUpData({
+          source: res.data.source,
+          notes: res.data.notes,
+          transcript: Array.isArray(res.data.transcript) ? res.data.transcript : [],
+          stats: res.data.stats || {},
+          sections: res.data.sections || {},
+        });
+      } else {
+        setCatchUpData({ source: 'local', notes: 'Could not load briefing. Try again.', transcript: [], stats: {}, sections: {} });
+      }
+    } catch (err) {
+      setCatchUpData({
+        source: 'local',
+        notes: err.response?.data?.message || 'Could not generate Catch Me Up right now.',
+        transcript: [],
+        stats: {},
+        sections: {},
+      });
+    } finally {
+      setCatchUpLoading(false);
+    }
+  };
+
+  const handleCopyCatchUp = () => {
+    if (!catchUpData?.notes) return;
+    navigator.clipboard.writeText(catchUpData.notes);
+    setCatchUpCopied(true);
+    setTimeout(() => setCatchUpCopied(false), 2000);
+  };
+
+  const handleDownloadCatchUp = () => {
+    if (!catchUpData?.notes) return;
+    const parts = [catchUpData.notes];
+    if (Array.isArray(catchUpData.transcript) && catchUpData.transcript.length > 0) {
+      parts.push('\n\n--- Full Voice Transcript ---\n' + catchUpData.transcript.join('\n'));
+    }
+    const blob = new Blob([parts.join('')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PULSE-summary-${meetingId}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  // Option 2: Record call audio (local mic + remote peers mixed) -> AI Transcribe & Summarize
+  const stopAudioRecap = () => {
+    if (audioRecapTimerRef.current) {
+      clearInterval(audioRecapTimerRef.current);
+      audioRecapTimerRef.current = null;
+    }
+    if (audioRecapRecorderRef.current && audioRecapRecorderRef.current.state !== 'inactive') {
+      try { audioRecapRecorderRef.current.stop(); } catch {}
+    }
+    setIsAudioRecapping(false);
+  };
+
+  const startAudioRecap = async () => {
+    try {
+      const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      const dest = audioCtx.createMediaStreamDestination();
+      let sourceCount = 0;
+
+      // Include local mic if live (or grab a temporary mic stream if user joined muted/no track)
+      let tempMicStream = null;
+      const localAudio = localStreamRef.current?.getAudioTracks?.().find((t) => t.readyState === 'live');
+      if (localAudio) {
+        const src = audioCtx.createMediaStreamSource(new MediaStream([localAudio]));
+        src.connect(dest);
+        sourceCount++;
+      } else {
+        try {
+          tempMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          const tTrack = tempMicStream.getAudioTracks()[0];
+          if (tTrack) {
+            const src = audioCtx.createMediaStreamSource(new MediaStream([tTrack]));
+            src.connect(dest);
+            sourceCount++;
+          }
+        } catch {}
+      }
+
+      // Mix all remote participants' live audio tracks
+      Object.values(remoteStreamsRef.current || {}).forEach((stream) => {
+        const rTracks = stream?.getAudioTracks?.().filter((t) => t.readyState === 'live') || [];
+        if (rTracks.length > 0) {
+          try {
+            const rSrc = audioCtx.createMediaStreamSource(new MediaStream([rTracks[0]]));
+            rSrc.connect(dest);
+            sourceCount++;
+          } catch {}
+        }
+      });
+
+      if (sourceCount === 0) {
+        try { audioCtx.close(); } catch {}
+        alert('No audio source available. Please allow microphone permission to record voice summary.');
+        return;
+      }
+
+      audioRecapCtxRef.current = audioCtx;
+      audioRecapChunksRef.current = [];
+
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+        ? 'audio/webm'
+        : '';
+      const recorder = mimeType ? new MediaRecorder(dest.stream, { mimeType }) : new MediaRecorder(dest.stream);
+      audioRecapRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          audioRecapChunksRef.current.push(ev.data);
+        }
+      };
+
+      recorder.onstop = async () => {
+        if (tempMicStream) {
+          tempMicStream.getTracks().forEach((t) => t.stop());
+        }
+        if (audioRecapCtxRef.current && audioRecapCtxRef.current.state !== 'closed') {
+          try { audioRecapCtxRef.current.close(); } catch {}
+          audioRecapCtxRef.current = null;
+        }
+        const blob = new Blob(audioRecapChunksRef.current, { type: mimeType || 'audio/webm' });
+        audioRecapChunksRef.current = [];
+        if (blob.size < 400) return;
+
+        setShowAudioRecapModal(true);
+        setAudioRecapLoading(true);
+        setAudioRecapTab('summary');
+        setAudioRecapCopied(false);
+
+        try {
+          const fd = new FormData();
+          fd.append('audio', blob, `pulse-voice-${Date.now()}.webm`);
+          const res = await axios.post(`/api/meetings/${meetingId}/transcribe-summarize`, fd, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 60000,
+          });
+          if (res.data?.success) {
+            setAudioRecapResult({
+              ok: true,
+              source: res.data.source,
+              transcript: res.data.transcript || '',
+              summary: res.data.summary || '',
+            });
+          } else {
+            setAudioRecapResult({
+              ok: false,
+              summary: res.data?.message || 'Could not transcribe recording.',
+              transcript: '',
+            });
+          }
+        } catch (err) {
+          setAudioRecapResult({
+            ok: false,
+            needsKey: Boolean(err.response?.data?.needsKey),
+            summary: err.response?.data?.message || 'Failed to transcribe and summarize audio.',
+            transcript: '',
+          });
+        } finally {
+          setAudioRecapLoading(false);
+        }
+      };
+
+      recorder.start(1000);
+      setIsAudioRecapping(true);
+      setAudioRecapDuration(0);
+      audioRecapTimerRef.current = setInterval(() => {
+        setAudioRecapDuration((prev) => prev + 1);
+      }, 1000);
+    } catch (err) {
+      console.error('Failed to start voice summary recording:', err);
+      alert('Could not start voice recording. Please allow microphone access.');
+    }
+  };
+
+  const handleCopyAudioRecap = () => {
+    const content = audioRecapTab === 'transcript' ? audioRecapResult?.transcript : audioRecapResult?.summary;
+    if (!content) return;
+    navigator.clipboard.writeText(content);
+    setAudioRecapCopied(true);
+    setTimeout(() => setAudioRecapCopied(false), 2000);
+  };
+
+  const handleDownloadAudioRecap = () => {
+    if (!audioRecapResult) return;
+    const text = `PULSE Voice Summary (${meetingId})\n\n${audioRecapResult.summary || ''}\n\n--- Full Transcript ---\n${audioRecapResult.transcript || '(empty)'}`;
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `PULSE-voice-recap-${meetingId}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const handleDownloadAiNotes = () => {
     if (!aiNotes) return;
     const blob = new Blob([aiNotes], { type: 'text/plain;charset=utf-8' });
@@ -2032,6 +2391,16 @@ const MeetingRoom = () => {
             title={isDark ? 'Switch to Day' : 'Switch to Night'}
           >
             {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCatchMeUp}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 hover:bg-amber-400 text-amber-700 dark:text-amber-300 hover:text-slate-950 dark:hover:text-slate-950 transition font-mono text-[10px] uppercase tracking-[0.14em] font-bold"
+            title="AI Catch Me Up — quick recap of what happened so far"
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Catch Up</span>
           </button>
 
           <button
@@ -2470,6 +2839,38 @@ const MeetingRoom = () => {
             </div>
           )}
 
+          {/* Late Joiner Floating Catch-Me-Up Prompt */}
+          {showLateJoinerBanner && !showCatchUpModal && (
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92%] rounded-2xl bg-white/95 dark:bg-[#090d1a]/95 border border-amber-400/50 shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur-xl px-4 py-3 flex items-center gap-3 animate-fade-in">
+              <div className="w-8 h-8 rounded-lg border border-amber-400/40 bg-amber-400/15 flex items-center justify-center shrink-0">
+                <Zap className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] font-bold text-amber-600 dark:text-amber-400 truncate">
+                  Joined late · {lateJoinerMins}m in
+                </p>
+                <p className="text-xs text-[#1a1932] dark:text-slate-200 truncate mt-0.5">
+                  Want an instant AI recap of what you missed?
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCatchMeUp}
+                className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono text-[10px] uppercase tracking-wider font-bold transition shrink-0"
+              >
+                Catch Me Up
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowLateJoinerBanner(false)}
+                className="text-[#5e6284] dark:text-slate-500 hover:text-[#1a1932] dark:hover:text-white transition shrink-0"
+                title="Dismiss"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Poll Created Toast Notification */}
           {pollToast && (
             <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92%] rounded-2xl bg-white/95 dark:bg-[#090d1a]/95 border border-[#3d3969]/30 dark:border-amber-400/50 shadow-[0_24px_80px_rgba(0,0,0,0.35)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.7)] backdrop-blur-xl px-4 py-3 flex items-center gap-3 animate-fade-in">
@@ -2525,6 +2926,7 @@ const MeetingRoom = () => {
                 pinnedSocketId={pinnedSocketId}
                 onTogglePin={togglePin}
                 onMuteParticipant={handleHostMute}
+                onKickParticipant={handleHostKick}
                 onRestrictParticipant={handleHostRestrict}
                 onBlockParticipant={handleHostBlock}
                 onUnblockParticipant={handleHostUnblock}
@@ -2586,6 +2988,215 @@ const MeetingRoom = () => {
           </div>
         )}
       </div>
+
+      {/* Catch Me Up Modal (Late Joiner Mode) */}
+      {showCatchUpModal && (
+        <div className="fixed inset-0 bg-[#050811]/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
+          <div className="max-w-lg w-full rounded-2xl bg-[#090d1a] border border-amber-400/35 p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4 text-white">
+            <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-mono text-xs font-bold tracking-[0.18em] text-white uppercase flex items-center gap-2">
+                  <Zap className="w-4 h-4 text-amber-400" />
+                  Catch Me Up
+                </h3>
+                {catchUpData?.source && (
+                  <span
+                    className={`px-2 py-0.5 rounded font-mono text-[9px] uppercase tracking-wider font-bold border ${
+                      catchUpData.source === 'gemini'
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                    }`}
+                  >
+                    {catchUpData.source === 'gemini' ? 'Gemini AI' : 'Smart Recap'}
+                  </span>
+                )}
+                {typeof catchUpData?.stats?.startedMinsAgo === 'number' && (
+                  <span className="px-2 py-0.5 rounded font-mono text-[9px] uppercase tracking-wider bg-white/[0.06] border border-white/10 text-slate-300">
+                    {catchUpData.stats.startedMinsAgo > 0 ? `${catchUpData.stats.startedMinsAgo}m elapsed` : 'Just started'}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowCatchUpModal(false)}
+                className="p-1.5 rounded-lg border border-white/10 hover:border-amber-400/50 text-slate-400 hover:text-white transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {catchUpLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+                <Zap className="w-7 h-7 text-amber-400 animate-pulse" />
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em]">Catching you up on the meeting...</p>
+              </div>
+            ) : (
+              <>
+                {catchUpData?.stats && (
+                  <div className="grid grid-cols-5 gap-2 text-center">
+                    <div className="rounded-xl bg-white/[0.04] border border-amber-400/25 py-2">
+                      <p className="text-sm font-bold text-amber-300">{catchUpData.stats.voiceCount ?? 0}</p>
+                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">Voice</p>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] py-2">
+                      <p className="text-sm font-bold text-white">{catchUpData.stats.messageCount ?? 0}</p>
+                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">Chat</p>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] py-2">
+                      <p className="text-sm font-bold text-white">{catchUpData.stats.pollCount ?? 0}</p>
+                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">Polls</p>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] py-2">
+                      <p className="text-sm font-bold text-white">{catchUpData.stats.fileCount ?? 0}</p>
+                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">Files</p>
+                    </div>
+                    <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] py-2">
+                      <p className="text-sm font-bold text-white">{catchUpData.stats.participantCount ?? peers.length + 1}</p>
+                      <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">In Call</p>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex-1 overflow-y-auto rounded-xl bg-[#050811] border border-white/[0.08] p-4 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap font-sans">
+                  {showCatchUpTranscript
+                    ? (catchUpData?.transcript?.length > 0
+                        ? catchUpData.transcript.join('\n')
+                        : 'No spoken transcript captured yet. Unmute your mic in Chrome/Edge to capture speech automatically!')
+                    : (catchUpData?.notes || 'Nothing to summarize yet.')}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setShowCatchUpTranscript((v) => !v)}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-amber-400/50 text-slate-200 hover:text-amber-300 font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    {showCatchUpTranscript ? 'Show Summary' : `Transcript (${catchUpData?.transcript?.length ?? 0})`}
+                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCatchMeUp}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-amber-400/50 text-slate-200 hover:text-amber-300 font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                      title="Refresh recap"
+                    >
+                      <RefreshCw className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDownloadCatchUp}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-amber-400/50 text-slate-200 hover:text-amber-300 font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                      title="Download summary + transcript"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyCatchUp}
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                    >
+                      {catchUpCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {catchUpCopied ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Audio Recording -> AI Transcribe & Summarize Modal */}
+      {showAudioRecapModal && (
+        <div className="fixed inset-0 bg-[#050811]/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
+          <div className="max-w-lg w-full rounded-2xl bg-[#090d1a] border border-indigo-400/40 p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4 text-white">
+            <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h3 className="font-mono text-xs font-bold tracking-[0.18em] text-white uppercase flex items-center gap-2">
+                  <Radio className="w-4 h-4 text-indigo-400" />
+                  Voice AI Recap
+                </h3>
+                {audioRecapResult?.source && (
+                  <span className="px-2 py-0.5 rounded font-mono text-[9px] uppercase tracking-wider font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
+                    {audioRecapResult.source}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAudioRecapModal(false)}
+                className="p-1.5 rounded-lg border border-white/10 hover:border-indigo-400/50 text-slate-400 hover:text-white transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {audioRecapLoading ? (
+              <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
+                <Radio className="w-8 h-8 text-indigo-400 animate-pulse" />
+                <p className="font-mono text-[11px] uppercase tracking-[0.16em]">Transcribing &amp; summarizing voice...</p>
+              </div>
+            ) : (
+              <>
+                {audioRecapResult?.ok && (
+                  <div className="flex gap-2 font-mono text-[10px] uppercase tracking-wider font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setAudioRecapTab('summary')}
+                      className={`px-3 py-1.5 rounded-lg border transition ${
+                        audioRecapTab === 'summary'
+                          ? 'bg-indigo-500 border-indigo-400 text-white'
+                          : 'border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      AI Summary
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAudioRecapTab('transcript')}
+                      className={`px-3 py-1.5 rounded-lg border transition ${
+                        audioRecapTab === 'transcript'
+                          ? 'bg-indigo-500 border-indigo-400 text-white'
+                          : 'border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      Full Transcript
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex-1 overflow-y-auto rounded-xl bg-[#050811] border border-white/[0.08] p-4 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap font-sans">
+                  {audioRecapTab === 'transcript'
+                    ? (audioRecapResult?.transcript || 'No transcript text returned.')
+                    : (audioRecapResult?.summary || 'No summary returned.')}
+                </div>
+
+                {audioRecapResult?.ok && (
+                  <div className="flex items-center justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleDownloadAudioRecap}
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-indigo-400/50 text-slate-200 hover:text-indigo-300 font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Download
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyAudioRecap}
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                    >
+                      {audioRecapCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      {audioRecapCopied ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* AI Notes Drawer panel overlay */}
       {showAiNotesModal && (
@@ -2717,6 +3328,20 @@ const MeetingRoom = () => {
                 aria-label="New poll created"
               />
             )}
+          </button>
+
+          <button
+            type="button"
+            onClick={isAudioRecapping ? stopAudioRecap : startAudioRecap}
+            className={`px-3 py-2 transition flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider font-bold ${
+              isAudioRecapping
+                ? 'bg-rose-600 text-white animate-pulse'
+                : 'text-[#5e6284] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+            }`}
+            title={isAudioRecapping ? 'Stop Voice Recording & Generate AI Summary' : 'Record Voice & Summarize with AI'}
+          >
+            <Radio className="w-4 h-4" />
+            <span className="hidden xl:inline">{isAudioRecapping ? `AI ${formatTimer(audioRecapDuration)}` : 'Voice AI'}</span>
           </button>
 
           <button
@@ -3001,6 +3626,15 @@ const MeetingRoom = () => {
             </div>
 
             <div className="flex flex-col gap-2 pt-1 font-mono text-[11px] uppercase tracking-[0.14em] font-bold">
+              <button
+                type="button"
+                onClick={handleCatchMeUp}
+                className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 transition flex items-center justify-center gap-2"
+              >
+                <Zap className="w-4 h-4" />
+                Get Voice + Chat Summary First
+              </button>
+
               <button
                 onClick={handleEndMeetingForAll}
                 className="w-full py-3 rounded-xl bg-red-600 hover:bg-red-500 text-white transition flex items-center justify-center gap-2"

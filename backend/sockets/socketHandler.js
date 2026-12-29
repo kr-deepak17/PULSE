@@ -29,6 +29,9 @@ module.exports = (io) => {
   // Store whiteboard stroke history + per-user undo snapshots in memory per meeting
   const whiteboardState = {};
 
+  // Store live spoken voice transcripts in memory per meeting (also persisted in MongoDB)
+  const transcriptLogs = {};
+
   // Auto-end timers for empty rooms (ends meeting after 1 minute with no participants)
   const emptyRoomTimers = {};
   const EMPTY_ROOM_END_MS = 60 * 1000;
@@ -149,6 +152,7 @@ module.exports = (io) => {
       delete activePolls[meetingId];
       delete waitingRooms[meetingId];
       delete whiteboardState[meetingId];
+      delete transcriptLogs[meetingId];
     }, EMPTY_ROOM_END_MS);
   };
 
@@ -276,6 +280,23 @@ module.exports = (io) => {
       }
 
       socket.emit('board-sync', serializeBoardState(getBoardState(meetingId)));
+
+      // Sync shared voice transcript (from memory or MongoDB after server restart)
+      if (!transcriptLogs[meetingId] && mongoose.connection.readyState === 1) {
+        try {
+          const meetingDb = await Meeting.findOne({ meetingId }).select('transcript');
+          if (meetingDb && Array.isArray(meetingDb.transcript) && meetingDb.transcript.length > 0) {
+            transcriptLogs[meetingId] = meetingDb.transcript.slice(-300).map((t) => ({
+              speaker: String(t.speaker || 'Participant').slice(0, 80),
+              text: String(t.text || '').slice(0, 500),
+              timestamp: t.timestamp || new Date().toISOString(),
+            }));
+          }
+        } catch (err) {
+          console.error('Error loading transcript on join-room:', err);
+        }
+      }
+      socket.emit('transcript-sync', transcriptLogs[meetingId] || []);
 
       // Sync waiting room requests if joining user is the host
       try {
@@ -617,6 +638,36 @@ module.exports = (io) => {
       });
     });
 
+    // Live Voice-to-Text transcript entry (room-verified, server-pinned speaker)
+    socket.on('transcript-entry', async ({ text } = {}) => {
+      if (!isSocketJoined(socket)) return;
+      const cleanText = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
+      if (cleanText.length < 2) return;
+      const roomId = socket.meetingId;
+      const entry = {
+        speaker: String(authUser.fullName || 'Participant').slice(0, 80),
+        text: cleanText,
+        timestamp: new Date().toISOString(),
+      };
+      if (!transcriptLogs[roomId]) transcriptLogs[roomId] = [];
+      transcriptLogs[roomId].push(entry);
+      if (transcriptLogs[roomId].length > 300) {
+        transcriptLogs[roomId].shift();
+      }
+      io.to(roomId).emit('transcript-updated', entry);
+
+      if (mongoose.connection.readyState === 1) {
+        try {
+          await Meeting.updateOne(
+            { meetingId: roomId },
+            { $push: { transcript: { $each: [entry], $slice: -300 } } }
+          );
+        } catch (err) {
+          console.error('Error persisting transcript entry:', err);
+        }
+      }
+    });
+
     // Emoji reactions
     socket.on('send-emoji', (emoji) => {
       if (!isSocketJoined(socket) || typeof emoji !== 'string') return;
@@ -911,7 +962,23 @@ module.exports = (io) => {
       if (!isSocketJoined(socket) || !isSocketInRoom(targetSocketId, socket.meetingId)) return;
       const hostAllowed = await isMeetingHost(socket.meetingId, authUserId);
       if (!hostAllowed) return;
+      const targetSocket = io.sockets.sockets.get(targetSocketId);
+      if (targetSocket && targetSocket.authUser && String(targetSocket.authUser._id) === authUserId) return;
+      const roomId = socket.meetingId;
       io.to(targetSocketId).emit('kick-command');
+      // Force-eject server-side too so a modified client cannot remain in the room
+      if (targetSocket) {
+        setTimeout(() => {
+          if (targetSocket.meetingId === roomId) {
+            targetSocket.leave(roomId);
+            targetSocket.meetingId = null;
+            socket.to(roomId).emit('user-left', {
+              socketId: targetSocketId,
+              user: toPublicUser(targetSocket.authUser),
+            });
+          }
+        }, 150);
+      }
     });
 
     // End meeting for everyone handler (strictly host-only)
@@ -934,6 +1001,7 @@ module.exports = (io) => {
       delete activePolls[meetingId];
       delete waitingRooms[meetingId];
       delete whiteboardState[meetingId];
+      delete transcriptLogs[meetingId];
     });
 
     socket.on('leave-room', () => {
