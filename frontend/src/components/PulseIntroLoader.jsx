@@ -161,13 +161,13 @@ const PulseIntroLoader = ({ onComplete }) => {
       const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, radiusNow * 1.65);
       const glowFade = Math.max(0, 1 - pMorph * 0.9);
       if (isDark) {
-        glow.addColorStop(0, `rgba(251, 191, 36, ${0.18 * glowFade})`);
-        glow.addColorStop(0.45, `rgba(56, 189, 248, ${0.14 * glowFade})`);
-        glow.addColorStop(1, 'rgba(6, 11, 24, 0)');
+        glow.addColorStop(0, `rgba(98, 93, 245, ${0.28 * glowFade})`);
+        glow.addColorStop(0.45, `rgba(215, 212, 251, ${0.14 * glowFade})`);
+        glow.addColorStop(1, 'rgba(21, 13, 41, 0)');
       } else {
-        glow.addColorStop(0, `rgba(99, 102, 241, ${0.24 * glowFade})`);
-        glow.addColorStop(0.5, `rgba(255, 255, 255, ${0.22 * glowFade})`);
-        glow.addColorStop(1, 'rgba(223, 229, 245, 0)');
+        glow.addColorStop(0, `rgba(98, 93, 245, ${0.20 * glowFade})`);
+        glow.addColorStop(0.5, `rgba(215, 212, 251, ${0.24 * glowFade})`);
+        glow.addColorStop(1, 'rgba(239, 240, 255, 0)');
       }
       ctx.fillStyle = glow;
       ctx.beginPath();
@@ -176,12 +176,12 @@ const PulseIntroLoader = ({ onComplete }) => {
 
       // Subtle spherical rim halo that mimics InteractiveGlobe as morph lands
       if (pMorph > 0.1) {
-        const rimAlpha = Math.sin(pMorph * Math.PI) * 0.35;
+        const rimAlpha = Math.sin(pMorph * Math.PI) * 0.4;
         ctx.beginPath();
         ctx.arc(cx, cy, radiusNow, 0, Math.PI * 2);
         ctx.strokeStyle = isDark
-          ? `rgba(125, 211, 252, ${rimAlpha})`
-          : `rgba(255, 255, 255, ${rimAlpha * 1.2})`;
+          ? `rgba(165, 161, 255, ${rimAlpha})`
+          : `rgba(98, 93, 245, ${rimAlpha})`;
         ctx.lineWidth = 1.4;
         ctx.stroke();
       }
@@ -209,11 +209,11 @@ const PulseIntroLoader = ({ onComplete }) => {
 
         ctx.fillStyle = isDark
           ? pt.hue === 'amber'
-            ? `rgba(251, 191, 36, ${alpha})`
-            : `rgba(147, 213, 255, ${alpha})`
+            ? `rgba(165, 161, 255, ${alpha})`
+            : `rgba(255, 255, 255, ${alpha * 0.85})`
           : pt.hue === 'amber'
-          ? `rgba(61, 57, 105, ${alpha})`
-          : `rgba(255, 255, 255, ${alpha})`;
+          ? `rgba(98, 93, 245, ${alpha})`
+          : `rgba(43, 28, 80, ${alpha * 0.65})`;
 
         const s = pt.size * persp * (1 + morphEase * 0.15);
         ctx.fillRect(sx - s * 0.5, sy - s * 0.5, s * 1.3, s * 1.3);
@@ -256,13 +256,13 @@ const PulseIntroLoader = ({ onComplete }) => {
           const ringAlpha = (0.55 * assemble + 0.15) * ringFade;
           ctx.strokeStyle = isDark
             ? ring.color === 'amber'
-              ? `rgba(251, 191, 36, ${ringAlpha})`
+              ? `rgba(98, 93, 245, ${ringAlpha})`
               : ring.color === 'cyan'
-              ? `rgba(125, 211, 252, ${ringAlpha * 0.85})`
-              : `rgba(139, 92, 246, ${ringAlpha * 0.7})`
+              ? `rgba(215, 212, 251, ${ringAlpha * 0.75})`
+              : `rgba(165, 161, 255, ${ringAlpha * 0.6})`
             : ring.color === 'amber'
-            ? `rgba(61, 57, 105, ${ringAlpha * 0.75})`
-            : `rgba(255, 255, 255, ${ringAlpha * 0.9})`;
+            ? `rgba(98, 93, 245, ${ringAlpha * 0.85})`
+            : `rgba(43, 28, 80, ${ringAlpha * 0.35})`;
           ctx.lineWidth = ring.color === 'amber' ? 1.8 : 1.1;
           ctx.stroke();
         }
@@ -295,11 +295,11 @@ const PulseIntroLoader = ({ onComplete }) => {
       : 'MEETING ROOM READY';
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center pointer-events-none">
+    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center pointer-events-none overflow-hidden">
       {/* Backdrop layer fades independently so the flying particle sphere glides cleanly over the homepage */}
       <div
         ref={bgRef}
-        className={`absolute inset-0 ${isDark ? 'bg-[#060b18]' : 'bg-[#7181bf]'}`}
+        className={`absolute inset-0 ${isDark ? 'bg-[#150D29]' : 'bg-[#EFF0FF]'}`}
       />
 
       {/* Full-screen 3D Canvas Vortex -> Morphs into InteractiveGlobe */}
@@ -311,41 +311,41 @@ const PulseIntroLoader = ({ onComplete }) => {
           morphing ? 'opacity-0 scale-90 -translate-y-2' : 'opacity-100 scale-100 translate-y-0'
         }`}
       >
-        <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.32em] uppercase text-white/80 dark:text-amber-300/95">
-          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+        <div className="flex items-center gap-2 font-mono text-[10px] font-bold tracking-[0.32em] uppercase text-[#5A5472] dark:text-[#D7D4FB]">
+          <span className="w-2 h-2 rounded-full bg-[#625DF5] animate-pulse shadow-[0_0_0_4px_rgba(98,93,245,0.2)]" />
           {statusText}
         </div>
-        <div className="text-5xl sm:text-7xl font-bold tracking-[-0.06em] text-white drop-shadow-[0_0_40px_rgba(251,191,36,0.28)]">
-          PULSE<span className="text-amber-400">.</span>
+        <div className="text-5xl sm:text-7xl font-bold tracking-[-0.06em] text-[#2B1C50] dark:text-white drop-shadow-[0_0_40px_rgba(98,93,245,0.24)]">
+          PULSE<span className="text-[#625DF5]">.</span>
         </div>
       </div>
 
       {/* Bottom razor-sharp progress hairline & 2-line feature labels */}
       <div
-        className={`absolute bottom-8 sm:bottom-10 inset-x-0 max-w-xl mx-auto px-6 z-20 flex flex-col gap-3 transition-all duration-350 ease-out ${
+        className={`absolute bottom-8 sm:bottom-10 inset-x-0 max-w-xl mx-auto px-4 sm:px-6 z-20 flex flex-col gap-3 transition-all duration-350 ease-out ${
           morphing ? 'opacity-0 translate-y-3' : 'opacity-100 translate-y-0'
         }`}
       >
-        <div className="grid grid-cols-4 gap-4 items-end text-center">
+        <div className="grid grid-cols-4 gap-1.5 sm:gap-4 items-end text-center">
           {FEATURES.map(([top, bottom]) => (
             <div
               key={top}
-              className="flex flex-col font-mono text-[9px] sm:text-[10px] font-bold leading-[1.25] tracking-[0.16em] uppercase text-white/75"
+              className="flex flex-col font-mono text-[8px] sm:text-[10px] font-bold leading-[1.25] tracking-[0.04em] sm:tracking-[0.16em] uppercase text-[#2B1C50]/80 dark:text-white/80 min-w-0"
             >
-              <span>{top}</span>
-              <span className="text-white/50">{bottom}</span>
+              <span className="truncate">{top}</span>
+              <span className="text-[#5A5472] dark:text-white/50 truncate">{bottom}</span>
             </div>
           ))}
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex-1 h-[2px] bg-white/15 overflow-hidden">
+          <div className="flex-1 h-[3px] rounded-full bg-[#D7D4FB] dark:bg-white/15 overflow-hidden">
             <div
-              className="h-full bg-gradient-to-r from-sky-300 via-white to-amber-400 transition-all duration-100"
+              className="h-full rounded-full bg-gradient-to-r from-[#625DF5] via-[#8F8BFF] to-[#625DF5] transition-all duration-100"
               style={{ width: `${progress}%` }}
             />
           </div>
-          <span className="font-mono text-[10px] font-bold tracking-[0.2em] tabular-nums text-amber-300 shrink-0">
+          <span className="font-mono text-[10px] font-bold tracking-[0.2em] tabular-nums text-[#625DF5] dark:text-[#A5A1FF] shrink-0">
             {String(progress).padStart(2, '0')}%
           </span>
         </div>

@@ -465,18 +465,18 @@ const InteractiveGlobe = ({ className = '' }) => {
         return { sx: cx + x1 * R, sy: cy - y2 * R, z: z2 };
       };
 
-      // High-contrast atmospheric depth disc behind dot-cloud so Earth pops sharply off the background
+      // High-contrast atmospheric depth disc behind dot-cloud so Earth pops sharply off the Loom lavender hero
       const backGlow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.24);
       if (dark) {
-        backGlow.addColorStop(0, 'rgba(2, 6, 23, 0.58)');
-        backGlow.addColorStop(0.55, 'rgba(30, 64, 175, 0.24)');
-        backGlow.addColorStop(0.84, 'rgba(56, 189, 248, 0.14)');
-        backGlow.addColorStop(1, 'rgba(6, 11, 24, 0)');
+        backGlow.addColorStop(0, 'rgba(21, 13, 41, 0.72)');
+        backGlow.addColorStop(0.55, 'rgba(98, 93, 245, 0.28)');
+        backGlow.addColorStop(0.84, 'rgba(165, 161, 255, 0.16)');
+        backGlow.addColorStop(1, 'rgba(21, 13, 41, 0)');
       } else {
-        backGlow.addColorStop(0, 'rgba(49, 46, 129, 0.36)');
-        backGlow.addColorStop(0.68, 'rgba(67, 56, 202, 0.22)');
-        backGlow.addColorStop(0.84, 'rgba(255, 255, 255, 0.18)');
-        backGlow.addColorStop(1, 'rgba(223, 229, 245, 0)');
+        backGlow.addColorStop(0, 'rgba(43, 28, 80, 0.42)');
+        backGlow.addColorStop(0.68, 'rgba(98, 93, 245, 0.22)');
+        backGlow.addColorStop(0.86, 'rgba(215, 212, 251, 0.24)');
+        backGlow.addColorStop(1, 'rgba(239, 240, 255, 0)');
       }
       ctx.fillStyle = backGlow;
       ctx.beginPath();
@@ -486,27 +486,27 @@ const InteractiveGlobe = ({ className = '' }) => {
       // Subtle inner sphere tint so continents have crisp figure-ground separation
       const innerTint = ctx.createRadialGradient(cx - R * 0.2, cy - R * 0.2, R * 0.05, cx, cy, R);
       if (dark) {
-        innerTint.addColorStop(0, 'rgba(15, 23, 52, 0.45)');
-        innerTint.addColorStop(0.75, 'rgba(7, 13, 30, 0.62)');
-        innerTint.addColorStop(1, 'rgba(56, 189, 248, 0.22)');
+        innerTint.addColorStop(0, 'rgba(43, 28, 80, 0.58)');
+        innerTint.addColorStop(0.75, 'rgba(21, 13, 41, 0.74)');
+        innerTint.addColorStop(1, 'rgba(98, 93, 245, 0.28)');
       } else {
-        innerTint.addColorStop(0, 'rgba(79, 70, 229, 0.16)');
-        innerTint.addColorStop(0.78, 'rgba(55, 48, 163, 0.28)');
-        innerTint.addColorStop(1, 'rgba(255, 255, 255, 0.35)');
+        innerTint.addColorStop(0, 'rgba(98, 93, 245, 0.34)');
+        innerTint.addColorStop(0.72, 'rgba(43, 28, 80, 0.58)');
+        innerTint.addColorStop(1, 'rgba(98, 93, 245, 0.42)');
       }
       ctx.fillStyle = innerTint;
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
       ctx.fill();
 
-      // Delicate razor-thin atmospheric edge highlight (prevents blending into bg while staying sleek)
-      ctx.strokeStyle = dark ? 'rgba(125, 211, 252, 0.24)' : 'rgba(255, 255, 255, 0.45)';
-      ctx.lineWidth = 1.1;
+      // Delicate razor-thin atmospheric edge highlight
+      ctx.strokeStyle = dark ? 'rgba(165, 161, 255, 0.32)' : 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.arc(cx, cy, R, 0, Math.PI * 2);
       ctx.stroke();
 
-      // PURE ULTRA-DENSE HOLOGRAPHIC DOT-MATRIX EARTH (3,698 real-world dots, high contrast!)
+      // PURE ULTRA-DENSE HOLOGRAPHIC DOT-MATRIX EARTH
       for (let i = 0; i < DOT_COUNT; i++) {
         const px = DOT_X[i];
         const py = DOT_Y[i];
@@ -520,20 +520,18 @@ const InteractiveGlobe = ({ className = '' }) => {
         const sy = cy - y2 * R;
 
         if (z2 > 0) {
-          // Bright luminous dots (crisp sky-cyan in night, pure bright white in day)
           const rimBoost = Math.pow(1 - Math.abs(z2), 2.1) * 0.28;
-          const alpha = Math.min(1, 0.42 + z2 * 0.52 + rimBoost);
-          const r = 1.1 + z2 * 0.65;
+          const alpha = Math.min(1, 0.45 + z2 * 0.5 + rimBoost);
+          const r = 1.15 + z2 * 0.65;
           ctx.fillStyle = dark
-            ? `rgba(125, 211, 252, ${alpha})`
+            ? `rgba(199, 196, 255, ${alpha})`
             : `rgba(255, 255, 255, ${Math.min(1, alpha * 1.1)})`;
           ctx.fillRect(sx - r * 0.5, sy - r * 0.5, r * 1.4, r * 1.4);
         } else if (z2 > -0.65) {
-          // Subtle back-hemisphere dots for hollow 3D globe depth
           const alpha = Math.max(0.05, (z2 + 0.65) * 0.18);
           ctx.fillStyle = dark
-            ? `rgba(56, 189, 248, ${alpha})`
-            : `rgba(49, 46, 129, ${alpha * 1.15})`;
+            ? `rgba(98, 93, 245, ${alpha * 1.3})`
+            : `rgba(215, 212, 251, ${alpha * 1.25})`;
           ctx.fillRect(sx - 0.5, sy - 0.5, 1.2, 1.2);
         }
       }
@@ -545,8 +543,8 @@ const InteractiveGlobe = ({ className = '' }) => {
         const steps = 28;
         const strokeColor =
           arc.color === 'amber'
-            ? dark ? 'rgba(251, 191, 36,' : 'rgba(245, 158, 11,'
-            : dark ? 'rgba(96, 165, 250,' : 'rgba(59, 91, 253,';
+            ? dark ? 'rgba(244, 114, 182,' : 'rgba(251, 146, 60,'
+            : dark ? 'rgba(129, 140, 248,' : 'rgba(165, 161, 255,';
 
         let prevPt = null;
         for (let i = 0; i <= steps; i++) {

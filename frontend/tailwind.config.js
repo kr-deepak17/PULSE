@@ -8,28 +8,50 @@ export default {
   theme: {
     extend: {
       colors: {
+        loom: {
+          blurple: '#625DF5',
+          'blurple-hover': '#514BE0',
+          lavender: '#EFF0FF',
+          'lavender-mid': '#D7D4FB',
+          plum: '#2B1C50',
+          'plum-deep': '#1F143B',
+          'plum-night': '#150D29',
+          ink: '#22163F',
+          muted: '#5A5472',
+          border: '#E4E1F4',
+          blush: '#FBE8E4',
+          mint: '#E6F4EC',
+          sky: '#E5F1FD',
+        },
         primary: {
-          50: '#f5f3ff',
-          100: '#ede9fe',
-          200: '#ddd6fe',
-          300: '#c4b5fd',
-          400: '#a78bfa',
-          500: '#8b5cf6', // main purple accent
-          600: '#7c3aed',
-          700: '#6d28d9',
-          800: '#5b21b6',
-          900: '#4c1d95',
+          50: '#F5F4FF',
+          100: '#EFF0FF',
+          200: '#D7D4FB',
+          300: '#B8B3F9',
+          400: '#8F88F7',
+          500: '#625DF5', // Loom signature Blurple
+          600: '#514BE0',
+          700: '#423CCB',
+          800: '#332DA3',
+          900: '#2B1C50',
         },
         dark: {
-          50: '#f8fafc',
-          100: '#f1f5f9',
-          800: '#1e293b',
-          900: '#0f172a', // deep background color
-          950: '#030712',
+          50: '#F5F4FD',
+          100: '#EFF0FF',
+          800: '#2B1C50',
+          900: '#1F143B',
+          950: '#150D29',
         }
       },
       fontFamily: {
-        sans: ['Inter', 'sans-serif'],
+        sans: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+        display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+      },
+      boxShadow: {
+        'loom-cta': '0 0 0 4px rgba(98, 93, 245, 0.16), 0 8px 24px rgba(98, 93, 245, 0.28)',
+        'loom-card': '0 24px 64px rgba(43, 28, 80, 0.10)',
+        'loom-soft': '0 10px 30px rgba(43, 28, 80, 0.06)',
+        'loom-dark': '0 28px 72px rgba(0, 0, 0, 0.55)',
       },
       animation: {
         'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',

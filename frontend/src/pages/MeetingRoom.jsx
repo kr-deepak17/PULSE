@@ -2247,7 +2247,7 @@ const MeetingRoom = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#eef1fa] dark:bg-[#050811] flex flex-col items-center justify-center text-[#1a1932] dark:text-white relative overflow-hidden transition-colors duration-500">
+      <div className="min-h-screen bg-[#F7F6FE] dark:bg-[#150D29] flex flex-col items-center justify-center text-[#2B1C50] dark:text-white relative overflow-hidden transition-colors duration-500">
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 opacity-[0.05] dark:opacity-[0.045]"
@@ -2258,14 +2258,14 @@ const MeetingRoom = () => {
           }}
         />
         <div className="relative w-12 h-12">
-          <div className="absolute inset-0 rounded-full border border-[#1a1932]/15 dark:border-white/10" />
-          <div className="absolute inset-0 rounded-full border-t-2 border-[#3d3969] dark:border-amber-400 animate-spin" />
+          <div className="absolute inset-0 rounded-full border border-[#2B1C50]/15 dark:border-white/10" />
+          <div className="absolute inset-0 rounded-full border-t-2 border-[#625DF5] dark:border-[#625DF5] animate-spin" />
           <div
             className="absolute inset-2 rounded-full border-b-2 border-indigo-400 dark:border-sky-400/70 animate-spin"
             style={{ animationDirection: 'reverse', animationDuration: '1.4s' }}
           />
         </div>
-        <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.26em] text-[#5e6284] dark:text-slate-400">
+        <p className="mt-5 font-mono text-[10px] uppercase tracking-[0.26em] text-[#5A5472] dark:text-slate-400">
           Preparing your meeting room...
         </p>
       </div>
@@ -2274,7 +2274,7 @@ const MeetingRoom = () => {
 
   if (errorText) {
     return (
-      <div className="min-h-screen bg-[#eef1fa] dark:bg-[#050811] flex flex-col items-center justify-center text-[#1a1932] dark:text-white p-6 relative overflow-hidden transition-colors duration-500">
+      <div className="min-h-screen bg-[#F7F6FE] dark:bg-[#150D29] flex flex-col items-center justify-center text-[#2B1C50] dark:text-white p-6 relative overflow-hidden transition-colors duration-500">
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 opacity-[0.05] dark:opacity-[0.045]"
@@ -2284,16 +2284,16 @@ const MeetingRoom = () => {
             backgroundSize: '64px 64px',
           }}
         />
-        <div className="relative max-w-md w-full rounded-2xl border border-red-500/30 bg-white/95 dark:bg-[#090d1a]/90 p-8 space-y-5 shadow-xl dark:shadow-none">
+        <div className="relative max-w-md w-full rounded-2xl border border-red-500/30 bg-white/95 dark:bg-[#1F143B]/90 p-8 space-y-5 shadow-xl dark:shadow-none">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-red-500 dark:text-red-400 font-bold">
             <ShieldAlert className="w-4 h-4" />
             Access Terminated
           </div>
-          <h2 className="text-2xl font-black tracking-tight text-[#1a1932] dark:text-white">Meeting room unavailable.</h2>
+          <h2 className="text-2xl font-black tracking-tight text-[#2B1C50] dark:text-white">Meeting room unavailable.</h2>
           <p className="text-xs text-[#585c7e] dark:text-slate-400 leading-relaxed">{errorText}</p>
           <button
             onClick={() => navigate('/dashboard')}
-            className="px-5 py-2.5 rounded-xl bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-950 font-mono text-[11px] font-bold uppercase tracking-[0.16em] transition"
+            className="px-5 py-2.5 rounded-xl bg-[#625DF5] hover:bg-[#514BE0] dark:bg-[#625DF5] dark:hover:bg-[#514BE0] text-white dark:text-white font-mono text-[11px] font-bold uppercase tracking-[0.16em] transition"
           >
             Return to Dashboard
           </button>
@@ -2316,7 +2316,7 @@ const MeetingRoom = () => {
   const isCurrentUserHost = meeting?.host?._id === user?._id;
 
   return (
-    <div className="h-screen bg-[#eef1fa] dark:bg-[#050811] text-[#1a1932] dark:text-white flex flex-col justify-between overflow-hidden selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-slate-950 relative transition-colors duration-300">
+    <div className="h-screen bg-[#F7F6FE] dark:bg-[#150D29] text-[#2B1C50] dark:text-white flex flex-col justify-between overflow-hidden selection:bg-[#625DF5] dark:selection:bg-[#625DF5] selection:text-white dark:selection:text-white relative transition-colors duration-300">
       {/* Subtle architectural grid behind video stage */}
       <div
         aria-hidden="true"
@@ -2329,7 +2329,7 @@ const MeetingRoom = () => {
       />
 
       {/* Top Architectural Command Header */}
-      <header className="relative px-4 py-2.5 bg-white/90 dark:bg-[#070b16]/90 backdrop-blur-xl border-b border-[#1a1932]/12 dark:border-white/[0.08] flex items-center justify-between gap-3 text-xs z-20 shrink-0 transition-colors duration-300">
+      <header className="relative px-4 py-2.5 bg-white/90 dark:bg-[#1F143B]/90 backdrop-blur-xl border-b border-[#2B1C50]/12 dark:border-white/[0.08] flex items-center justify-between gap-3 text-xs z-20 shrink-0 transition-colors duration-300">
         <div className="flex items-center gap-4 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
@@ -2337,7 +2337,7 @@ const MeetingRoom = () => {
                 closeAllConnections();
                 navigate('/dashboard');
               }}
-              className="p-2 rounded-lg border border-[#1a1932]/12 dark:border-white/[0.08] hover:border-[#3d3969] dark:hover:border-amber-400/50 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] text-[#4a4c73] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-amber-300 transition shrink-0"
+              className="p-2 rounded-lg border border-[#2B1C50]/12 dark:border-white/[0.08] hover:border-[#625DF5] dark:hover:border-[#625DF5]/50 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-[#C5C2FF] transition shrink-0"
               title="Leave Meeting"
             >
               <ArrowLeft className="w-4 h-4" />
@@ -2345,31 +2345,31 @@ const MeetingRoom = () => {
 
             <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#3d3969] dark:text-amber-400 font-bold hidden sm:inline">
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#625DF5] dark:text-[#A5A1FF] font-bold hidden sm:inline">
                   PULSE //
                 </span>
-                <span className="font-mono font-bold text-xs tracking-wider text-[#1a1932] dark:text-white select-all truncate">
+                <span className="font-mono font-bold text-xs tracking-wider text-[#2B1C50] dark:text-white select-all truncate">
                   {meetingId}
                 </span>
                 <button
                   onClick={handleCopyLink}
-                  className="p-1 rounded-md hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[#5e6284] dark:text-slate-400 hover:text-[#3d3969] dark:hover:text-amber-300 transition shrink-0"
+                  className="p-1 rounded-md hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[#5A5472] dark:text-slate-400 hover:text-[#625DF5] dark:hover:text-[#C5C2FF] transition shrink-0"
                   title="Copy Join Link"
                 >
                   {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
-              <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#5e6284] dark:text-slate-500 mt-0.5 flex items-center gap-2">
+              <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#5A5472] dark:text-slate-500 mt-0.5 flex items-center gap-2">
                 <span>{peers.length + 1} Connected</span>
                 {isCurrentUserHost && (
-                  <span className="text-[#3d3969] dark:text-amber-400/90 font-bold border-l border-[#1a1932]/15 dark:border-white/10 pl-2">Host</span>
+                  <span className="text-[#625DF5] dark:text-[#A5A1FF]/90 font-bold border-l border-[#2B1C50]/15 dark:border-white/10 pl-2">Host</span>
                 )}
               </span>
             </div>
           </div>
 
           {/* Meeting Timer */}
-          <div className="flex items-center gap-2 border-l border-[#1a1932]/15 dark:border-white/10 pl-4 font-mono text-[11px] tracking-widest text-[#1a1932] dark:text-slate-200 font-semibold">
+          <div className="flex items-center gap-2 border-l border-[#2B1C50]/15 dark:border-white/10 pl-4 font-mono text-[11px] tracking-widest text-[#2B1C50] dark:text-slate-200 font-semibold">
             <span className="relative flex h-2 w-2">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
@@ -2385,8 +2385,8 @@ const MeetingRoom = () => {
             onClick={toggleTheme}
             className={`p-2 rounded-lg border transition-all duration-200 flex items-center justify-center ${
               isDark
-                ? 'border-amber-400/35 text-amber-300 hover:bg-amber-400/15'
-                : 'border-[#1a1932]/15 text-[#3d3969] hover:bg-[#3d3969]/10'
+                ? 'border-[#625DF5]/35 text-[#C5C2FF] hover:bg-[#625DF5]/15'
+                : 'border-[#2B1C50]/15 text-[#625DF5] hover:bg-[#625DF5]/10'
             }`}
             title={isDark ? 'Switch to Day' : 'Switch to Night'}
           >
@@ -2396,7 +2396,7 @@ const MeetingRoom = () => {
           <button
             type="button"
             onClick={handleCatchMeUp}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-400/50 bg-amber-400/15 hover:bg-amber-400 text-amber-700 dark:text-amber-300 hover:text-slate-950 dark:hover:text-slate-950 transition font-mono text-[10px] uppercase tracking-[0.14em] font-bold"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#625DF5]/50 bg-[#625DF5]/15 hover:bg-[#625DF5] text-[#625DF5] dark:text-[#C5C2FF] hover:text-white dark:hover:text-white transition font-mono text-[10px] uppercase tracking-[0.14em] font-bold"
             title="AI Catch Me Up — quick recap of what happened so far"
           >
             <Zap className="w-3.5 h-3.5" />
@@ -2408,7 +2408,7 @@ const MeetingRoom = () => {
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition font-mono text-[10px] uppercase tracking-[0.16em] font-bold ${
               isRecording
                 ? 'bg-red-600 text-white border-red-400 animate-pulse'
-                : 'bg-transparent border-[#1a1932]/15 dark:border-white/15 hover:border-red-500/60 text-[#1a1932] dark:text-slate-300 hover:text-red-600 dark:hover:text-white'
+                : 'bg-transparent border-[#2B1C50]/15 dark:border-white/15 hover:border-red-500/60 text-[#2B1C50] dark:text-slate-300 hover:text-red-600 dark:hover:text-white'
             }`}
             title={isRecording ? 'Stop Recording' : 'Record Meeting'}
           >
@@ -2418,7 +2418,7 @@ const MeetingRoom = () => {
 
           <button
             onClick={() => setShowInviteModal(true)}
-            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-950 transition font-mono text-[10px] uppercase tracking-[0.16em] font-bold"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#625DF5] hover:bg-[#514BE0] dark:bg-[#625DF5] dark:hover:bg-[#514BE0] text-white dark:text-white transition font-mono text-[10px] uppercase tracking-[0.16em] font-bold"
           >
             <UserPlus className="w-3.5 h-3.5" />
             Invite
@@ -2428,13 +2428,13 @@ const MeetingRoom = () => {
 
       {/* Floating waiting notifications for Host */}
       {isCurrentUserHost && joinRequests.length > 0 && (
-        <div className="fixed top-16 right-4 max-w-sm w-full rounded-2xl bg-[#090d1a]/95 backdrop-blur-xl border border-amber-400/40 p-4 z-40 shadow-[0_24px_80px_rgba(0,0,0,0.65)] animate-fade-in">
+        <div className="fixed top-16 right-4 max-w-sm w-full rounded-2xl bg-[#1F143B]/95 backdrop-blur-xl border border-[#625DF5]/40 p-4 z-40 shadow-[0_24px_80px_rgba(0,0,0,0.65)] animate-fade-in">
           <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/[0.08]">
-            <h4 className="font-mono text-[10px] uppercase tracking-[0.2em] font-bold text-amber-400 flex items-center gap-2">
+            <h4 className="font-mono text-[10px] uppercase tracking-[0.2em] font-bold text-[#A5A1FF] flex items-center gap-2">
               <ShieldAlert className="w-3.5 h-3.5" />
               Waiting Room ({joinRequests.length})
             </h4>
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#625DF5] animate-ping" />
           </div>
           {joinRequests.map((req) => (
             <div key={req.socketId} className="flex items-center justify-between gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0">
@@ -2442,13 +2442,13 @@ const MeetingRoom = () => {
               <div className="flex items-center gap-1 shrink-0 font-mono text-[9px] uppercase tracking-wider font-bold">
                 <button
                   onClick={() => handleApproveAdmittance(req.socketId)}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 border border-emerald-500/50 text-emerald-300 hover:text-slate-950 transition"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 border border-emerald-500/50 text-emerald-300 hover:text-white transition"
                 >
                   Admit
                 </button>
                 <button
                   onClick={() => handleRejectAdmittance(req.socketId)}
-                  className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-400 border border-amber-500/50 text-amber-300 hover:text-slate-950 transition"
+                  className="px-2.5 py-1 rounded-lg bg-[#625DF5]/20 hover:bg-[#625DF5] border border-[#625DF5]/50 text-[#C5C2FF] hover:text-white transition"
                 >
                   Deny
                 </button>
@@ -2492,8 +2492,8 @@ const MeetingRoom = () => {
                   title={isPinned ? `Unpin ${label}` : `Pin ${label}`}
                   className={`${compact ? 'p-1' : 'p-1.5'} rounded-lg border backdrop-blur-md transition flex items-center justify-center ${
                     isPinned
-                      ? 'bg-amber-400 border-amber-300 text-slate-950 shadow-sm'
-                      : 'bg-[#050811]/85 border-white/15 text-slate-200 hover:border-amber-400/70 hover:text-amber-300'
+                      ? 'bg-[#625DF5] border-[#A5A1FF] text-white shadow-sm'
+                      : 'bg-[#150D29]/85 border-white/15 text-slate-200 hover:border-[#625DF5]/70 hover:text-[#C5C2FF]'
                   }`}
                 >
                   {isPinned ? (
@@ -2519,8 +2519,8 @@ const MeetingRoom = () => {
                   : 'aspect-video w-full rounded-2xl';
               const borderClass = isHandRaised || isPinned
                 ? isCompact
-                  ? 'border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
-                  : 'border-amber-400 ring-1 ring-inset ring-amber-400 shadow-[inset_0_0_40px_rgba(251,191,36,0.16)]'
+                  ? 'border-[#625DF5] shadow-[0_0_24px_rgba(98,93,245,0.22)]'
+                  : 'border-[#625DF5] ring-1 ring-inset ring-[#625DF5] shadow-[inset_0_0_40px_rgba(98,93,245,0.16)]'
                 : isCompact
                 ? 'border-white/[0.08]'
                 : 'border-white/[0.1]';
@@ -2528,7 +2528,7 @@ const MeetingRoom = () => {
               return (
                 <div
                   key={`${variant}-local-frame`}
-                  className={`peer-video-container group ${sizeClass} bg-[#080d1a] border overflow-hidden relative transition-all duration-300 ${borderClass}`}
+                  className={`peer-video-container group ${sizeClass} bg-[#1F143B] border overflow-hidden relative transition-all duration-300 ${borderClass}`}
                 >
                   {!cameraOff || screenSharing ? (
                     <video
@@ -2542,7 +2542,7 @@ const MeetingRoom = () => {
                       }`}
                     />
                   ) : (
-                    <div className={`w-full h-full flex flex-col items-center justify-center bg-[#080d1a] text-center relative ${isCompact ? 'p-2 space-y-1.5' : 'space-y-3'}`}>
+                    <div className={`w-full h-full flex flex-col items-center justify-center bg-[#1F143B] text-center relative ${isCompact ? 'p-2 space-y-1.5' : 'space-y-3'}`}>
                       {isCompact ? (
                         <img
                           src={user?.profileImage}
@@ -2566,19 +2566,19 @@ const MeetingRoom = () => {
                   )}
 
                   {!isCompact && (
-                    <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-amber-400 transition-colors" />
+                    <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-[#625DF5] transition-colors" />
                   )}
 
                   {isPinned && !isCompact && (
-                    <div className="absolute top-3 left-3 z-20 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-mono text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
+                    <div className="absolute top-3 left-3 z-20 px-2 py-0.5 rounded-md bg-[#625DF5] text-white font-mono text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
                       <Pin className="w-2.5 h-2.5" />
                       Pinned
                     </div>
                   )}
 
-                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#050811]/85 backdrop-blur-md border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
+                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#150D29]/85 backdrop-blur-md border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
                     {isCurrentUserHost && (
-                      <span className={`text-amber-400 font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
+                      <span className={`text-[#A5A1FF] font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
                     )}
                     <span className="text-white truncate max-w-[180px]">{user?.fullName} (You)</span>
                   </div>
@@ -2586,13 +2586,13 @@ const MeetingRoom = () => {
                   <div className={`absolute ${isCompact ? 'top-2 right-2 gap-1' : 'top-3 right-3 gap-1.5'} z-20 flex items-center`}>
                     {renderPinButton('local', user?.fullName || 'You', isCompact)}
                     {micMuted && (
-                      <MicOff className={`${isCompact ? 'w-4 h-4 p-0.5' : 'w-5 h-5 p-1'} text-red-400 bg-[#050811]/85 border border-red-500/40 rounded`} />
+                      <MicOff className={`${isCompact ? 'w-4 h-4 p-0.5' : 'w-5 h-5 p-1'} text-red-400 bg-[#150D29]/85 border border-red-500/40 rounded`} />
                     )}
                     {cameraOff && (
-                      <VideoOff className={`${isCompact ? 'w-4 h-4 p-0.5' : 'w-5 h-5 p-1'} text-red-400 bg-[#050811]/85 border border-red-500/40 rounded`} />
+                      <VideoOff className={`${isCompact ? 'w-4 h-4 p-0.5' : 'w-5 h-5 p-1'} text-red-400 bg-[#150D29]/85 border border-red-500/40 rounded`} />
                     )}
                     {isHandRaised && (
-                      <span className={`${isCompact ? 'text-xs px-1' : 'text-sm px-1.5 py-0.5 animate-pulse'} bg-amber-400/20 border border-amber-400/70 rounded`}>✋</span>
+                      <span className={`${isCompact ? 'text-xs px-1' : 'text-sm px-1.5 py-0.5 animate-pulse'} bg-[#625DF5]/20 border border-[#625DF5]/70 rounded`}>✋</span>
                     )}
                   </div>
 
@@ -2628,8 +2628,8 @@ const MeetingRoom = () => {
                   : 'aspect-video w-full rounded-2xl';
               const borderClass = peer.isRaised || isPinned
                 ? isCompact
-                  ? 'border-amber-400 shadow-[0_0_24px_rgba(251,191,36,0.22)]'
-                  : 'border-amber-400 ring-1 ring-inset ring-amber-400 shadow-[inset_0_0_40px_rgba(251,191,36,0.16)]'
+                  ? 'border-[#625DF5] shadow-[0_0_24px_rgba(98,93,245,0.22)]'
+                  : 'border-[#625DF5] ring-1 ring-inset ring-[#625DF5] shadow-[inset_0_0_40px_rgba(98,93,245,0.16)]'
                 : isCompact
                 ? 'border-white/[0.08]'
                 : 'border-white/[0.1]';
@@ -2643,7 +2643,7 @@ const MeetingRoom = () => {
               return (
                 <div
                   key={`${variant}-${peer.socketId}`}
-                  className={`peer-video-container group ${sizeClass} bg-[#080d1a] border overflow-hidden relative transition-all duration-300 ${borderClass}`}
+                  className={`peer-video-container group ${sizeClass} bg-[#1F143B] border overflow-hidden relative transition-all duration-300 ${borderClass}`}
                 >
                   {peer.stream && (
                     <video
@@ -2670,7 +2670,7 @@ const MeetingRoom = () => {
                           ? 'bg-rose-500/90'
                           : peer.iceState === 'disconnected'
                           ? 'bg-amber-500/90 text-[#11172a]'
-                          : 'bg-[#050811]/85 border border-white/15'
+                          : 'bg-[#150D29]/85 border border-white/15'
                       }`}
                     >
                       {peer.turnError
@@ -2683,7 +2683,7 @@ const MeetingRoom = () => {
                     </div>
                   )}
                   {!showStatus && isPinned && !isCompact && (
-                    <div className="absolute top-3 left-3 z-20 px-2 py-0.5 rounded-md bg-amber-400 text-slate-950 font-mono text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
+                    <div className="absolute top-3 left-3 z-20 px-2 py-0.5 rounded-md bg-[#625DF5] text-white font-mono text-[9px] font-bold uppercase tracking-wider flex items-center gap-1">
                       <Pin className="w-2.5 h-2.5" />
                       Pinned
                     </div>
@@ -2701,7 +2701,7 @@ const MeetingRoom = () => {
                     </button>
                   )}
                   {(!peer.stream || peer.videoMuted) && (
-                    <div className={`w-full h-full flex flex-col items-center justify-center bg-[#080d1a] text-center ${isCompact ? 'p-2 space-y-1.5' : 'space-y-3'}`}>
+                    <div className={`w-full h-full flex flex-col items-center justify-center bg-[#1F143B] text-center ${isCompact ? 'p-2 space-y-1.5' : 'space-y-3'}`}>
                       {isCompact ? (
                         <img
                           src={peer.user.profileImage}
@@ -2725,12 +2725,12 @@ const MeetingRoom = () => {
                   )}
 
                   {!isCompact && (
-                    <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-amber-400 transition-colors" />
+                    <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-[#625DF5] transition-colors" />
                   )}
 
-                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#050811]/85 backdrop-blur-md border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
+                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#150D29]/85 backdrop-blur-md border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
                     {isPeerHost && (
-                      <span className={`text-amber-400 font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
+                      <span className={`text-[#A5A1FF] font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
                     )}
                     <span className="text-white truncate max-w-[180px]">{peer.user.fullName}</span>
                   </div>
@@ -2738,10 +2738,10 @@ const MeetingRoom = () => {
                   <div className={`absolute ${isCompact ? 'top-2 right-2 gap-1' : 'top-3 right-3 gap-1.5'} z-20 flex items-center`}>
                     {renderPinButton(peer.socketId, peer.user.fullName, isCompact)}
                     {peer.audioMuted && (
-                      <MicOff className={`${isCompact ? 'w-4 h-4 p-0.5' : 'w-5 h-5 p-1'} text-red-400 bg-[#050811]/85 border border-red-500/40 rounded`} />
+                      <MicOff className={`${isCompact ? 'w-4 h-4 p-0.5' : 'w-5 h-5 p-1'} text-red-400 bg-[#150D29]/85 border border-red-500/40 rounded`} />
                     )}
                     {peer.isRaised && (
-                      <span className={`${isCompact ? 'text-xs px-1' : 'text-sm px-1.5 py-0.5 animate-pulse'} bg-amber-400/20 border border-amber-400/70 rounded`}>✋</span>
+                      <span className={`${isCompact ? 'text-xs px-1' : 'text-sm px-1.5 py-0.5 animate-pulse'} bg-[#625DF5]/20 border border-[#625DF5]/70 rounded`}>✋</span>
                     )}
                   </div>
 
@@ -2830,7 +2830,7 @@ const MeetingRoom = () => {
 
           {/* Subtitles/Captions Overlay */}
           {captionsActive && liveCaptions.length > 0 && (
-            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 max-w-lg w-full bg-[#050811]/92 border border-white/15 px-4 py-3 flex flex-col gap-1 text-center backdrop-blur-xl shadow-2xl">
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 max-w-lg w-full bg-[#150D29]/92 border border-white/15 px-4 py-3 flex flex-col gap-1 text-center backdrop-blur-xl shadow-2xl">
               {liveCaptions.map((cap, idx) => (
                 <p key={idx} className="caption-bubble font-mono text-[11px] text-slate-200 leading-relaxed">
                   {cap}
@@ -2841,29 +2841,29 @@ const MeetingRoom = () => {
 
           {/* Late Joiner Floating Catch-Me-Up Prompt */}
           {showLateJoinerBanner && !showCatchUpModal && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92%] rounded-2xl bg-white/95 dark:bg-[#090d1a]/95 border border-amber-400/50 shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur-xl px-4 py-3 flex items-center gap-3 animate-fade-in">
-              <div className="w-8 h-8 rounded-lg border border-amber-400/40 bg-amber-400/15 flex items-center justify-center shrink-0">
-                <Zap className="w-4 h-4 text-amber-500 dark:text-amber-400" />
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92%] rounded-2xl bg-white/95 dark:bg-[#1F143B]/95 border border-[#625DF5]/50 shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur-xl px-4 py-3 flex items-center gap-3 animate-fade-in">
+              <div className="w-8 h-8 rounded-lg border border-[#625DF5]/40 bg-[#625DF5]/15 flex items-center justify-center shrink-0">
+                <Zap className="w-4 h-4 text-amber-500 dark:text-[#A5A1FF]" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-[0.16em] font-bold text-amber-600 dark:text-amber-400 truncate">
+                <p className="font-mono text-[10px] uppercase tracking-[0.16em] font-bold text-amber-600 dark:text-[#A5A1FF] truncate">
                   Joined late · {lateJoinerMins}m in
                 </p>
-                <p className="text-xs text-[#1a1932] dark:text-slate-200 truncate mt-0.5">
+                <p className="text-xs text-[#2B1C50] dark:text-slate-200 truncate mt-0.5">
                   Want an instant AI recap of what you missed?
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleCatchMeUp}
-                className="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono text-[10px] uppercase tracking-wider font-bold transition shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-[#625DF5] hover:bg-[#514BE0] text-white font-mono text-[10px] uppercase tracking-wider font-bold transition shrink-0"
               >
                 Catch Me Up
               </button>
               <button
                 type="button"
                 onClick={() => setShowLateJoinerBanner(false)}
-                className="text-[#5e6284] dark:text-slate-500 hover:text-[#1a1932] dark:hover:text-white transition shrink-0"
+                className="text-[#5A5472] dark:text-slate-500 hover:text-[#2B1C50] dark:hover:text-white transition shrink-0"
                 title="Dismiss"
               >
                 <X className="w-3.5 h-3.5" />
@@ -2873,16 +2873,16 @@ const MeetingRoom = () => {
 
           {/* Poll Created Toast Notification */}
           {pollToast && (
-            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92%] rounded-2xl bg-white/95 dark:bg-[#090d1a]/95 border border-[#3d3969]/30 dark:border-amber-400/50 shadow-[0_24px_80px_rgba(0,0,0,0.35)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.7)] backdrop-blur-xl px-4 py-3 flex items-center gap-3 animate-fade-in">
-              <div className="w-8 h-8 rounded-lg border border-[#3d3969]/25 dark:border-amber-400/40 bg-[#3d3969]/10 dark:bg-amber-400/10 flex items-center justify-center shrink-0">
-                <BarChart2 className="w-4 h-4 text-[#3d3969] dark:text-amber-400" />
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 max-w-md w-[92%] rounded-2xl bg-white/95 dark:bg-[#1F143B]/95 border border-[#625DF5]/30 dark:border-[#625DF5]/50 shadow-[0_24px_80px_rgba(0,0,0,0.35)] dark:shadow-[0_24px_80px_rgba(0,0,0,0.7)] backdrop-blur-xl px-4 py-3 flex items-center gap-3 animate-fade-in">
+              <div className="w-8 h-8 rounded-lg border border-[#625DF5]/25 dark:border-[#625DF5]/40 bg-[#625DF5]/10 dark:bg-[#625DF5]/10 flex items-center justify-center shrink-0">
+                <BarChart2 className="w-4 h-4 text-[#625DF5] dark:text-[#A5A1FF]" />
               </div>
               <div className="flex-1 min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-[0.18em] font-bold text-[#3d3969] dark:text-amber-400 truncate">
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] font-bold text-[#625DF5] dark:text-[#A5A1FF] truncate">
                   {pollToast.message}
                 </p>
                 {pollToast.question && (
-                  <p className="text-xs text-[#1a1932] dark:text-slate-200 truncate mt-0.5">{pollToast.question}</p>
+                  <p className="text-xs text-[#2B1C50] dark:text-slate-200 truncate mt-0.5">{pollToast.question}</p>
                 )}
               </div>
               <button
@@ -2892,14 +2892,14 @@ const MeetingRoom = () => {
                   setHasUnreadPoll(false);
                   setPollToast(null);
                 }}
-                className="px-3 py-1.5 rounded-lg bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-950 font-mono text-[10px] uppercase tracking-wider font-bold transition shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-[#625DF5] hover:bg-[#514BE0] dark:bg-[#625DF5] dark:hover:bg-[#514BE0] text-white dark:text-white font-mono text-[10px] uppercase tracking-wider font-bold transition shrink-0"
               >
                 Vote
               </button>
               <button
                 type="button"
                 onClick={() => setPollToast(null)}
-                className="text-[#5e6284] dark:text-slate-500 hover:text-[#1a1932] dark:hover:text-white transition shrink-0"
+                className="text-[#5A5472] dark:text-slate-500 hover:text-[#2B1C50] dark:hover:text-white transition shrink-0"
                 title="Dismiss"
               >
                 <X className="w-3.5 h-3.5" />
@@ -2912,7 +2912,7 @@ const MeetingRoom = () => {
         {activePanel !== 'none' && (
           <div className={`${
             whiteboardActive
-              ? 'absolute right-0 top-0 bottom-0 z-30 shadow-2xl h-full bg-white dark:bg-[#070b16] border-l border-[#1a1932]/12 dark:border-white/[0.08] animate-slide-in'
+              ? 'absolute right-0 top-0 bottom-0 z-30 shadow-2xl h-full bg-white dark:bg-[#1F143B] border-l border-[#2B1C50]/12 dark:border-white/[0.08] animate-slide-in'
               : 'relative shrink-0 h-full'
           }`}>
             {activePanel === 'chat' && <ChatPanel meetingId={meetingId} active={activePanel === 'chat'} />}
@@ -2937,31 +2937,31 @@ const MeetingRoom = () => {
             {activePanel === 'polls' && <PollSystem active={activePanel === 'polls'} isHost={isCurrentUserHost} meetingId={meetingId} />}
 
             {activePanel === 'files' && (
-              <div className="w-80 h-full bg-white dark:bg-[#070b16] border-l border-[#1a1932]/12 dark:border-white/[0.08] flex flex-col justify-between text-[#1a1932] dark:text-white transition-colors duration-300">
-                <div className="p-4 border-b border-[#1a1932]/12 dark:border-white/[0.08]">
-                  <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#3d3969] dark:text-amber-400 font-bold">04 // Vault</p>
-                  <h3 className="text-sm font-bold tracking-tight text-[#1a1932] dark:text-white mt-0.5">Shared Files</h3>
-                  <p className="text-[11px] text-[#5e6284] dark:text-slate-500 mt-0.5">Exact original format preserved</p>
+              <div className="w-80 h-full bg-white dark:bg-[#1F143B] border-l border-[#2B1C50]/12 dark:border-white/[0.08] flex flex-col justify-between text-[#2B1C50] dark:text-white transition-colors duration-300">
+                <div className="p-4 border-b border-[#2B1C50]/12 dark:border-white/[0.08]">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#625DF5] dark:text-[#A5A1FF] font-bold">04 // Vault</p>
+                  <h3 className="text-sm font-bold tracking-tight text-[#2B1C50] dark:text-white mt-0.5">Shared Files</h3>
+                  <p className="text-[11px] text-[#5A5472] dark:text-slate-500 mt-0.5">Exact original format preserved</p>
                 </div>
 
-                <div className="flex-1 overflow-y-auto divide-y divide-[#1a1932]/[0.08] dark:divide-white/[0.06]">
+                <div className="flex-1 overflow-y-auto divide-y divide-[#2B1C50]/[0.08] dark:divide-white/[0.06]">
                   {files.length === 0 ? (
-                    <div className="h-full flex flex-col items-center justify-center text-[#5e6284] dark:text-slate-500 font-mono text-[10px] uppercase tracking-[0.2em]">
+                    <div className="h-full flex flex-col items-center justify-center text-[#5A5472] dark:text-slate-500 font-mono text-[10px] uppercase tracking-[0.2em]">
                       <p>No files shared yet</p>
                     </div>
                   ) : (
                     files.map((file) => (
                       <div key={file._id} className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-black/[0.025] dark:hover:bg-white/[0.03] transition">
                         <div className="min-w-0 flex flex-col">
-                          <span className="text-xs text-[#1a1932] dark:text-slate-100 truncate font-medium">{file.fileName}</span>
-                          <span className="font-mono text-[9px] uppercase tracking-wider text-[#5e6284] dark:text-slate-500 mt-1">
+                          <span className="text-xs text-[#2B1C50] dark:text-slate-100 truncate font-medium">{file.fileName}</span>
+                          <span className="font-mono text-[9px] uppercase tracking-wider text-[#5A5472] dark:text-slate-500 mt-1">
                             By {file.uploadedBy?.fullName || 'Attendee'}
                           </span>
                         </div>
                         <button
                           type="button"
                           onClick={() => handleDownloadFile(file)}
-                          className="p-2 rounded-lg border border-[#1a1932]/12 dark:border-white/10 hover:border-[#3d3969] dark:hover:border-amber-400/60 hover:bg-[#3d3969]/10 dark:hover:bg-amber-400/10 text-[#3d3969] dark:text-amber-400 transition shrink-0"
+                          className="p-2 rounded-lg border border-[#2B1C50]/12 dark:border-white/10 hover:border-[#625DF5] dark:hover:border-[#625DF5]/60 hover:bg-[#625DF5]/10 dark:hover:bg-[#625DF5]/10 text-[#625DF5] dark:text-[#A5A1FF] transition shrink-0"
                           title={`Download ${file.fileName}`}
                         >
                           <Download className="w-3.5 h-3.5" />
@@ -2971,8 +2971,8 @@ const MeetingRoom = () => {
                   )}
                 </div>
 
-                <div className="p-3 border-t border-[#1a1932]/12 dark:border-white/[0.08]">
-                  <label className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-950 font-mono text-[11px] uppercase tracking-[0.16em] font-bold cursor-pointer transition">
+                <div className="p-3 border-t border-[#2B1C50]/12 dark:border-white/[0.08]">
+                  <label className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#625DF5] hover:bg-[#514BE0] dark:bg-[#625DF5] dark:hover:bg-[#514BE0] text-white dark:text-white font-mono text-[11px] uppercase tracking-[0.16em] font-bold cursor-pointer transition">
                     <Upload className="w-3.5 h-3.5" />
                     {uploadingFile ? 'Uploading...' : 'Share File'}
                     <input
@@ -2991,12 +2991,12 @@ const MeetingRoom = () => {
 
       {/* Catch Me Up Modal (Late Joiner Mode) */}
       {showCatchUpModal && (
-        <div className="fixed inset-0 bg-[#050811]/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
-          <div className="max-w-lg w-full rounded-2xl bg-[#090d1a] border border-amber-400/35 p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4 text-white">
+        <div className="fixed inset-0 bg-[#150D29]/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
+          <div className="max-w-lg w-full rounded-2xl bg-[#1F143B] border border-[#625DF5]/35 p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4 text-white">
             <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-mono text-xs font-bold tracking-[0.18em] text-white uppercase flex items-center gap-2">
-                  <Zap className="w-4 h-4 text-amber-400" />
+                  <Zap className="w-4 h-4 text-[#A5A1FF]" />
                   Catch Me Up
                 </h3>
                 {catchUpData?.source && (
@@ -3004,7 +3004,7 @@ const MeetingRoom = () => {
                     className={`px-2 py-0.5 rounded font-mono text-[9px] uppercase tracking-wider font-bold border ${
                       catchUpData.source === 'gemini'
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                        : 'bg-[#625DF5]/15 border-[#625DF5]/40 text-[#C5C2FF]'
                     }`}
                   >
                     {catchUpData.source === 'gemini' ? 'Gemini AI' : 'Smart Recap'}
@@ -3019,7 +3019,7 @@ const MeetingRoom = () => {
               <button
                 type="button"
                 onClick={() => setShowCatchUpModal(false)}
-                className="p-1.5 rounded-lg border border-white/10 hover:border-amber-400/50 text-slate-400 hover:text-white transition"
+                className="p-1.5 rounded-lg border border-white/10 hover:border-[#625DF5]/50 text-slate-400 hover:text-white transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3027,15 +3027,15 @@ const MeetingRoom = () => {
 
             {catchUpLoading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
-                <Zap className="w-7 h-7 text-amber-400 animate-pulse" />
+                <Zap className="w-7 h-7 text-[#A5A1FF] animate-pulse" />
                 <p className="font-mono text-[11px] uppercase tracking-[0.16em]">Catching you up on the meeting...</p>
               </div>
             ) : (
               <>
                 {catchUpData?.stats && (
                   <div className="grid grid-cols-5 gap-2 text-center">
-                    <div className="rounded-xl bg-white/[0.04] border border-amber-400/25 py-2">
-                      <p className="text-sm font-bold text-amber-300">{catchUpData.stats.voiceCount ?? 0}</p>
+                    <div className="rounded-xl bg-white/[0.04] border border-[#625DF5]/25 py-2">
+                      <p className="text-sm font-bold text-[#C5C2FF]">{catchUpData.stats.voiceCount ?? 0}</p>
                       <p className="font-mono text-[9px] uppercase tracking-wider text-slate-400">Voice</p>
                     </div>
                     <div className="rounded-xl bg-white/[0.04] border border-white/[0.08] py-2">
@@ -3057,7 +3057,7 @@ const MeetingRoom = () => {
                   </div>
                 )}
 
-                <div className="flex-1 overflow-y-auto rounded-xl bg-[#050811] border border-white/[0.08] p-4 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap font-sans">
+                <div className="flex-1 overflow-y-auto rounded-xl bg-[#150D29] border border-white/[0.08] p-4 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap font-sans">
                   {showCatchUpTranscript
                     ? (catchUpData?.transcript?.length > 0
                         ? catchUpData.transcript.join('\n')
@@ -3069,7 +3069,7 @@ const MeetingRoom = () => {
                   <button
                     type="button"
                     onClick={() => setShowCatchUpTranscript((v) => !v)}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-amber-400/50 text-slate-200 hover:text-amber-300 font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-[#625DF5]/50 text-slate-200 hover:text-[#C5C2FF] font-mono text-[10px] uppercase tracking-wider font-bold transition"
                   >
                     <FileText className="w-3.5 h-3.5" />
                     {showCatchUpTranscript ? 'Show Summary' : `Transcript (${catchUpData?.transcript?.length ?? 0})`}
@@ -3078,7 +3078,7 @@ const MeetingRoom = () => {
                     <button
                       type="button"
                       onClick={handleCatchMeUp}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-amber-400/50 text-slate-200 hover:text-amber-300 font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-[#625DF5]/50 text-slate-200 hover:text-[#C5C2FF] font-mono text-[10px] uppercase tracking-wider font-bold transition"
                       title="Refresh recap"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
@@ -3086,7 +3086,7 @@ const MeetingRoom = () => {
                     <button
                       type="button"
                       onClick={handleDownloadCatchUp}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-amber-400/50 text-slate-200 hover:text-amber-300 font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-[#625DF5]/50 text-slate-200 hover:text-[#C5C2FF] font-mono text-[10px] uppercase tracking-wider font-bold transition"
                       title="Download summary + transcript"
                     >
                       <Download className="w-3.5 h-3.5" />
@@ -3094,7 +3094,7 @@ const MeetingRoom = () => {
                     <button
                       type="button"
                       onClick={handleCopyCatchUp}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#625DF5] hover:bg-[#514BE0] text-white font-mono text-[10px] uppercase tracking-wider font-bold transition"
                     >
                       {catchUpCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                       {catchUpCopied ? 'Copied' : 'Copy'}
@@ -3109,8 +3109,8 @@ const MeetingRoom = () => {
 
       {/* Audio Recording -> AI Transcribe & Summarize Modal */}
       {showAudioRecapModal && (
-        <div className="fixed inset-0 bg-[#050811]/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
-          <div className="max-w-lg w-full rounded-2xl bg-[#090d1a] border border-indigo-400/40 p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4 text-white">
+        <div className="fixed inset-0 bg-[#150D29]/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
+          <div className="max-w-lg w-full rounded-2xl bg-[#1F143B] border border-indigo-400/40 p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4 text-white">
             <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-mono text-xs font-bold tracking-[0.18em] text-white uppercase flex items-center gap-2">
@@ -3166,7 +3166,7 @@ const MeetingRoom = () => {
                   </div>
                 )}
 
-                <div className="flex-1 overflow-y-auto rounded-xl bg-[#050811] border border-white/[0.08] p-4 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap font-sans">
+                <div className="flex-1 overflow-y-auto rounded-xl bg-[#150D29] border border-white/[0.08] p-4 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap font-sans">
                   {audioRecapTab === 'transcript'
                     ? (audioRecapResult?.transcript || 'No transcript text returned.')
                     : (audioRecapResult?.summary || 'No summary returned.')}
@@ -3200,13 +3200,13 @@ const MeetingRoom = () => {
 
       {/* AI Notes Drawer panel overlay */}
       {showAiNotesModal && (
-        <div className="fixed inset-0 bg-[#050811]/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
-          <div className="max-w-xl w-full bg-[#090d1a] border border-white/15 p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4">
-            <span className="absolute -top-px -left-px w-4 h-4 border-t-2 border-l-2 border-amber-400" />
+        <div className="fixed inset-0 bg-[#150D29]/85 backdrop-blur-md z-50 flex items-center justify-center p-4 sm:p-6">
+          <div className="max-w-xl w-full bg-[#1F143B] border border-white/15 p-5 sm:p-6 relative flex flex-col max-h-[85vh] overflow-hidden shadow-[0_32px_90px_rgba(0,0,0,0.75)] space-y-4">
+            <span className="absolute -top-px -left-px w-4 h-4 border-t-2 border-l-2 border-[#625DF5]" />
             <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-mono text-xs font-bold tracking-[0.18em] text-white uppercase flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400" />
+                  <Sparkles className="w-4 h-4 text-[#A5A1FF]" />
                   AI Summary Notes
                 </h3>
                 {aiNotesMeta && (
@@ -3214,7 +3214,7 @@ const MeetingRoom = () => {
                     className={`px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider font-bold border ${
                       aiNotesMeta.source === 'gemini'
                         ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-amber-500/15 border-amber-500/40 text-amber-300'
+                        : 'bg-[#625DF5]/15 border-[#625DF5]/40 text-[#C5C2FF]'
                     }`}
                   >
                     {aiNotesMeta.source === 'gemini' ? 'Gemini AI' : 'Smart Summary'}
@@ -3228,7 +3228,7 @@ const MeetingRoom = () => {
               </div>
               <button
                 onClick={() => setShowAiNotesModal(false)}
-                className="p-1.5 border border-white/10 hover:border-amber-400/50 text-slate-400 hover:text-white transition"
+                className="p-1.5 border border-white/10 hover:border-[#625DF5]/50 text-slate-400 hover:text-white transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3240,13 +3240,13 @@ const MeetingRoom = () => {
                 value={aiNotesInput}
                 onChange={(e) => setAiNotesInput(e.target.value)}
                 placeholder="Paste text written on screen / notes here for short AI bullet summary (optional)..."
-                className="flex-1 px-3 py-2 bg-[#050811] border border-white/10 focus:border-amber-400 text-xs text-slate-200 placeholder-slate-500 focus:outline-none resize-none"
+                className="flex-1 px-3 py-2 bg-[#150D29] border border-white/10 focus:border-[#625DF5] text-xs text-slate-200 placeholder-slate-500 focus:outline-none resize-none"
               />
               <button
                 type="button"
                 onClick={() => generateAINotes(aiNotesInput)}
                 disabled={generatingNotes}
-                className="px-4 py-2 bg-amber-400 hover:bg-amber-300 disabled:opacity-50 text-slate-950 font-mono text-[10px] uppercase tracking-[0.16em] font-bold transition shrink-0 flex items-center justify-center gap-1.5"
+                className="px-4 py-2 bg-[#625DF5] hover:bg-[#514BE0] disabled:opacity-50 text-white font-mono text-[10px] uppercase tracking-[0.16em] font-bold transition shrink-0 flex items-center justify-center gap-1.5"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 {generatingNotes ? 'Summarizing...' : 'Summarize'}
@@ -3254,12 +3254,12 @@ const MeetingRoom = () => {
             </div>
 
             {generatingNotes ? (
-              <div className="flex-1 min-h-[160px] flex flex-col items-center justify-center gap-3 bg-[#050811] border border-white/[0.06] p-6 text-slate-400 font-mono text-[10px] uppercase tracking-[0.2em]">
+              <div className="flex-1 min-h-[160px] flex flex-col items-center justify-center gap-3 bg-[#150D29] border border-white/[0.06] p-6 text-slate-400 font-mono text-[10px] uppercase tracking-[0.2em]">
                 <div className="w-7 h-7 border-2 border-t-amber-400 border-white/10 rounded-full animate-spin" />
                 <span>Reading screen/canvas, chat &amp; polls...</span>
               </div>
             ) : (
-              <pre className="flex-1 min-h-[140px] overflow-y-auto p-4 bg-[#050811] border border-white/[0.08] text-xs text-slate-200 font-mono leading-relaxed whitespace-pre-wrap select-text">
+              <pre className="flex-1 min-h-[140px] overflow-y-auto p-4 bg-[#150D29] border border-white/[0.08] text-xs text-slate-200 font-mono leading-relaxed whitespace-pre-wrap select-text">
                 {aiNotes}
               </pre>
             )}
@@ -3269,7 +3269,7 @@ const MeetingRoom = () => {
                 type="button"
                 onClick={handleCopyAiNotes}
                 disabled={!aiNotes || generatingNotes}
-                className="px-3.5 py-2 border border-white/15 hover:border-amber-400/50 disabled:opacity-40 text-slate-200 font-mono text-[10px] uppercase tracking-wider font-bold transition flex items-center gap-1.5"
+                className="px-3.5 py-2 border border-white/15 hover:border-[#625DF5]/50 disabled:opacity-40 text-slate-200 font-mono text-[10px] uppercase tracking-wider font-bold transition flex items-center gap-1.5"
               >
                 {aiNotesCopied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                 {aiNotesCopied ? 'Copied' : 'Copy'}
@@ -3278,7 +3278,7 @@ const MeetingRoom = () => {
                 type="button"
                 onClick={handleDownloadAiNotes}
                 disabled={!aiNotes || generatingNotes}
-                className="px-3.5 py-2 border border-white/15 hover:border-amber-400/50 disabled:opacity-40 text-slate-200 font-mono text-[10px] uppercase tracking-wider font-bold transition flex items-center gap-1.5"
+                className="px-3.5 py-2 border border-white/15 hover:border-[#625DF5]/50 disabled:opacity-40 text-slate-200 font-mono text-[10px] uppercase tracking-wider font-bold transition flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
                 Download .txt
@@ -3289,15 +3289,15 @@ const MeetingRoom = () => {
       )}
 
       {/* Bottom Sharp Command Dock */}
-      <footer className="relative px-4 py-3 bg-white/95 dark:bg-[#070b16]/95 backdrop-blur-xl border-t border-[#1a1932]/12 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 z-20 shrink-0 select-none transition-colors duration-300">
+      <footer className="relative px-4 py-3 bg-white/95 dark:bg-[#1F143B]/95 backdrop-blur-xl border-t border-[#2B1C50]/12 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 z-20 shrink-0 select-none transition-colors duration-300">
         {/* Left Side: Workspace Tool Rail */}
-        <div className="flex items-center rounded-xl overflow-hidden border border-[#1a1932]/12 dark:border-white/10 divide-x divide-[#1a1932]/12 dark:divide-white/10">
+        <div className="flex items-center rounded-xl overflow-hidden border border-[#2B1C50]/12 dark:border-white/10 divide-x divide-[#2B1C50]/12 dark:divide-white/10">
           <button
             onClick={() => setActivePanel(activePanel === 'participants' ? 'none' : 'participants')}
             className={`px-3 py-2 transition flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${
               activePanel === 'participants'
-                ? 'bg-[#3d3969] dark:bg-amber-400 text-white dark:text-slate-950 font-bold'
-                : 'text-[#5e6284] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                ? 'bg-[#625DF5] dark:bg-[#625DF5] text-white dark:text-white font-bold'
+                : 'text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
             }`}
             title="Participants List"
           >
@@ -3316,15 +3316,15 @@ const MeetingRoom = () => {
             }}
             className={`relative px-3 py-2 transition ${
               activePanel === 'polls'
-                ? 'bg-[#3d3969] dark:bg-amber-400 text-white dark:text-slate-950 font-bold'
-                : 'text-[#5e6284] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                ? 'bg-[#625DF5] dark:bg-[#625DF5] text-white dark:text-white font-bold'
+                : 'text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
             }`}
             title="Polls Panel"
           >
             <BarChart2 className="w-4 h-4" />
             {hasUnreadPoll && activePanel !== 'polls' && (
               <span
-                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-[#070b16] animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)]"
+                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-[#1F143B] animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)]"
                 aria-label="New poll created"
               />
             )}
@@ -3336,7 +3336,7 @@ const MeetingRoom = () => {
             className={`px-3 py-2 transition flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider font-bold ${
               isAudioRecapping
                 ? 'bg-rose-600 text-white animate-pulse'
-                : 'text-[#5e6284] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                : 'text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
             }`}
             title={isAudioRecapping ? 'Stop Voice Recording & Generate AI Summary' : 'Record Voice & Summarize with AI'}
           >
@@ -3348,8 +3348,8 @@ const MeetingRoom = () => {
             onClick={() => setActivePanel(activePanel === 'files' ? 'none' : 'files')}
             className={`px-3 py-2 transition ${
               activePanel === 'files'
-                ? 'bg-[#3d3969] dark:bg-amber-400 text-white dark:text-slate-950 font-bold'
-                : 'text-[#5e6284] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+                ? 'bg-[#625DF5] dark:bg-[#625DF5] text-white dark:text-white font-bold'
+                : 'text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
             }`}
             title="Shared Files"
           >
@@ -3364,7 +3364,7 @@ const MeetingRoom = () => {
             className={`p-3 rounded-xl border transition-all duration-200 ${
               micMuted
                 ? 'bg-red-600 border-red-400 text-white shadow-[0_0_20px_rgba(220,38,38,0.4)]'
-                : 'bg-[#f4f6fc] hover:bg-[#e7ebf7] border-[#1a1932]/15 text-[#1a1932] dark:bg-[#0b1020] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-white/30 dark:text-white'
+                : 'bg-[#FAF9FF] hover:bg-[#EFF0FF] border-[#2B1C50]/15 text-[#2B1C50] dark:bg-[#2B1C50] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-white/30 dark:text-white'
             }`}
             title={micMuted ? 'Unmute Microphone' : 'Mute Microphone'}
           >
@@ -3376,7 +3376,7 @@ const MeetingRoom = () => {
             className={`p-3 rounded-xl border transition-all duration-200 ${
               cameraOff
                 ? 'bg-red-600 border-red-400 text-white shadow-[0_0_20px_rgba(220,38,38,0.4)]'
-                : 'bg-[#f4f6fc] hover:bg-[#e7ebf7] border-[#1a1932]/15 text-[#1a1932] dark:bg-[#0b1020] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-white/30 dark:text-white'
+                : 'bg-[#FAF9FF] hover:bg-[#EFF0FF] border-[#2B1C50]/15 text-[#2B1C50] dark:bg-[#2B1C50] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-white/30 dark:text-white'
             }`}
             title={cameraOff ? 'Enable Camera' : 'Disable Camera'}
           >
@@ -3387,8 +3387,8 @@ const MeetingRoom = () => {
             onClick={toggleScreenSharing}
             className={`p-3 rounded-xl border transition-all duration-200 ${
               screenSharing
-                ? 'bg-[#3d3969] border-[#3d3969] text-white dark:bg-amber-400 dark:border-amber-300 dark:text-slate-950 shadow-[0_0_22px_rgba(61,57,105,0.28)] dark:shadow-[0_0_22px_rgba(251,191,36,0.35)]'
-                : 'bg-[#f4f6fc] hover:bg-[#e7ebf7] border-[#1a1932]/15 text-[#1a1932] dark:bg-[#0b1020] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-amber-400/50 dark:text-white'
+                ? 'bg-[#625DF5] border-[#625DF5] text-white dark:bg-[#625DF5] dark:border-[#A5A1FF] dark:text-white shadow-[0_0_22px_rgba(98,93,245,0.28)] dark:shadow-[0_0_22px_rgba(98,93,245,0.35)]'
+                : 'bg-[#FAF9FF] hover:bg-[#EFF0FF] border-[#2B1C50]/15 text-[#2B1C50] dark:bg-[#2B1C50] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-[#625DF5]/50 dark:text-white'
             }`}
             title="Share Screen"
           >
@@ -3406,15 +3406,15 @@ const MeetingRoom = () => {
             }}
             className={`relative p-3 rounded-xl border transition-all duration-200 ${
               whiteboardActive
-                ? 'bg-[#3d3969] border-[#3d3969] text-white dark:bg-amber-400 dark:border-amber-300 dark:text-slate-950 shadow-[0_0_22px_rgba(61,57,105,0.28)] dark:shadow-[0_0_22px_rgba(251,191,36,0.35)]'
-                : 'bg-[#f4f6fc] hover:bg-[#e7ebf7] border-[#1a1932]/15 text-[#1a1932] dark:bg-[#0b1020] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-amber-400/50 dark:text-white'
+                ? 'bg-[#625DF5] border-[#625DF5] text-white dark:bg-[#625DF5] dark:border-[#A5A1FF] dark:text-white shadow-[0_0_22px_rgba(98,93,245,0.28)] dark:shadow-[0_0_22px_rgba(98,93,245,0.35)]'
+                : 'bg-[#FAF9FF] hover:bg-[#EFF0FF] border-[#2B1C50]/15 text-[#2B1C50] dark:bg-[#2B1C50] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-[#625DF5]/50 dark:text-white'
             }`}
             title="Interactive Whiteboard"
           >
             <Clipboard className="w-5 h-5" />
             {hasUnreadWhiteboard && !whiteboardActive && (
               <span
-                className="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#f4f6fc] dark:ring-[#0b1020] animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)]"
+                className="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#FAF9FF] dark:ring-[#2B1C50] animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)]"
                 aria-label="Whiteboard updated"
               />
             )}
@@ -3427,8 +3427,8 @@ const MeetingRoom = () => {
             onClick={() => setActivePanel(activePanel === 'chat' ? 'none' : 'chat')}
             className={`px-3 py-2.5 rounded-xl font-mono text-[10px] uppercase tracking-[0.16em] font-bold border transition flex items-center gap-1.5 ${
               activePanel === 'chat'
-                ? 'bg-[#3d3969] text-white border-[#3d3969] dark:bg-amber-400 dark:text-slate-950 dark:border-amber-300'
-                : 'bg-transparent border-[#1a1932]/15 dark:border-white/15 text-[#4a4c73] dark:text-slate-300 hover:border-[#3d3969] dark:hover:border-amber-400/50 hover:text-[#1a1932] dark:hover:text-white'
+                ? 'bg-[#625DF5] text-white border-[#625DF5] dark:bg-[#625DF5] dark:text-white dark:border-[#A5A1FF]'
+                : 'bg-transparent border-[#2B1C50]/15 dark:border-white/15 text-[#5A5472] dark:text-slate-300 hover:border-[#625DF5] dark:hover:border-[#625DF5]/50 hover:text-[#2B1C50] dark:hover:text-white'
             }`}
             title="Chat Panel"
           >
@@ -3440,17 +3440,17 @@ const MeetingRoom = () => {
             onClick={handleRaiseHandClick}
             className={`px-2.5 py-2 rounded-xl border transition ${
               isHandRaised
-                ? 'bg-amber-400/20 border-amber-500 dark:border-amber-400 text-amber-700 dark:text-amber-300'
-                : 'bg-transparent border-[#1a1932]/15 dark:border-white/15 text-[#4a4c73] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-white hover:border-[#1a1932]/30 dark:hover:border-white/30'
+                ? 'bg-[#625DF5]/20 border-[#625DF5] dark:border-[#625DF5] text-[#625DF5] dark:text-[#C5C2FF]'
+                : 'bg-transparent border-[#2B1C50]/15 dark:border-white/15 text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:border-[#2B1C50]/30 dark:hover:border-white/30'
             }`}
             title="Raise Hand"
           >
             ✋
           </button>
 
-          <div className="relative group p-2.5 rounded-xl border bg-transparent border-[#1a1932]/15 dark:border-white/15 text-[#4a4c73] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-white hover:border-[#1a1932]/30 dark:hover:border-white/30 transition cursor-pointer">
+          <div className="relative group p-2.5 rounded-xl border bg-transparent border-[#2B1C50]/15 dark:border-white/15 text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:border-[#2B1C50]/30 dark:hover:border-white/30 transition cursor-pointer">
             <SmilePlus className="w-4 h-4" />
-            <div className="absolute bottom-12 right-0 rounded-xl bg-white dark:bg-[#090d1a] border border-[#1a1932]/15 dark:border-white/15 p-1.5 shadow-2xl gap-1 hidden group-hover:flex items-center animate-fade-in z-30">
+            <div className="absolute bottom-12 right-0 rounded-xl bg-white dark:bg-[#1F143B] border border-[#2B1C50]/15 dark:border-white/15 p-1.5 shadow-2xl gap-1 hidden group-hover:flex items-center animate-fade-in z-30">
               {['❤️', '🎉', '👏', '😂', '🔥', '😮'].map((emoji) => (
                 <button
                   key={emoji}
@@ -3481,16 +3481,16 @@ const MeetingRoom = () => {
 
       {/* Invite Modal overlay */}
       {showInviteModal && (
-        <div className="fixed inset-0 bg-[#050811]/85 backdrop-blur-md z-50 flex items-center justify-center p-6 animate-fade-in text-white">
-          <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#090d1a] border border-[#1a1932]/15 dark:border-white/15 p-6 relative flex flex-col shadow-[0_32px_90px_rgba(0,0,0,0.45)] text-[#1a1932] dark:text-white">
+        <div className="fixed inset-0 bg-[#150D29]/85 backdrop-blur-md z-50 flex items-center justify-center p-6 animate-fade-in text-white">
+          <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#1F143B] border border-[#2B1C50]/15 dark:border-white/15 p-6 relative flex flex-col shadow-[0_32px_90px_rgba(0,0,0,0.45)] text-[#2B1C50] dark:text-white">
             <button
               onClick={() => setShowInviteModal(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg border border-[#1a1932]/15 dark:border-white/10 hover:border-[#3d3969] dark:hover:border-amber-400/50 text-[#5e6284] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-white transition"
+              className="absolute top-4 right-4 p-1.5 rounded-lg border border-[#2B1C50]/15 dark:border-white/10 hover:border-[#625DF5] dark:hover:border-[#625DF5]/50 text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white transition"
             >
               <X className="w-4 h-4" />
             </button>
 
-            <h3 className="font-mono text-xs font-bold tracking-[0.2em] text-[#3d3969] dark:text-amber-400 uppercase mb-4 flex items-center gap-2">
+            <h3 className="font-mono text-xs font-bold tracking-[0.2em] text-[#625DF5] dark:text-[#A5A1FF] uppercase mb-4 flex items-center gap-2">
               <UserPlus className="w-4 h-4" />
               Invite Participants
             </h3>
@@ -3499,17 +3499,17 @@ const MeetingRoom = () => {
               <p className="text-[#585c7e] dark:text-slate-400">Share the room code or link below to invite peers into this PULSE session.</p>
 
               {/* Meeting Code Box */}
-              <div className="p-4 rounded-xl bg-[#f4f6fc] dark:bg-[#050811] border border-[#1a1932]/12 dark:border-white/10 space-y-1.5">
-                <span className="font-mono text-[9px] font-bold text-[#5e6284] dark:text-slate-500 uppercase tracking-[0.2em] block">Meeting ID</span>
+              <div className="p-4 rounded-xl bg-[#FAF9FF] dark:bg-[#150D29] border border-[#2B1C50]/12 dark:border-white/10 space-y-1.5">
+                <span className="font-mono text-[9px] font-bold text-[#5A5472] dark:text-slate-500 uppercase tracking-[0.2em] block">Meeting ID</span>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-sm font-mono font-bold text-[#1a1932] dark:text-white tracking-wider select-all">{meetingId}</span>
+                  <span className="text-sm font-mono font-bold text-[#2B1C50] dark:text-white tracking-wider select-all">{meetingId}</span>
                   <button
                     onClick={() => {
                       navigator.clipboard.writeText(meetingId);
                       setCopied(true);
                       setTimeout(() => setCopied(false), 2000);
                     }}
-                    className="p-1.5 rounded-lg hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[#5e6284] dark:text-slate-400 hover:text-[#3d3969] dark:hover:text-amber-300 transition"
+                    className="p-1.5 rounded-lg hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[#5A5472] dark:text-slate-400 hover:text-[#625DF5] dark:hover:text-[#C5C2FF] transition"
                     title="Copy Meeting ID"
                   >
                     {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
@@ -3518,13 +3518,13 @@ const MeetingRoom = () => {
               </div>
 
               {/* Direct URL Box */}
-              <div className="p-4 rounded-xl bg-[#f4f6fc] dark:bg-[#050811] border border-[#1a1932]/12 dark:border-white/10 space-y-1.5">
-                <span className="font-mono text-[9px] font-bold text-[#5e6284] dark:text-slate-500 uppercase tracking-[0.2em] block">Direct Join URL</span>
+              <div className="p-4 rounded-xl bg-[#FAF9FF] dark:bg-[#150D29] border border-[#2B1C50]/12 dark:border-white/10 space-y-1.5">
+                <span className="font-mono text-[9px] font-bold text-[#5A5472] dark:text-slate-500 uppercase tracking-[0.2em] block">Direct Join URL</span>
                 <div className="flex items-center justify-between gap-4">
-                  <span className="text-[11px] font-mono text-[#4a4c73] dark:text-slate-300 truncate select-all">{window.location.origin + `/meeting/${meetingId}`}</span>
+                  <span className="text-[11px] font-mono text-[#5A5472] dark:text-slate-300 truncate select-all">{window.location.origin + `/meeting/${meetingId}`}</span>
                   <button
                     onClick={handleCopyLink}
-                    className="p-1.5 rounded-lg hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[#5e6284] dark:text-slate-400 hover:text-[#3d3969] dark:hover:text-amber-300 transition"
+                    className="p-1.5 rounded-lg hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[#5A5472] dark:text-slate-400 hover:text-[#625DF5] dark:hover:text-[#C5C2FF] transition"
                     title="Copy Join URL"
                   >
                     {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
@@ -3534,13 +3534,13 @@ const MeetingRoom = () => {
 
               {/* Quick Share Buttons */}
               <div className="flex flex-col gap-2">
-                <span className="font-mono text-[9px] font-bold text-[#5e6284] dark:text-slate-500 uppercase tracking-[0.2em] block text-left">Quick Share</span>
-                <div className="grid grid-cols-3 gap-px rounded-xl overflow-hidden bg-[#1a1932]/12 dark:bg-white/10 border border-[#1a1932]/12 dark:border-white/10 font-mono text-[10px] uppercase tracking-wider font-bold">
+                <span className="font-mono text-[9px] font-bold text-[#5A5472] dark:text-slate-500 uppercase tracking-[0.2em] block text-left">Quick Share</span>
+                <div className="grid grid-cols-3 gap-px rounded-xl overflow-hidden bg-[#2B1C50]/12 dark:bg-white/10 border border-[#2B1C50]/12 dark:border-white/10 font-mono text-[10px] uppercase tracking-wider font-bold">
                   <a
                     href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Join my PULSE video call:\n${window.location.origin}/meeting/${meetingId}\nMeeting ID: ${meetingId}`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2.5 px-2 bg-[#f4f6fc] dark:bg-[#090d1a] hover:bg-emerald-500/15 text-center text-emerald-600 dark:text-emerald-400 transition flex items-center justify-center"
+                    className="py-2.5 px-2 bg-[#FAF9FF] dark:bg-[#1F143B] hover:bg-emerald-500/15 text-center text-emerald-600 dark:text-emerald-400 transition flex items-center justify-center"
                   >
                     WhatsApp
                   </a>
@@ -3549,7 +3549,7 @@ const MeetingRoom = () => {
                     href={`https://t.me/share/url?url=${encodeURIComponent(window.location.origin + `/meeting/${meetingId}`)}&text=${encodeURIComponent(`Join my PULSE video call!`)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2.5 px-2 bg-[#f4f6fc] dark:bg-[#090d1a] hover:bg-sky-500/15 text-center text-sky-600 dark:text-sky-400 transition flex items-center justify-center"
+                    className="py-2.5 px-2 bg-[#FAF9FF] dark:bg-[#1F143B] hover:bg-sky-500/15 text-center text-sky-600 dark:text-sky-400 transition flex items-center justify-center"
                   >
                     Telegram
                   </a>
@@ -3570,7 +3570,7 @@ const MeetingRoom = () => {
                         setTimeout(() => setCopied(false), 2000);
                       }
                     }}
-                    className="py-2.5 px-2 bg-[#f4f6fc] dark:bg-[#090d1a] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-center text-[#1a1932] dark:text-slate-300 transition flex items-center justify-center"
+                    className="py-2.5 px-2 bg-[#FAF9FF] dark:bg-[#1F143B] hover:bg-black/[0.04] dark:hover:bg-white/[0.06] text-center text-[#2B1C50] dark:text-slate-300 transition flex items-center justify-center"
                   >
                     {navigator.share ? 'Share' : (copied ? 'Copied' : 'Copy')}
                   </button>
@@ -3584,7 +3584,7 @@ const MeetingRoom = () => {
                   setCopied(true);
                   setTimeout(() => setCopied(false), 2000);
                 }}
-                className="w-full py-3 rounded-xl bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-white dark:text-slate-950 font-mono text-[11px] uppercase tracking-[0.16em] font-bold transition flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-xl bg-[#625DF5] hover:bg-[#514BE0] dark:bg-[#625DF5] dark:hover:bg-[#514BE0] text-white dark:text-white font-mono text-[11px] uppercase tracking-[0.16em] font-bold transition flex items-center justify-center gap-2"
               >
                 {copied ? (
                   <>
@@ -3605,11 +3605,11 @@ const MeetingRoom = () => {
 
       {/* Host End Meeting Confirmation Modal */}
       {showEndModal && (
-        <div className="fixed inset-0 bg-[#050811]/85 backdrop-blur-md z-50 flex items-center justify-center p-6 animate-fade-in text-white">
-          <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#090d1a] border border-red-500/35 p-6 relative flex flex-col shadow-[0_32px_90px_rgba(0,0,0,0.45)] space-y-5 text-[#1a1932] dark:text-white">
+        <div className="fixed inset-0 bg-[#150D29]/85 backdrop-blur-md z-50 flex items-center justify-center p-6 animate-fade-in text-white">
+          <div className="max-w-md w-full rounded-2xl bg-white dark:bg-[#1F143B] border border-red-500/35 p-6 relative flex flex-col shadow-[0_32px_90px_rgba(0,0,0,0.45)] space-y-5 text-[#2B1C50] dark:text-white">
             <button
               onClick={() => setShowEndModal(false)}
-              className="absolute top-4 right-4 p-1.5 rounded-lg border border-[#1a1932]/15 dark:border-white/10 hover:border-red-400/50 text-[#5e6284] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-white transition"
+              className="absolute top-4 right-4 p-1.5 rounded-lg border border-[#2B1C50]/15 dark:border-white/10 hover:border-red-400/50 text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white transition"
             >
               <X className="w-4 h-4" />
             </button>
@@ -3620,7 +3620,7 @@ const MeetingRoom = () => {
               </div>
               <div>
                 <p className="font-mono text-[9px] uppercase tracking-[0.22em] text-red-500 dark:text-red-400 font-bold">Host Action</p>
-                <h3 className="text-lg font-black tracking-tight text-[#1a1932] dark:text-white mt-0.5">End call?</h3>
+                <h3 className="text-lg font-black tracking-tight text-[#2B1C50] dark:text-white mt-0.5">End call?</h3>
                 <p className="text-xs text-[#585c7e] dark:text-slate-400 mt-1">End this session for all participants or step out quietly.</p>
               </div>
             </div>
@@ -3629,7 +3629,7 @@ const MeetingRoom = () => {
               <button
                 type="button"
                 onClick={handleCatchMeUp}
-                className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 transition flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-xl bg-[#625DF5] hover:bg-[#514BE0] text-white transition flex items-center justify-center gap-2"
               >
                 <Zap className="w-4 h-4" />
                 Get Voice + Chat Summary First
@@ -3645,7 +3645,7 @@ const MeetingRoom = () => {
 
               <button
                 onClick={handleLeaveMeeting}
-                className="w-full py-3 rounded-xl bg-[#f4f6fc] hover:bg-[#e7ebf7] dark:bg-transparent dark:hover:bg-white/[0.06] border border-[#1a1932]/15 dark:border-white/15 text-[#1a1932] dark:text-slate-200 transition flex items-center justify-center gap-2"
+                className="w-full py-3 rounded-xl bg-[#FAF9FF] hover:bg-[#EFF0FF] dark:bg-transparent dark:hover:bg-white/[0.06] border border-[#2B1C50]/15 dark:border-white/15 text-[#2B1C50] dark:text-slate-200 transition flex items-center justify-center gap-2"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Just Leave
@@ -3653,7 +3653,7 @@ const MeetingRoom = () => {
 
               <button
                 onClick={() => setShowEndModal(false)}
-                className="w-full py-2 text-[10px] text-[#5e6284] dark:text-slate-500 hover:text-[#1a1932] dark:hover:text-white transition"
+                className="w-full py-2 text-[10px] text-[#5A5472] dark:text-slate-500 hover:text-[#2B1C50] dark:hover:text-white transition"
               >
                 Cancel
               </button>

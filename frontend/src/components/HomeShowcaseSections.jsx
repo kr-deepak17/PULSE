@@ -236,7 +236,7 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
     el.style.transition = 'transform 0.12s cubic-bezier(0.22,1,0.36,1)';
     el.style.transform = `perspective(1500px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
     if (sheenRef.current) {
-      sheenRef.current.style.background = `radial-gradient(520px circle at ${(nx * 100).toFixed(1)}% ${(ny * 100).toFixed(1)}%, rgba(251,191,36,0.12), transparent 60%)`;
+      sheenRef.current.style.background = `radial-gradient(520px circle at ${(nx * 100).toFixed(1)}% ${(ny * 100).toFixed(1)}%, rgba(98,93,245,0.12), transparent 60%)`;
     }
   };
 
@@ -264,26 +264,25 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
   return (
     <>
       {/* ====================================================================
-          PAGE 2: STICKY SCROLL-STEPPED 3D STAGE (Steps 01 → 05 on scroll!)
+          PAGE 2: STICKY SCROLL-STEPPED LOOM STAGE (Steps 01 → 05 on scroll!)
           ==================================================================== */}
       <section
         id="pulse-features"
         ref={trackRef}
         style={{ height: `${TABS.length * 55}vh` }}
-        className="relative bg-[#ebeef8] dark:bg-[#070c18] text-[#1a1932] dark:text-slate-100 transition-colors duration-700"
+        className="relative bg-[#F7F6FE] dark:bg-[#191030] text-[#2B1C50] dark:text-[#F4F3FF] transition-colors duration-700"
       >
-        {/* Pinned Viewport (zero blur animation cost for locked 60/120fps) */}
         <div
           className="sticky top-0 h-screen flex flex-col justify-center py-6 sm:py-8 px-5 sm:px-8 lg:px-12 overflow-hidden"
           style={{ willChange: 'transform' }}
         >
-          {/* Static soft radial glow (10x cheaper than animated CSS blur!) */}
+          {/* Soft Loom lavender & blush radial wash */}
           <div
             aria-hidden="true"
-            className="absolute inset-0 pointer-events-none opacity-80 dark:opacity-100"
+            className="absolute inset-0 pointer-events-none opacity-90 dark:opacity-100"
             style={{
               background:
-                'radial-gradient(640px circle at 88% 18%, rgba(99,102,241,0.12), transparent 60%), radial-gradient(520px circle at 10% 88%, rgba(251,191,36,0.09), transparent 60%)',
+                'radial-gradient(640px circle at 88% 18%, rgba(98,93,245,0.12), transparent 60%), radial-gradient(520px circle at 10% 88%, rgba(215,212,251,0.35), transparent 60%)',
             }}
           />
 
@@ -295,35 +294,34 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
           >
             {/* Editorial Header */}
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-              <div className="space-y-2">
-                <div className="text-xs font-semibold tracking-wider text-[#3d3969] dark:text-amber-400 flex items-center gap-2.5">
-                  <span>01 / Inside the Meeting Room</span>
-                  <span className="text-[#585c7e] dark:text-slate-400">·</span>
-                  <span className="text-[#585c7e] dark:text-slate-400">
+              <div className="space-y-2.5">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EFF0FF] dark:bg-[#2B1C50] border border-[#D7D4FB] dark:border-[#625DF5]/35 text-xs font-semibold text-[#625DF5] dark:text-[#C5C2FF]">
+                  <span>01 · Inside the Meeting Room</span>
+                  <span className="opacity-40">·</span>
+                  <span>
                     Step {currentTab.num} of 0{TABS.length}
                   </span>
                 </div>
-                <h2 className="text-4xl lg:text-5xl font-bold tracking-tight leading-[1.05]">
+                <h2 className="text-4xl lg:text-5xl font-extrabold tracking-[-0.03em] leading-[1.06] text-[#2B1C50] dark:text-white">
                   Everything lives{' '}
-                  <span className="text-[#3d3969] dark:text-amber-400">on screen.</span>
+                  <span className="text-[#625DF5] dark:text-[#9F9BFF]">on screen.</span>
                 </h2>
               </div>
-              <p className="text-sm text-[#585c7e] dark:text-slate-400 max-w-md leading-relaxed">
+              <p className="text-sm text-[#5A5472] dark:text-[#B8B2D4] max-w-md leading-relaxed font-medium">
                 {currentTab.caption}
               </p>
             </div>
 
-            {/* Sharp Full-Width Hairline Tab Strip with GPU-composited scaleX progress! */}
+            {/* Clean Loom Hairline Tab Strip with GPU-composited scaleX progress! */}
             <div
               role="tablist"
               aria-label="PULSE feature tour"
-              className="relative border-b border-[#1a1932]/15 dark:border-white/15 flex items-center gap-6 sm:gap-10 overflow-x-auto no-scrollbar"
+              className="relative border-b border-[#E4E1F4] dark:border-white/15 flex items-center gap-6 sm:gap-10 overflow-x-auto no-scrollbar"
             >
-              {/* Continuous master hairline sliding smoothly with scroll */}
               <span
                 ref={masterBarRef}
                 aria-hidden="true"
-                className="pointer-events-none hidden sm:block absolute left-0 right-0 bottom-[-1px] h-[1px] bg-[#3d3969]/35 dark:bg-amber-400/35 origin-left"
+                className="pointer-events-none hidden sm:block absolute left-0 right-0 bottom-[-1px] h-[2px] bg-[#625DF5]/25 origin-left"
                 style={{ transform: 'scaleX(0)', willChange: 'transform' }}
               />
               {TABS.map((tab, idx) => {
@@ -338,17 +336,17 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                     aria-selected={active}
                     aria-controls={`panel-${tab.id}`}
                     onClick={() => scrollToTab(idx)}
-                    className={`pulse-btn-ghost relative rounded-none pb-3 pt-1 whitespace-nowrap gap-2 hover:bg-transparent dark:hover:bg-transparent ${
+                    className={`relative rounded-none pb-3 pt-1 whitespace-nowrap inline-flex items-center gap-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#625DF5] ${
                       active
-                        ? 'text-[#1a1932] dark:text-slate-100'
+                        ? 'text-[#2B1C50] dark:text-white'
                         : passed
-                        ? 'text-[#3d3969] dark:text-amber-400'
-                        : 'text-[#585c7e] dark:text-slate-400 hover:text-[#1a1932] dark:hover:text-slate-100'
+                        ? 'text-[#625DF5] dark:text-[#A5A1FF]'
+                        : 'text-[#5A5472] dark:text-[#9A93B8] hover:text-[#2B1C50] dark:hover:text-white'
                     }`}
                   >
                     <span
                       className={`text-xs font-bold ${
-                        active || passed ? 'text-[#3d3969] dark:text-amber-400' : ''
+                        active || passed ? 'text-[#625DF5] dark:text-[#A5A1FF]' : ''
                       }`}
                     >
                       {tab.num}
@@ -357,13 +355,12 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                       {tab.label}
                     </span>
 
-                    {/* Direct-DOM GPU progress bar (NO width reflow, NO React re-renders!) */}
-                    <span className="absolute left-0 right-0 bottom-[-1px] h-[2px] overflow-hidden">
+                    <span className="absolute left-0 right-0 bottom-[-1px] h-[2.5px] overflow-hidden rounded-full">
                       <span
                         ref={(el) => {
                           barRefs.current[idx] = el;
                         }}
-                        className="block w-full h-full bg-[#3d3969] dark:bg-amber-400 origin-left"
+                        className="block w-full h-full bg-[#625DF5] origin-left"
                         style={{ transform: 'scaleX(0)', willChange: 'transform' }}
                       />
                     </span>
@@ -372,7 +369,7 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
               })}
             </div>
 
-            {/* Borderless 3D Perspective Live Viewport */}
+            {/* Crisp Loom Rounded-[28px] 3D Perspective Live Viewport */}
             <div
               ref={stageRef}
               onMouseMove={handleStageMove}
@@ -381,24 +378,30 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                 transform: 'perspective(1500px) rotateX(0deg) rotateY(0deg)',
                 willChange: 'transform',
               }}
-              className="relative w-full h-[58vh] min-h-[400px] max-h-[540px] rounded-2xl border border-[#1a1932]/15 dark:border-white/15 bg-white/95 dark:bg-[#091022] flex flex-col overflow-hidden"
+              className="relative w-full h-[58vh] min-h-[400px] max-h-[540px] rounded-[28px] border border-[#E4E1F4] dark:border-white/12 bg-white dark:bg-[#1F143B] shadow-[0_28px_72px_rgba(43,28,80,0.10)] dark:shadow-[0_28px_80px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
             >
-            {/* Dynamic cursor light sheen across the 3D plane */}
             <div
               ref={sheenRef}
               className="pointer-events-none absolute inset-0 z-30 opacity-60 dark:opacity-45"
             />
 
-            {/* Minimal top status bar */}
-            <div className="relative z-20 flex items-center justify-between px-5 sm:px-7 py-3 border-b border-[#1a1932]/10 dark:border-white/10 text-xs font-semibold text-[#585c7e] dark:text-slate-400 shrink-0">
-              <span>Meeting Room · {currentTab.label}</span>
+            {/* Minimal Loom browser-window top bar */}
+            <div className="relative z-20 flex items-center justify-between px-5 sm:px-7 py-3 bg-[#FAF9FF] dark:bg-[#18102F] border-b border-[#E4E1F4] dark:border-white/10 text-xs font-semibold text-[#5A5472] dark:text-[#B8B2D4] shrink-0">
+              <div className="flex items-center gap-3">
+                <span className="hidden sm:flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#FF6B6B]/80" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#FFD166]/85" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-[#06D6A0]/80" />
+                </span>
+                <span>Meeting Room · {currentTab.label}</span>
+              </div>
               <span className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-bold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 Live Sync
               </span>
             </div>
 
-            {/* Stacked GPU-composited Scene Deck: ALL 5 panels stay mounted & cross-glide smoothly! */}
+            {/* Stacked GPU-composited Scene Deck */}
             <div className="relative z-10 flex-1 min-h-0 overflow-hidden">
               {/* PANEL 01: VIDEO */}
               <div
@@ -416,22 +419,23 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                 }`}
               >
                 <div className="flex-1 min-h-0 flex flex-col">
-                  {/* Edge-to-edge 2x2 Video Wall */}
-                  <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 grid-rows-4 sm:grid-rows-2 gap-px bg-[#1a1932]/15 dark:bg-white/12">
+                  <div className="flex-1 min-h-0 grid grid-cols-1 sm:grid-cols-2 grid-rows-4 sm:grid-rows-2 gap-1.5 p-2 bg-[#F4F3FF] dark:bg-[#150D29]">
                     {DEMO_PARTICIPANTS.map((person, idx) => {
                       const speaking = idx === activeSpeaker && !(idx === 0 && demoMuted);
                       const camOff = idx === 0 && demoCamOff;
                       return (
                         <div
                           key={person.name}
-                          className="relative min-h-0 bg-[#0e1528] overflow-hidden group"
+                          className={`relative min-h-0 rounded-2xl bg-[#1F143B] overflow-hidden group transition-all ${
+                            speaking ? 'ring-2 ring-[#625DF5]' : ''
+                          }`}
                         >
                           {camOff ? (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#0c1324] text-slate-200">
-                              <span className="text-2xl font-bold text-amber-400 tracking-wider">
+                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#1F143B] text-white">
+                              <span className="w-12 h-12 rounded-full bg-[#625DF5] flex items-center justify-center text-lg font-bold">
                                 DK
                               </span>
-                              <span className="text-xs font-medium text-slate-400">
+                              <span className="text-xs font-medium text-[#C5BFE2]">
                                 Camera Off
                               </span>
                             </div>
@@ -442,39 +446,37 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                                 alt={person.name}
                                 className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
                               />
-                              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/15" />
+                              <div className="absolute inset-0 bg-gradient-to-t from-[#150D29]/75 via-transparent to-[#150D29]/15" />
                             </>
                           )}
 
-                          {/* Active speaker indicator bar along bottom edge */}
+                          {/* Active speaker indicator bar */}
                           <div
                             className={`absolute inset-x-0 bottom-0 h-[3px] transition-all duration-300 ${
-                              speaking ? 'bg-emerald-400 opacity-100' : 'opacity-0'
+                              speaking ? 'bg-[#625DF5] opacity-100' : 'opacity-0'
                             }`}
                           />
 
-                          {/* Top-left participant label */}
-                          <div className="absolute top-3 left-3 flex items-center gap-2 text-xs font-semibold text-white bg-black/55 px-2.5 py-1 rounded-lg backdrop-blur-sm">
+                          {/* Top-left participant pill */}
+                          <div className="absolute top-3 left-3 flex items-center gap-2 text-xs font-semibold text-white bg-[#150D29]/65 px-3 py-1 rounded-full backdrop-blur-md">
                             <span
                               className={`w-1.5 h-1.5 rounded-full ${
                                 speaking ? 'bg-emerald-400 animate-pulse' : 'bg-white/50'
                               }`}
                             />
                             {person.name}
-                            <span className={person.role === 'HOST' ? 'text-amber-400' : 'text-slate-200'}>
+                            <span className={person.role === 'HOST' ? 'text-[#C5C2FF]' : 'text-white/75'}>
                               · {person.role === 'HOST' ? 'Host' : 'Live'}
                             </span>
                           </div>
 
-                          {/* Raised hand tag */}
                           {idx === 0 && demoHand && (
-                            <div className="absolute top-3 right-3 text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-400 text-[#11172a]">
+                            <div className="absolute top-3 right-3 text-xs font-bold px-2.5 py-1 rounded-full bg-[#625DF5] text-white shadow-md">
                               Hand Raised
                             </div>
                           )}
 
-                          {/* Bottom-right mute icon */}
-                          <div className="absolute bottom-3 right-3 w-7 h-7 rounded-lg bg-black/55 backdrop-blur-sm flex items-center justify-center text-white">
+                          <div className="absolute bottom-3 right-3 w-7 h-7 rounded-full bg-[#150D29]/65 backdrop-blur-md flex items-center justify-center text-white">
                             {idx === 0 && demoMuted ? (
                               <MicOff className="w-3.5 h-3.5 text-rose-400" />
                             ) : (
@@ -486,45 +488,45 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                     })}
                   </div>
 
-                  {/* Clean interactive control strip */}
-                  <div className="flex flex-wrap items-center justify-between gap-4 px-5 sm:px-7 py-3 border-t border-[#1a1932]/10 dark:border-white/10">
-                    <span className="text-xs font-medium text-[#585c7e] dark:text-slate-400">
+                  {/* Clean Loom control strip */}
+                  <div className="flex flex-wrap items-center justify-between gap-4 px-5 sm:px-7 py-3 bg-white dark:bg-[#1F143B] border-t border-[#E4E1F4] dark:border-white/10">
+                    <span className="text-xs font-medium text-[#5A5472] dark:text-[#B8B2D4]">
                       4 People · HD Video Call · Interactive Demo
                     </span>
-                    <div className="flex items-center gap-3 text-xs font-semibold">
+                    <div className="flex items-center gap-2 text-xs font-semibold">
                       <button
                         type="button"
                         onClick={() => setDemoMuted((m) => !m)}
                         className={`pulse-btn-ghost px-3 py-1.5 ${
-                          demoMuted ? 'text-rose-600 dark:text-rose-400' : ''
+                          demoMuted ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' : ''
                         }`}
                       >
-                        {demoMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+                        {demoMuted ? <MicOff className="w-3.5 h-3.5" /> : <Mic className="w-3.5 h-3.5" />}
                         {demoMuted ? 'Unmute' : 'Mute'}
                       </button>
                       <button
                         type="button"
                         onClick={() => setDemoCamOff((c) => !c)}
                         className={`pulse-btn-ghost px-3 py-1.5 ${
-                          demoCamOff ? 'text-rose-600 dark:text-rose-400' : ''
+                          demoCamOff ? 'bg-rose-50 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300' : ''
                         }`}
                       >
-                        {demoCamOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
+                        {demoCamOff ? <VideoOff className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
                         {demoCamOff ? 'Cam On' : 'Cam Off'}
                       </button>
                       <button
                         type="button"
                         onClick={() => setDemoHand((h) => !h)}
                         className={`pulse-btn-ghost px-3 py-1.5 ${
-                          demoHand ? 'text-amber-600 dark:text-amber-400' : ''
+                          demoHand ? 'bg-[#625DF5] text-white dark:bg-[#625DF5] dark:text-white' : ''
                         }`}
                       >
                         {demoHand ? 'Lower Hand' : 'Raise Hand'}
                       </button>
-                      <span className="hidden sm:flex items-center gap-1.5 text-xs text-[#585c7e] dark:text-slate-400 px-2">
+                      <span className="hidden sm:flex items-center gap-1.5 text-xs text-[#5A5472] dark:text-[#B8B2D4] px-2">
                         <Monitor className="w-4 h-4" /> Share
                       </span>
-                      <span className="flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400 px-2">
+                      <span className="flex items-center gap-1.5 text-xs text-rose-600 dark:text-rose-400 px-2 font-bold">
                         <PhoneOff className="w-4 h-4" /> End
                       </span>
                     </div>
@@ -547,13 +549,12 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                     : 'opacity-0 translate-y-7 scale-[0.985] pointer-events-none z-0'
                 }`}
               >
-                <div className="relative flex-1 min-h-0 bg-[#f4f5fb] dark:bg-[#060b16] overflow-hidden">
-                  {/* Architectural drafting grid */}
+                <div className="relative flex-1 min-h-0 bg-[#FAF9FF] dark:bg-[#150D29] overflow-hidden">
                   <div
-                    className="absolute inset-0 opacity-50 dark:opacity-25"
+                    className="absolute inset-0 opacity-65 dark:opacity-25"
                     style={{
                       backgroundImage:
-                        'linear-gradient(to right, rgba(99,102,241,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(99,102,241,0.16) 1px, transparent 1px)',
+                        'linear-gradient(to right, rgba(98,93,245,0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(98,93,245,0.12) 1px, transparent 1px)',
                       backgroundSize: '42px 42px',
                     }}
                   />
@@ -563,13 +564,12 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                       pathLength="1"
                       d="M 80 310 C 190 95, 340 360, 480 185 S 710 90, 825 235"
                       fill="none"
-                      stroke="#8b5cf6"
+                      stroke="#625DF5"
                       strokeWidth="5"
                       strokeLinecap="round"
                       className="animate-draw-line"
                     />
 
-                    {/* Moveable shape with dashed selection frame */}
                     <g className="animate-drag-circle">
                       <rect
                         x="230"
@@ -577,28 +577,29 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                         width="136"
                         height="136"
                         fill="none"
-                        stroke="#3b82f6"
+                        stroke="#625DF5"
                         strokeWidth="1.8"
                         strokeDasharray="6 5"
+                        rx="12"
                       />
                       <circle
                         cx="298"
                         cy="178"
                         r="50"
-                        fill="rgba(251, 191, 36, 0.2)"
-                        stroke="#f59e0b"
+                        fill="rgba(98, 93, 245, 0.16)"
+                        stroke="#625DF5"
                         strokeWidth="4"
                       />
                     </g>
 
-                    {/* Architectural node box */}
                     <rect
                       x="595"
                       y="225"
                       width="190"
                       height="96"
-                      fill="rgba(99, 102, 241, 0.14)"
-                      stroke="#6366f1"
+                      rx="18"
+                      fill="rgba(239, 240, 255, 0.9)"
+                      stroke="#625DF5"
                       strokeWidth="3"
                     />
                     <text
@@ -607,17 +608,16 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                       textAnchor="middle"
                       fontSize="18"
                       fontWeight="700"
-                      className="fill-[#1a1932] dark:fill-slate-100"
+                      className="fill-[#2B1C50]"
                     >
                       Architecture Flow
                     </text>
                   </svg>
 
-                  {/* Corner live indicators */}
-                  <div className="absolute bottom-5 left-5 text-xs font-medium text-[#585c7e] dark:text-slate-400">
+                  <div className="absolute bottom-5 left-5 text-xs font-medium text-[#5A5472] dark:text-[#B8B2D4]">
                     Select &amp; Move · 1-Step Undo · Synced Across Reloads
                   </div>
-                  <div className="absolute bottom-5 right-5 flex items-center gap-2 text-xs font-bold px-3 py-1.5 rounded-lg border border-[#1a1932]/15 dark:border-amber-400/40 bg-white/90 dark:bg-[#0b1224]/95 text-[#1a1932] dark:text-amber-400">
+                  <div className="absolute bottom-5 right-5 flex items-center gap-2 text-xs font-bold px-3.5 py-1.5 rounded-full border border-[#D7D4FB] dark:border-[#625DF5]/40 bg-white dark:bg-[#2B1C50] text-[#625DF5] dark:text-[#C5C2FF] shadow-sm">
                     <PenTool className="w-3.5 h-3.5" />
                     Deepak is drawing...
                   </div>
@@ -641,55 +641,57 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
               >
                 <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 gap-6">
                   <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h3 className="text-2xl font-bold tracking-tight">
+                    <h3 className="text-2xl font-extrabold tracking-tight text-[#2B1C50] dark:text-white">
                       Which meeting experience feels faster?
                     </h3>
-                    <span className="text-xs font-semibold flex items-center gap-2 text-rose-600 dark:text-amber-400">
+                    <span className="text-xs font-semibold flex items-center gap-2 px-3 py-1 rounded-full bg-[#FBE8E4] dark:bg-rose-500/20 text-rose-600 dark:text-rose-300">
                       <span className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
                       Click any row to vote
                     </span>
                   </div>
 
-                  {/* Clean hairline poll rows */}
-                  <div className="divide-y divide-[#1a1932]/12 dark:divide-white/12 border-y border-[#1a1932]/12 dark:border-white/12">
+                  <div className="space-y-3">
                     {[
-                      { label: 'PULSE — all-in-one meeting room', bar: 'bg-[#3d3969] dark:bg-amber-400' },
-                      { label: 'Google Meet + 4 extra tabs', bar: 'bg-slate-400 dark:bg-slate-500' },
-                      { label: 'Desktop video apps', bar: 'bg-indigo-400 dark:bg-indigo-500' },
+                      { label: 'PULSE — all-in-one meeting room', bar: 'bg-[#625DF5]' },
+                      { label: 'Google Meet + 4 extra tabs', bar: 'bg-[#C5C2DF] dark:bg-white/25' },
+                      { label: 'Desktop video apps', bar: 'bg-[#A5A1FF] dark:bg-[#625DF5]/60' },
                     ].map((opt, idx) => {
                       const pct = totalVotes > 0 ? Math.round((pollVotes[idx] / totalVotes) * 100) : 0;
                       const picked = pollChoice === idx;
                       return (
-                        <div key={idx}>
-                          <button
-                            type="button"
-                            onClick={() => handleVote(idx)}
-                            className="pulse-btn-ghost w-full rounded-none py-5 px-1 flex-col items-stretch gap-2.5 text-left hover:bg-black/[0.02] dark:hover:bg-white/[0.02]"
-                          >
-                            <div className="flex items-baseline justify-between gap-4">
-                              <span className="text-base font-bold flex items-center gap-2">
-                                {picked && (
-                                  <Check className="w-4 h-4 text-[#3d3969] dark:text-amber-400" />
-                                )}
-                                {opt.label}
-                              </span>
-                              <span className="text-2xl font-bold tracking-tight tabular-nums">
-                                {pct}%
-                              </span>
-                            </div>
-                            <div className="h-[3px] w-full bg-[#1a1932]/10 dark:bg-white/10">
-                              <div
-                                className={`h-full transition-all duration-500 ease-out ${opt.bar}`}
-                                style={{ width: `${pct}%` }}
-                              />
-                            </div>
-                          </button>
-                        </div>
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => handleVote(idx)}
+                          className={`w-full rounded-2xl p-4 flex flex-col gap-2.5 text-left border transition-all ${
+                            picked
+                              ? 'bg-[#EFF0FF] dark:bg-[#2B1C50] border-[#625DF5]/50 shadow-sm'
+                              : 'bg-[#FAF9FF] dark:bg-white/[0.03] border-[#E4E1F4] dark:border-white/10 hover:border-[#625DF5]/35'
+                          }`}
+                        >
+                          <div className="flex items-baseline justify-between gap-4">
+                            <span className="text-base font-bold text-[#2B1C50] dark:text-white flex items-center gap-2">
+                              {picked && (
+                                <Check className="w-4 h-4 text-[#625DF5] dark:text-[#A5A1FF]" />
+                              )}
+                              {opt.label}
+                            </span>
+                            <span className="text-2xl font-extrabold tracking-tight tabular-nums text-[#2B1C50] dark:text-white">
+                              {pct}%
+                            </span>
+                          </div>
+                          <div className="h-2 w-full rounded-full bg-[#E4E1F4] dark:bg-white/10 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-500 ease-out ${opt.bar}`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </button>
                       );
                     })}
                   </div>
 
-                  <div className="text-xs font-medium text-[#585c7e] dark:text-slate-400">
+                  <div className="text-xs font-medium text-[#5A5472] dark:text-[#B8B2D4]">
                     {totalVotes} Live Votes · Synced across all participants
                   </div>
                 </div>
@@ -712,15 +714,15 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
               >
                 <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 gap-6">
                   <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h3 className="text-2xl font-bold tracking-tight">
+                    <h3 className="text-2xl font-extrabold tracking-tight text-[#2B1C50] dark:text-white">
                       Shared meeting ledger
                     </h3>
-                    <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">
+                    <span className="text-xs px-3 py-1 rounded-full bg-[#E6F4EC] dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 font-bold">
                       Unsafe Files Blocked
                     </span>
                   </div>
 
-                  <div className="divide-y divide-[#1a1932]/12 dark:divide-white/12 border-y border-[#1a1932]/12 dark:border-white/12">
+                  <div className="divide-y divide-[#E4E1F4] dark:divide-white/10 rounded-2xl border border-[#E4E1F4] dark:border-white/10 bg-[#FAF9FF] dark:bg-[#150D29]/60 overflow-hidden">
                     {[
                       { name: 'Q4_Product_Deck.pdf', type: 'PDF', size: '2.4 MB', state: 'Exact Format' },
                       { name: 'PULSE_Launch_Reel.mp4', type: 'MP4', size: '7.8 MB', state: 'Ready' },
@@ -728,33 +730,33 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                     ].map((f) => (
                       <div
                         key={f.name}
-                        className="py-5 grid grid-cols-12 items-center gap-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition"
+                        className="px-5 py-4 grid grid-cols-12 items-center gap-3 hover:bg-[#EFF0FF]/60 dark:hover:bg-white/[0.03] transition"
                       >
-                        <span className="col-span-2 sm:col-span-1 text-xs font-bold text-[#3d3969] dark:text-amber-400">
+                        <span className="col-span-2 sm:col-span-1 text-[11px] font-bold px-2 py-1 rounded-lg bg-[#EFF0FF] dark:bg-[#625DF5]/20 text-[#625DF5] dark:text-[#C5C2FF] text-center">
                           {f.type}
                         </span>
                         <div className="col-span-6 sm:col-span-6">
-                          <div className="text-base font-bold truncate">{f.name}</div>
+                          <div className="text-sm sm:text-base font-bold text-[#2B1C50] dark:text-white truncate">{f.name}</div>
                           {f.state === 'Uploading' && (
-                            <div className="h-[2px] w-full bg-[#1a1932]/10 dark:bg-white/10 mt-2">
-                              <div className="h-full bg-[#3d3969] dark:bg-amber-400 animate-progress-loop" />
+                            <div className="h-1.5 w-full rounded-full bg-[#E4E1F4] dark:bg-white/10 mt-2 overflow-hidden">
+                              <div className="h-full rounded-full bg-[#625DF5] animate-progress-loop" />
                             </div>
                           )}
                         </div>
-                        <span className="col-span-2 text-xs text-[#585c7e] dark:text-slate-400 hidden sm:block">
+                        <span className="col-span-2 text-xs text-[#5A5472] dark:text-[#B8B2D4] hidden sm:block">
                           {f.size}
                         </span>
                         <span className="col-span-4 sm:col-span-3 flex items-center justify-end gap-2 text-xs font-bold">
-                          <span className={f.state === 'Uploading' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}>
+                          <span className={f.state === 'Uploading' ? 'text-[#625DF5] dark:text-[#A5A1FF]' : 'text-emerald-600 dark:text-emerald-400'}>
                             {f.state}
                           </span>
-                          <Download className="w-3.5 h-3.5" />
+                          <Download className="w-3.5 h-3.5 text-[#5A5472] dark:text-[#B8B2D4]" />
                         </span>
                       </div>
                     ))}
                   </div>
 
-                  <div className="text-xs font-medium text-[#585c7e] dark:text-slate-400">
+                  <div className="text-xs font-medium text-[#5A5472] dark:text-[#B8B2D4]">
                     Private Secure Download · Original Filename Preserved
                   </div>
                 </div>
@@ -775,37 +777,37 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
               >
                 <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 gap-6">
                   <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h3 className="text-2xl font-bold tracking-tight">
+                    <h3 className="text-2xl font-extrabold tracking-tight text-[#2B1C50] dark:text-white">
                       Meeting room access &amp; host controls
                     </h3>
-                    <span className="text-xs font-medium text-[#585c7e] dark:text-slate-400">
+                    <span className="text-xs font-medium text-[#5A5472] dark:text-[#B8B2D4]">
                       Click Allow, Restrict, or Block
                     </span>
                   </div>
 
-                  <div className="divide-y divide-[#1a1932]/12 dark:divide-white/12 border-y border-[#1a1932]/12 dark:border-white/12">
-                    <div className="py-5 flex items-center justify-between gap-4">
+                  <div className="divide-y divide-[#E4E1F4] dark:divide-white/10 rounded-2xl border border-[#E4E1F4] dark:border-white/10 bg-[#FAF9FF] dark:bg-[#150D29]/60 overflow-hidden">
+                    <div className="px-6 py-5 flex items-center justify-between gap-4">
                       <div>
-                        <div className="text-base font-bold">Deepak Kumar</div>
-                        <div className="text-xs text-[#585c7e] dark:text-slate-400">
+                        <div className="text-base font-bold text-[#2B1C50] dark:text-white">Deepak Kumar</div>
+                        <div className="text-xs text-[#5A5472] dark:text-[#B8B2D4]">
                           Verified Host · Meeting Owner
                         </div>
                       </div>
-                      <span className="text-xs font-bold text-[#3d3969] dark:text-amber-400">
+                      <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#EFF0FF] dark:bg-[#625DF5]/25 text-[#625DF5] dark:text-[#C5C2FF]">
                         Host
                       </span>
                     </div>
 
-                    <div className="py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+                    <div className="px-6 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
                       <div>
-                        <div className="text-base font-bold flex items-center gap-3">
+                        <div className="text-base font-bold text-[#2B1C50] dark:text-white flex items-center gap-3">
                           Krishna
                           <span
                             className={`text-xs font-bold ${
                               guestStatus === 'approved'
                                 ? 'text-emerald-600 dark:text-emerald-400'
                                 : guestStatus === 'restricted'
-                                ? 'text-amber-600 dark:text-amber-400'
+                                ? 'text-[#625DF5] dark:text-[#A5A1FF]'
                                 : 'text-rose-600 dark:text-rose-400'
                             }`}
                           >
@@ -816,7 +818,7 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                               : '· Blocked'}
                           </span>
                         </div>
-                        <div className="text-sm text-[#585c7e] dark:text-slate-400 mt-1">
+                        <div className="text-sm text-[#5A5472] dark:text-[#B8B2D4] mt-1">
                           {guestStatus === 'approved'
                             ? 'Can rejoin this meeting directly without waiting again.'
                             : guestStatus === 'restricted'
@@ -829,10 +831,10 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                         <button
                           type="button"
                           onClick={() => setGuestStatus('approved')}
-                          className={`pulse-btn-ghost px-3.5 py-1.5 ${
+                          className={`rounded-full text-xs font-semibold px-4 py-2 transition ${
                             guestStatus === 'approved'
-                              ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                              : 'text-[#585c7e] dark:text-slate-400'
+                              ? 'bg-[#E6F4EC] text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 ring-1 ring-emerald-500/30'
+                              : 'bg-white dark:bg-white/5 text-[#5A5472] dark:text-[#B8B2D4] border border-[#E4E1F4] dark:border-white/10'
                           }`}
                         >
                           Allow
@@ -840,10 +842,10 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                         <button
                           type="button"
                           onClick={() => setGuestStatus('restricted')}
-                          className={`pulse-btn-ghost px-3.5 py-1.5 ${
+                          className={`rounded-full text-xs font-semibold px-4 py-2 transition ${
                             guestStatus === 'restricted'
-                              ? 'bg-amber-400/20 text-amber-600 dark:text-amber-400'
-                              : 'text-[#585c7e] dark:text-slate-400'
+                              ? 'bg-[#EFF0FF] text-[#625DF5] dark:bg-[#625DF5]/25 dark:text-[#C5C2FF] ring-1 ring-[#625DF5]/35'
+                              : 'bg-white dark:bg-white/5 text-[#5A5472] dark:text-[#B8B2D4] border border-[#E4E1F4] dark:border-white/10'
                           }`}
                         >
                           Restrict
@@ -851,10 +853,10 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                         <button
                           type="button"
                           onClick={() => setGuestStatus('blocked')}
-                          className={`pulse-btn-ghost px-3.5 py-1.5 ${
+                          className={`rounded-full text-xs font-semibold px-4 py-2 transition ${
                             guestStatus === 'blocked'
-                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                              : 'text-[#585c7e] dark:text-slate-400'
+                              ? 'bg-[#FBE8E4] text-rose-600 dark:bg-rose-500/20 dark:text-rose-300 ring-1 ring-rose-500/30'
+                              : 'bg-white dark:bg-white/5 text-[#5A5472] dark:text-[#B8B2D4] border border-[#E4E1F4] dark:border-white/10'
                           }`}
                         >
                           Block
@@ -863,7 +865,7 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                     </div>
                   </div>
 
-                  <div className="text-xs font-medium text-[#585c7e] dark:text-slate-400">
+                  <div className="text-xs font-medium text-[#5A5472] dark:text-[#B8B2D4]">
                     Private Accounts · Host Controls · Safe Uploads · Always Protected
                   </div>
                 </div>
@@ -875,89 +877,122 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
       </section>
 
       {/* ====================================================================
-          PAGE 3: SWISS METRIC STRIP + LEDGER COMPARISON + KINETIC MARQUEE CTA
+          PAGE 3: LOOM DEEP PLUM STATS + WHITE COMPARISON + PASTEL BANDS + FILM
           ==================================================================== */}
       <section
         id="pulse-compare"
-        className="relative min-h-screen flex flex-col justify-between py-20 pb-10 overflow-hidden bg-[#e3e7f5] dark:bg-[#050914] text-[#1a1932] dark:text-slate-100 transition-colors duration-700"
+        className="relative flex flex-col justify-between pt-20 overflow-hidden bg-[#FFFFFF] dark:bg-[#150D29] text-[#2B1C50] dark:text-[#F4F3FF] transition-colors duration-700"
       >
-        <div className="max-w-7xl mx-auto w-full px-5 sm:px-8 lg:px-12 space-y-20">
-          {/* Oversized Metric Strip (open layout, vertical hairlines only) */}
+        <div className="max-w-7xl mx-auto w-full px-5 sm:px-8 lg:px-12 space-y-20 pb-20">
+          {/* Iconic Loom Deep Plum Stats Card (#2B1C50) */}
           <div
             ref={statsRef}
-            className={`grid grid-cols-1 md:grid-cols-3 border-y border-[#1a1932]/15 dark:border-white/15 divide-y md:divide-y-0 md:divide-x divide-[#1a1932]/15 dark:divide-white/15 reveal-section ${
+            className={`rounded-[32px] bg-[#2B1C50] text-white px-8 sm:px-12 py-12 grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/15 shadow-[0_28px_72px_rgba(43,28,80,0.22)] reveal-section ${
               statsVisible ? 'is-visible' : ''
             }`}
           >
             {STATS.map((s) => (
-              <div key={s.label} className="py-10 md:px-10 first:md:pl-0 last:md:pr-0 space-y-2">
-                <div className="text-6xl font-bold tracking-tight text-[#3d3969] dark:text-amber-400 leading-none">
+              <div key={s.label} className="py-6 md:py-0 md:px-10 first:md:pl-0 last:md:pr-0 space-y-2 text-center md:text-left">
+                <div className="text-6xl font-extrabold tracking-tight text-white leading-none">
                   {s.value}
                 </div>
-                <div className="text-base font-bold pt-2">{s.label}</div>
-                <div className="text-sm text-[#585c7e] dark:text-slate-400">{s.sub}</div>
+                <div className="text-base font-bold pt-2 text-[#D7D4FB]">{s.label}</div>
+                <div className="text-sm text-white/65">{s.sub}</div>
               </div>
             ))}
           </div>
 
-          {/* Constrained Hairline Comparison Ledger (easy horizontal eye tracking!) */}
+          {/* Clean Loom Comparison Table Card */}
           <div
             ref={sec3Ref}
             className={`space-y-8 reveal-section ${sec3Visible ? 'is-visible' : ''}`}
           >
-            <div className="space-y-2">
-              <div className="text-xs font-semibold tracking-wider text-[#3d3969] dark:text-amber-400">
-                02 / Google Meet vs. PULSE
+            <div className="space-y-2.5 max-w-2xl">
+              <div className="inline-flex items-center px-3 py-1 rounded-full bg-[#EFF0FF] dark:bg-[#2B1C50] border border-[#D7D4FB] dark:border-[#625DF5]/35 text-xs font-semibold text-[#625DF5] dark:text-[#C5C2FF]">
+                02 · Google Meet vs. PULSE
               </div>
-              <h2 className="text-4xl lg:text-5xl font-bold tracking-tight leading-[1.05]">
+              <h2 className="text-4xl lg:text-5xl font-extrabold tracking-[-0.03em] leading-[1.06] text-[#2B1C50] dark:text-white">
                 Stop paying for{' '}
-                <span className="text-[#3d3969] dark:text-amber-400">4 extra tabs.</span>
+                <span className="text-[#625DF5] dark:text-[#9F9BFF]">4 extra tabs.</span>
               </h2>
-              <p className="text-sm text-[#585c7e] dark:text-slate-400">
-                Direct Feature Comparison
+              <p className="text-sm text-[#5A5472] dark:text-[#B8B2D4] font-medium">
+                Direct feature comparison across the tools teams actually need in every call.
               </p>
             </div>
 
-            <div className="max-w-4xl border-t border-[#1a1932]/20 dark:border-white/20">
-              {/* Compact Column Labels */}
-              <div className="hidden sm:grid grid-cols-12 gap-4 py-3 text-xs font-bold text-[#585c7e] dark:text-slate-400 border-b border-[#1a1932]/12 dark:border-white/12 px-2">
+            <div className="loom-card overflow-hidden">
+              <div className="hidden sm:grid grid-cols-12 gap-4 py-4 px-6 text-xs font-bold uppercase tracking-wider text-[#5A5472] dark:text-[#B8B2D4] bg-[#FAF9FF] dark:bg-[#18102F] border-b border-[#E4E1F4] dark:border-white/10">
                 <div className="col-span-4">Feature</div>
                 <div className="col-span-4">Google Meet</div>
-                <div className="col-span-4 text-[#3d3969] dark:text-amber-400">PULSE</div>
+                <div className="col-span-4 text-[#625DF5] dark:text-[#A5A1FF]">PULSE</div>
               </div>
 
-              {COMPARE_ROWS.map((row) => (
-                <div
-                  key={row.num}
-                  className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-4 py-5 border-b border-[#1a1932]/12 dark:border-white/12 hover:bg-black/[0.025] dark:hover:bg-white/[0.03] transition px-2"
-                >
-                  <div className="sm:col-span-4 text-base font-bold">
-                    {row.feature}
+              <div className="divide-y divide-[#E4E1F4] dark:divide-white/10">
+                {COMPARE_ROWS.map((row) => (
+                  <div
+                    key={row.num}
+                    className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2 sm:gap-4 py-5 px-6 hover:bg-[#F7F6FE] dark:hover:bg-white/[0.03] transition"
+                  >
+                    <div className="sm:col-span-4 text-base font-bold text-[#2B1C50] dark:text-white">
+                      {row.feature}
+                    </div>
+                    <div className="sm:col-span-4 text-sm text-[#5A5472] dark:text-[#9A93B8] flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-[#FBE8E4] dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                        <X className="w-3 h-3" />
+                      </span>
+                      <span className="line-through decoration-rose-400/60">{row.meet}</span>
+                    </div>
+                    <div className="sm:col-span-4 text-sm font-bold text-[#2B1C50] dark:text-white flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-[#E6F4EC] dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <Check className="w-3 h-3" />
+                      </span>
+                      <span>{row.pulse}</span>
+                    </div>
                   </div>
-                  <div className="sm:col-span-4 text-sm text-[#585c7e] dark:text-slate-400 flex items-center gap-2">
-                    <X className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
-                    <span className="line-through decoration-rose-400/60">{row.meet}</span>
-                  </div>
-                  <div className="sm:col-span-4 text-sm font-bold text-[#1a1932] dark:text-amber-400 flex items-center gap-2">
-                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span>{row.pulse}</span>
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Clickable 60-Second Promo Film Showcase */}
-          <div id="pulse-film" className="space-y-6">
-            <div className="space-y-2">
-              <div className="text-xs font-semibold tracking-wider text-[#3d3969] dark:text-amber-400">
-                03 / Product Film
+          {/* Signature Loom Pastel 3-Pillar Strip */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="rounded-[28px] p-7 bg-[#EFF0FF] dark:bg-[#2B1C50] border border-[#D7D4FB] dark:border-[#625DF5]/25 space-y-2.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#625DF5] dark:text-[#C5C2FF]">Async &amp; Live</div>
+              <h3 className="text-xl font-extrabold text-[#2B1C50] dark:text-white">Built for focused rooms</h3>
+              <p className="text-sm text-[#5A5472] dark:text-[#C5BFE2] leading-relaxed">
+                Start calls with mic and camera off by default, pin speakers, and share HD screens with audio.
+              </p>
+            </div>
+            <div className="rounded-[28px] p-7 bg-[#FBE8E4] dark:bg-[#331E36] border border-[#F5D0C8] dark:border-rose-400/20 space-y-2.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#C2415E] dark:text-rose-300">Smart Recap</div>
+              <h3 className="text-xl font-extrabold text-[#2B1C50] dark:text-white">Catch Me Up &amp; Voice AI</h3>
+              <p className="text-sm text-[#5A5472] dark:text-[#E2C8D0] leading-relaxed">
+                Late joiners catch up in seconds with live voice transcripts, polls, files, and AI call summaries.
+              </p>
+            </div>
+            <div className="rounded-[28px] p-7 bg-[#E6F4EC] dark:bg-[#192D30] border border-[#C6E8D5] dark:border-emerald-400/20 space-y-2.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">Host Guard</div>
+              <h3 className="text-xl font-extrabold text-[#2B1C50] dark:text-white">Private &amp; host-controlled</h3>
+              <p className="text-sm text-[#5A5472] dark:text-[#BFE0D4] leading-relaxed">
+                Approve once, kick out instantaneously, restrict, or block anyone from your room in one click.
+              </p>
+            </div>
+          </div>
+
+          {/* Clickable 60-Second Promo Film Showcase — Loom Dark Plum Media Band */}
+          <div
+            id="pulse-film"
+            className="rounded-[36px] bg-[#2B1C50] text-white px-6 sm:px-12 py-14 space-y-8 shadow-[0_32px_80px_rgba(43,28,80,0.24)]"
+          >
+            <div className="space-y-3 text-center max-w-2xl mx-auto">
+              <div className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-semibold text-[#D7D4FB]">
+                03 · Product Film
               </div>
-              <h2 className="text-4xl lg:text-5xl font-bold tracking-tight leading-[1.05]">
+              <h2 className="text-4xl lg:text-5xl font-extrabold tracking-[-0.03em] leading-[1.06] text-white">
                 See PULSE in{' '}
-                <span className="text-[#3d3969] dark:text-amber-400">60 seconds.</span>
+                <span className="text-[#A5A1FF]">60 seconds.</span>
               </h2>
-              <p className="text-sm text-[#585c7e] dark:text-slate-400 max-w-lg">
+              <p className="text-sm sm:text-base text-white/70">
                 Click anywhere on the preview to watch the full promo film with sound.
               </p>
             </div>
@@ -973,28 +1008,26 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                 }
               }}
               aria-label="Play 60-second PULSE promo film"
-              className="group relative block w-full max-w-4xl aspect-video rounded-2xl overflow-hidden border border-[#1a1932]/15 dark:border-white/15 bg-[#080d1a] shadow-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 text-left"
+              className="group relative block w-full max-w-4xl mx-auto aspect-video rounded-[24px] overflow-hidden border border-white/15 bg-[#150D29] shadow-[0_24px_60px_rgba(0,0,0,0.45)] cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#625DF5]/60 text-left"
             >
               <img
                 src="/pulse-promo-poster.jpg"
                 alt="PULSE Collaborative Canvas preview from the 60-second product film"
                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
               />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#050914]/80 via-[#050914]/20 to-transparent transition-opacity duration-300 group-hover:opacity-90" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#150D29]/80 via-[#150D29]/20 to-transparent transition-opacity duration-300 group-hover:opacity-90" />
 
-              {/* Center Play Button */}
               <span className="absolute inset-0 flex items-center justify-center">
-                <span className="w-20 h-20 rounded-full bg-[#3d3969] dark:bg-amber-400 text-white dark:text-[#11172a] shadow-2xl flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                <span className="w-20 h-20 rounded-full bg-[#625DF5] text-white shadow-[0_0_0_10px_rgba(98,93,245,0.28),0_20px_48px_rgba(0,0,0,0.4)] flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
                   <Play className="w-8 h-8 fill-current ml-1" />
                 </span>
               </span>
 
-              {/* Bottom Caption Strip */}
               <span className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-4 text-xs font-semibold text-white">
-                <span className="px-3 py-1.5 rounded-full bg-[#050914]/75 border border-white/15 backdrop-blur-sm">
+                <span className="px-3.5 py-1.5 rounded-full bg-[#150D29]/75 border border-white/15 backdrop-blur-md">
                   PULSE Official Film · 01:00
                 </span>
-                <span className="px-3 py-1.5 rounded-full bg-[#050914]/75 border border-white/15 backdrop-blur-sm text-amber-400">
+                <span className="px-3.5 py-1.5 rounded-full bg-[#625DF5] text-white shadow-sm">
                   Click to Play
                 </span>
               </span>
@@ -1003,15 +1036,15 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
         </div>
 
         {/* Full-Bleed Kinetic Marquee Band */}
-        <div className="relative my-16 py-6 border-y border-[#1a1932]/12 dark:border-white/12 overflow-hidden select-none">
+        <div className="relative py-7 border-y border-[#E4E1F4] dark:border-white/10 bg-[#FAF9FF] dark:bg-[#191030] overflow-hidden select-none">
           <div className="animate-marquee items-center gap-12">
             {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, idx) => (
               <span
                 key={idx}
-                className={`text-4xl lg:text-5xl font-bold tracking-tight whitespace-nowrap pr-12 ${
+                className={`text-4xl lg:text-5xl font-extrabold tracking-tight whitespace-nowrap pr-12 ${
                   idx % 2 === 1
-                    ? 'text-[#3d3969] dark:text-amber-400'
-                    : 'text-[#585c7e]/40 dark:text-slate-400/40'
+                    ? 'text-[#625DF5] dark:text-[#9F9BFF]'
+                    : 'text-[#D7D4FB] dark:text-white/20'
                 }`}
               >
                 {item}
@@ -1020,50 +1053,59 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
           </div>
         </div>
 
-        {/* Sharp Editorial Closing CTA */}
-        <div
-          ref={ctaRef}
-          className={`max-w-7xl mx-auto w-full px-5 sm:px-8 lg:px-12 pb-12 flex flex-col lg:flex-row lg:items-end justify-between gap-8 reveal-section ${
-            ctaVisible ? 'is-visible' : ''
-          }`}
-        >
-          <div className="space-y-3">
-            <div className="text-xs font-semibold tracking-wider text-[#3d3969] dark:text-amber-400">
-              Ready When You Are
+        {/* Signature Loom Floating White CTA Card inside Deep Plum Band + Clean Footer */}
+        <div className="bg-[#2B1C50] pt-16 pb-10 px-5 sm:px-8 lg:px-12">
+          <div
+            ref={ctaRef}
+            className={`max-w-6xl mx-auto rounded-[32px] bg-white dark:bg-[#1F143B] border border-white/10 px-8 sm:px-14 py-12 flex flex-col lg:flex-row lg:items-center justify-between gap-8 shadow-[0_28px_72px_rgba(0,0,0,0.3)] reveal-section ${
+              ctaVisible ? 'is-visible' : ''
+            }`}
+          >
+            <div className="space-y-2.5">
+              <div className="text-xs font-bold uppercase tracking-wider text-[#625DF5] dark:text-[#A5A1FF]">
+                Ready When You Are
+              </div>
+              <h3 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-[-0.03em] text-[#2B1C50] dark:text-white leading-[1.06]">
+                PULSE works{' '}
+                <span className="text-[#625DF5] dark:text-[#9F9BFF]">wherever you do.</span>
+              </h3>
+              <p className="text-sm sm:text-base text-[#5A5472] dark:text-[#B8B2D4]">
+                Google Meet? Check your PULSE — unlimited rooms, zero downloads.
+              </p>
             </div>
-            <h3 className="text-4xl lg:text-5xl font-bold tracking-tight leading-[1.05]">
-              Google Meet?
-              <br />
-              Check your <span className="text-[#3d3969] dark:text-amber-400">PULSE!</span>
-            </h3>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-4 shrink-0">
-            <button
-              type="button"
-              onClick={() => navigate(token ? '/dashboard' : '/register')}
-              className="pulse-btn-primary h-12 px-8"
-            >
-              {token ? 'Open Workspace' : 'Start Free Meeting'}
-              <ArrowUpRight className="w-4 h-4" />
-            </button>
-            {!token && (
+            <div className="flex flex-wrap items-center gap-3.5 shrink-0">
               <button
                 type="button"
-                onClick={() => navigate('/login')}
-                className="frost-pill pulse-btn-ghost h-12 px-6"
+                onClick={() => navigate(token ? '/dashboard' : '/register')}
+                className="pulse-btn-primary h-12 px-8"
               >
-                Sign In
+                {token ? 'Open Workspace' : 'Start Free Meeting'}
+                <ArrowUpRight className="w-4 h-4" />
               </button>
-            )}
+              {!token && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/login')}
+                  className="pulse-btn-ghost h-12 px-6 text-sm"
+                >
+                  Sign In
+                </button>
+              )}
+            </div>
           </div>
-        </div>
 
-        {/* Razor-Clean Single-Line Footer */}
-        <footer className="max-w-7xl mx-auto w-full px-5 sm:px-8 lg:px-12 pt-8 border-t border-[#1a1932]/12 dark:border-white/12 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[#585c7e] dark:text-slate-400">
-          <span>&copy; {new Date().getFullYear()} PULSE</span>
-          <span>Built by Deepak Kumar</span>
-        </footer>
+          <footer className="max-w-6xl mx-auto pt-10 mt-10 border-t border-white/15 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/70">
+            <div className="flex items-center gap-2 font-bold text-white">
+              <span className="w-6 h-6 rounded-full bg-[#625DF5] flex items-center justify-center">
+                <Video className="w-3.5 h-3.5" />
+              </span>
+              <span>PULSE</span>
+              <span className="font-normal text-white/55">· &copy; {new Date().getFullYear()}</span>
+            </div>
+            <span>Built by Deepak Kumar</span>
+          </footer>
+        </div>
       </section>
     </>
   );

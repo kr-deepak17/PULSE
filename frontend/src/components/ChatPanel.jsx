@@ -82,20 +82,20 @@ const ChatPanel = ({ meetingId, active }) => {
   if (!active) return null;
 
   return (
-    <div className="w-80 h-full bg-white dark:bg-[#070b16] border-l border-[#1a1932]/12 dark:border-white/[0.08] flex flex-col justify-between text-[#1a1932] dark:text-white transition-colors duration-300">
+    <div className="w-80 h-full bg-white dark:bg-[#1F143B] border-l border-[#E4E1F4] dark:border-white/10 flex flex-col justify-between text-[#2B1C50] dark:text-white transition-colors duration-300">
       {/* Header */}
-      <div className="p-4 border-b border-[#1a1932]/12 dark:border-white/[0.08]">
-        <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#3d3969] dark:text-amber-400 font-bold">01 // Comms</p>
-        <h3 className="text-sm font-bold tracking-tight text-[#1a1932] dark:text-white mt-0.5">Meeting Chat</h3>
-        <p className="text-[11px] text-[#5e6284] dark:text-slate-500 mt-0.5">Synced &amp; encrypted in real time</p>
+      <div className="p-4 border-b border-[#E4E1F4] dark:border-white/10">
+        <p className="text-[11px] uppercase tracking-wider text-[#625DF5] dark:text-[#A5A1FF] font-bold">Comms</p>
+        <h3 className="text-sm font-extrabold tracking-tight text-[#2B1C50] dark:text-white mt-0.5">Meeting Chat</h3>
+        <p className="text-xs text-[#5A5472] dark:text-[#B8B2D4] mt-0.5">Synced &amp; encrypted in real time</p>
       </div>
 
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-[#5e6284] dark:text-slate-500 font-mono text-[10px] uppercase tracking-[0.2em] text-center">
-            <p>No messages yet</p>
-            <p className="mt-1.5 text-[#8286a6] dark:text-slate-600">Type below to start chatting</p>
+          <div className="h-full flex flex-col items-center justify-center text-[#5A5472] dark:text-[#9A93B8] text-xs text-center">
+            <p className="font-bold">No messages yet</p>
+            <p className="mt-1 opacity-75">Type below to start chatting</p>
           </div>
         ) : (
           messages.map((msg, index) => {
@@ -105,21 +105,21 @@ const ChatPanel = ({ meetingId, active }) => {
                 <img
                   src={msg.sender.profileImage}
                   alt={msg.sender.fullName}
-                  className="w-7 h-7 rounded-lg object-cover border border-[#1a1932]/15 dark:border-white/15 shrink-0"
+                  className="w-7 h-7 rounded-full object-cover border border-[#E4E1F4] dark:border-white/15 shrink-0"
                 />
                 <div className={`max-w-[76%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
                   <div className="flex items-center gap-1.5 mb-1">
-                    <span className="font-mono text-[9px] uppercase tracking-wider font-bold text-[#5e6284] dark:text-slate-400">
+                    <span className="text-[10px] font-bold text-[#5A5472] dark:text-[#B8B2D4]">
                       {isMe ? 'You' : msg.sender.fullName}
                     </span>
-                    <span className="text-[9px] text-[#8286a6] dark:text-slate-600 font-mono">
+                    <span className="text-[10px] text-[#8E87AB] dark:text-[#7E769F]">
                       {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
-                  <div className={`px-3 py-2 rounded-xl text-xs leading-relaxed border ${
+                  <div className={`px-3.5 py-2 rounded-2xl text-xs leading-relaxed ${
                     isMe
-                      ? 'bg-[#3d3969]/12 border-[#3d3969]/30 text-[#1a1932] dark:bg-amber-400/15 dark:border-amber-400/40 dark:text-amber-50'
-                      : 'bg-[#f1f3fa] border-[#1a1932]/10 text-[#1a1932] dark:bg-white/[0.03] dark:border-white/[0.08] dark:text-slate-200'
+                      ? 'bg-[#625DF5] text-white'
+                      : 'bg-[#EFF0FF] text-[#2B1C50] dark:bg-[#2B1C50] dark:text-white'
                   }`}>
                     {msg.message}
                   </div>
@@ -132,7 +132,7 @@ const ChatPanel = ({ meetingId, active }) => {
       </div>
 
       {/* Emoji Picker helper bar */}
-      <div className="px-3 py-1.5 bg-[#f4f6fc] dark:bg-[#050811] flex items-center justify-around gap-1 border-t border-[#1a1932]/10 dark:border-white/[0.08]">
+      <div className="px-3 py-1.5 bg-[#FAF9FF] dark:bg-[#150D29] flex items-center justify-around gap-1 border-t border-[#E4E1F4] dark:border-white/10">
         {['👍', '🔥', '👏', '😂', '🎉', '❤️', '🙌'].map((emoji) => (
           <button
             key={emoji}
@@ -145,20 +145,20 @@ const ChatPanel = ({ meetingId, active }) => {
       </div>
 
       {/* Input section */}
-      <form onSubmit={handleSend} className="p-3 bg-white dark:bg-[#070b16] border-t border-[#1a1932]/10 dark:border-white/[0.08] flex items-center gap-2">
+      <form onSubmit={handleSend} className="p-3 bg-white dark:bg-[#1F143B] border-t border-[#E4E1F4] dark:border-white/10 flex items-center gap-2">
         <input
           type="text"
           value={inputText}
           onChange={(e) => setInputText(e.target.value)}
           placeholder="Message peers..."
-          className="flex-1 px-3 py-2 rounded-lg bg-[#f4f6fc] dark:bg-[#050811] border border-[#1a1932]/15 dark:border-white/10 text-xs text-[#1a1932] dark:text-white focus:outline-none focus:border-[#3d3969] dark:focus:border-amber-400 placeholder-[#8286a6] dark:placeholder-slate-600 transition"
+          className="loom-input flex-1 px-3.5 py-2 rounded-full text-xs"
         />
         <button
           type="submit"
           disabled={!inputText.trim()}
-          className="p-2 rounded-lg bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 disabled:opacity-40 text-white dark:text-slate-950 transition"
+          className="p-2.5 rounded-full bg-[#625DF5] hover:bg-[#514BE0] disabled:opacity-40 text-white transition"
         >
-          <Send className="w-4 h-4" />
+          <Send className="w-3.5 h-3.5" />
         </button>
       </form>
     </div>

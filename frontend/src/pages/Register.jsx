@@ -120,25 +120,25 @@ const Register = () => {
   };
 
   return (
-    <div className="min-h-screen relative text-[#262544] dark:text-slate-100 flex flex-col justify-between p-4 sm:p-6 lg:p-8 selection:bg-[#3d3969] dark:selection:bg-amber-400 selection:text-white dark:selection:text-[#11172a] overflow-x-hidden transition-colors duration-700">
+    <div className="min-h-screen relative text-[#2B1C50] dark:text-[#F4F3FF] flex flex-col justify-between p-4 sm:p-6 lg:p-8 selection:bg-[#625DF5] selection:text-white overflow-x-hidden transition-colors duration-700">
       <FrostBackdrop />
 
-      {/* Top Floating Pill Navigation */}
-      <header className="relative z-20 max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
+      {/* Top Navigation */}
+      <header className="relative z-20 max-w-6xl mx-auto w-full flex items-center justify-between gap-3">
         <Link
           to="/"
-          className="frost-pill px-4 py-2.5 rounded-full flex items-center gap-2.5 text-[#262544] dark:text-white hover:bg-white dark:hover:bg-[#101a33]/80 transition shrink-0"
+          className="frost-pill h-11 px-4 rounded-full flex items-center gap-2.5 text-[#2B1C50] dark:text-white hover:bg-white dark:hover:bg-[#2B1C50] transition shrink-0"
         >
-          <span className="w-7 h-7 rounded-full bg-[#3d3969] dark:bg-gradient-to-br dark:from-amber-300 dark:to-amber-500 text-white dark:text-[#11172a] flex items-center justify-center shadow-sm transition-colors duration-500">
+          <span className="w-7 h-7 rounded-full bg-[#625DF5] text-white flex items-center justify-center shadow-[0_0_0_3px_rgba(98,93,245,0.18)]">
             <Video className="w-3.5 h-3.5" />
           </span>
           <span className="text-sm font-extrabold tracking-tight">PULSE</span>
         </Link>
 
-        <div className="frost-pill p-1.5 rounded-full flex items-center gap-1 shrink-0">
+        <div className="frost-pill h-11 p-1.5 rounded-full flex items-center gap-1 shrink-0">
           <Link
             to="/"
-            className="px-3.5 py-2 rounded-full text-xs font-semibold text-[#2e2c52] dark:text-slate-200 hover:bg-white/80 dark:hover:bg-white/10 transition flex items-center gap-1.5"
+            className="pulse-btn-ghost h-8 px-3.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Home</span>
@@ -146,195 +146,205 @@ const Register = () => {
           <button
             type="button"
             onClick={toggleTheme}
-            className={`w-8 h-8 rounded-full flex items-center justify-center transition-all duration-300 ${
-              isDark
-                ? 'bg-amber-400/20 text-amber-300 ring-1 ring-amber-300/40 shadow-[0_0_14px_rgba(251,191,36,0.35)] hover:bg-amber-400/30'
-                : 'text-[#4a4c73] hover:bg-white/80'
-            }`}
+            className="pulse-btn-icon w-8 h-8"
             title={isDark ? 'Switch to Day' : 'Switch to Night'}
           >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {isDark ? <Sun className="w-4 h-4 text-[#A5A1FF]" /> : <Moon className="w-4 h-4" />}
           </button>
         </div>
       </header>
 
-      {/* Main Centered Split Composition */}
-      <main className="relative z-10 max-w-6xl mx-auto w-full flex-1 flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-10 py-6">
-        {/* Left Floating Copy (desktop) */}
-        <div className="hidden lg:flex flex-col space-y-6 max-w-md">
-          <div className="flex items-center gap-3 text-[11px] font-bold tracking-[0.22em] text-white/90 dark:text-amber-200/90 uppercase drop-shadow-sm transition-colors duration-500">
-            <span>Start Free</span>
-            <span className="w-12 h-px bg-white/60 dark:bg-amber-300/50" />
-          </div>
-
-          <h1 className="text-4xl xl:text-5xl font-bold tracking-tight text-white leading-[1.08] drop-shadow-[0_4px_24px_rgba(32,34,64,0.32)] dark:drop-shadow-[0_6px_28px_rgba(0,0,0,0.55)]">
-            Create Your
-            <br />
-            PULSE Workspace.
-          </h1>
-
-          <p className="text-white/90 dark:text-slate-200/90 text-sm leading-relaxed drop-shadow-sm">
-            Host meetings with waiting room approvals, synced collaborative canvas, persistent polls, and secure file sharing in seconds.
-          </p>
-
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            {[
-              { title: 'HD Video Calls', desc: 'Crystal-clear HD video' },
-              { title: 'Collaborative Canvas', desc: 'Real-time shared canvas' },
-              { title: 'Polls & Chat', desc: 'Real-time alerts' },
-              { title: 'Host Controls', desc: 'Private host-controlled access' },
-            ].map((feat, idx) => (
-              <div key={idx} className="frost-card-tinted p-3.5 rounded-2xl text-white">
-                <span className="font-bold text-[11px] block">{feat.title}</span>
-                <span className="text-[10px] text-white/75 mt-0.5 block">{feat.desc}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Right Floating Frosted Form Card */}
-        <div className="max-w-md w-full frost-card p-7 sm:p-8 rounded-[32px] space-y-5 animate-fade-in">
-          <div className="flex flex-col items-center text-center space-y-1.5">
-            <h2 className="text-2xl font-bold tracking-tight text-[#232240] dark:text-white">Create Account</h2>
-            <p className="text-[#6f7293] dark:text-slate-300 text-xs">Join PULSE and collaborate in real time</p>
-          </div>
-
-          {errorMsg && (
-            <div className="p-3 bg-red-50/90 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 rounded-2xl flex items-center gap-2.5 text-xs text-red-600 dark:text-red-300">
-              <ShieldAlert className="w-4 h-4 shrink-0" />
-              <span>{errorMsg}</span>
+      {/* Iconic Loom Split-Screen Registration Card */}
+      <main className="relative z-10 max-w-5xl mx-auto w-full flex-1 flex items-center justify-center py-6">
+        <div className="w-full loom-card overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+          {/* Left White Form Panel */}
+          <div className="lg:col-span-6 p-7 sm:p-10 flex flex-col justify-center space-y-5 bg-white dark:bg-[#1F143B]">
+            <div className="space-y-1">
+              <h2 className="text-3xl font-extrabold tracking-tight text-[#2B1C50] dark:text-white">
+                Create account
+              </h2>
+              <p className="text-[#5A5472] dark:text-[#B8B2D4] text-sm">
+                Start hosting unlimited PULSE rooms for free.
+              </p>
             </div>
-          )}
 
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            {/* Avatar selector */}
-            <div className="flex flex-col items-center space-y-1.5">
-              <div className="relative group">
-                <div className="w-20 h-20 bg-[#f3f5fc] dark:bg-[#070c1a]/80 rounded-full border-2 border-white dark:border-white/20 overflow-hidden shadow-md flex items-center justify-center">
-                  {previewUrl ? (
-                    <img src={previewUrl} alt="Avatar Preview" className="w-full h-full object-cover" />
-                  ) : (
-                    <User className="w-8 h-8 text-[#8286a6] dark:text-slate-400" />
-                  )}
+            {errorMsg && (
+              <div className="p-3 bg-[#FBE8E4] dark:bg-rose-950/50 border border-[#F5D0C8] dark:border-rose-800/60 rounded-2xl flex items-center gap-2.5 text-xs font-medium text-rose-700 dark:text-rose-300">
+                <ShieldAlert className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+
+            <div id="googleSignUpBtn" className="w-full flex justify-center" />
+
+            <div className="relative flex items-center justify-center">
+              <div className="border-t border-[#E4E1F4] dark:border-white/12 w-full" />
+              <span className="bg-white dark:bg-[#1F143B] px-3 text-[11px] text-[#8E87AB] dark:text-[#9A93B8] font-semibold uppercase tracking-wider absolute">
+                Or with email
+              </span>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-3.5">
+              {/* Avatar selector */}
+              <div className="flex items-center gap-4 pb-1">
+                <div className="relative shrink-0">
+                  <div className="w-16 h-16 bg-[#EFF0FF] dark:bg-[#150D29] rounded-full border-2 border-[#D7D4FB] dark:border-white/15 overflow-hidden flex items-center justify-center">
+                    {previewUrl ? (
+                      <img src={previewUrl} alt="Avatar Preview" className="w-full h-full object-cover" />
+                    ) : (
+                      <User className="w-7 h-7 text-[#625DF5]/60 dark:text-[#A5A1FF]/70" />
+                    )}
+                  </div>
+                  <label className="absolute bottom-0 right-0 p-1.5 bg-[#625DF5] text-white rounded-full cursor-pointer hover:bg-[#514BE0] transition shadow-md">
+                    <Camera className="w-3 h-3" />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageChange}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
-                <label className="absolute bottom-0 right-0 p-1.5 bg-[#3d3969] dark:bg-amber-400 text-white dark:text-[#11172a] rounded-full cursor-pointer hover:scale-110 transition shadow-md">
-                  <Camera className="w-3.5 h-3.5" />
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="hidden"
-                  />
+                <div className="text-xs text-[#5A5472] dark:text-[#B8B2D4]">
+                  <div className="font-semibold text-[#2B1C50] dark:text-white">Profile photo</div>
+                  <div>Optional · JPG or PNG</div>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-[#2B1C50] dark:text-[#D7D4FB] pl-1">
+                  Full Name
                 </label>
+                <div className="relative">
+                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8E87AB]" />
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Deepak Kumar"
+                    className="loom-input pl-11 pr-4 py-2.5 text-sm"
+                  />
+                </div>
               </div>
-              <span className="text-[10px] text-[#6f7293] dark:text-slate-400 font-medium">Profile photo (optional)</span>
-            </div>
 
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-[#5e6284] dark:text-slate-300 tracking-wider uppercase pl-1">
-                Full Name
-              </label>
-              <div className="relative">
-                <User className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8286a6] dark:text-slate-400" />
-                <input
-                  type="text"
-                  required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  placeholder="Deepak Kumar"
-                  className="w-full pl-11 pr-4 py-2.5 bg-[#f3f5fc] dark:bg-[#070c1a]/80 border border-[#dce2f2] dark:border-white/15 text-xs text-[#262544] dark:text-white rounded-full focus:outline-none focus:ring-2 focus:ring-[#3d3969]/25 dark:focus:ring-amber-400/30 focus:border-[#3d3969] dark:focus:border-amber-400/60 transition placeholder-[#8286a6] dark:placeholder-slate-400"
-                />
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-[#2B1C50] dark:text-[#D7D4FB] pl-1">
+                  Email Address
+                </label>
+                <div className="relative">
+                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8E87AB]" />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="you@example.com"
+                    className="loom-input pl-11 pr-4 py-2.5 text-sm"
+                  />
+                </div>
               </div>
-            </div>
 
-            <div className="space-y-1">
-              <label className="text-[10px] font-bold text-[#5e6284] dark:text-slate-300 tracking-wider uppercase pl-1">
-                Email Address
-              </label>
-              <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8286a6] dark:text-slate-400" />
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full pl-11 pr-4 py-2.5 bg-[#f3f5fc] dark:bg-[#070c1a]/80 border border-[#dce2f2] dark:border-white/15 text-xs text-[#262544] dark:text-white rounded-full focus:outline-none focus:ring-2 focus:ring-[#3d3969]/25 dark:focus:ring-amber-400/30 focus:border-[#3d3969] dark:focus:border-amber-400/60 transition placeholder-[#8286a6] dark:placeholder-slate-400"
-                />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-[#2B1C50] dark:text-[#D7D4FB] pl-1">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8E87AB]" />
+                    <input
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="loom-input pl-10 pr-3 py-2.5 text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-[#2B1C50] dark:text-[#D7D4FB] pl-1">
+                    Confirm
+                  </label>
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8E87AB]" />
+                    <input
+                      type="password"
+                      required
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="loom-input pl-10 pr-3 py-2.5 text-sm"
+                    />
+                  </div>
+                </div>
               </div>
+
+              <button
+                type="submit"
+                disabled={loadingForm}
+                className="pulse-btn-primary w-full py-3.5 text-sm mt-1"
+              >
+                {loadingForm ? (
+                  <span className="w-4 h-4 border-2 border-t-transparent border-current rounded-full animate-spin" />
+                ) : (
+                  <>
+                    Create Account
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="text-center text-sm text-[#5A5472] dark:text-[#B8B2D4] pt-1">
+              Already have an account?{' '}
+              <Link to="/login" className="text-[#625DF5] dark:text-[#A5A1FF] font-bold hover:underline">
+                Sign in
+              </Link>
+            </div>
+          </div>
+
+          {/* Right Soft Lavender Loom Brand Panel */}
+          <div className="hidden lg:flex lg:col-span-6 p-12 bg-[#EFF0FF] dark:bg-[#2B1C50] border-l border-[#E4E1F4] dark:border-white/10 flex-col justify-between gap-8">
+            <div className="space-y-5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white dark:bg-[#1F143B] border border-[#D7D4FB] dark:border-[#625DF5]/35 text-xs font-semibold text-[#625DF5] dark:text-[#C5C2FF]">
+                <span className="w-2 h-2 rounded-full bg-[#625DF5]" />
+                <span>Start Free</span>
+              </div>
+
+              <h1 className="text-4xl font-extrabold tracking-[-0.03em] text-[#2B1C50] dark:text-white leading-[1.08]">
+                Create your
+                <br />
+                <span className="text-[#625DF5] dark:text-[#A5A1FF]">PULSE workspace.</span>
+              </h1>
+
+              <p className="text-sm text-[#5A5472] dark:text-[#C5BFE2] leading-relaxed max-w-sm">
+                Host meetings with waiting room approvals, synced collaborative canvas, persistent polls, Voice AI recaps, and secure file sharing in seconds.
+              </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-[#5e6284] dark:text-slate-300 tracking-wider uppercase pl-1">
-                  Password
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8286a6] dark:text-slate-400" />
-                  <input
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full pl-10 pr-3 py-2.5 bg-[#f3f5fc] dark:bg-[#070c1a]/80 border border-[#dce2f2] dark:border-white/15 text-xs text-[#262544] dark:text-white rounded-full focus:outline-none focus:ring-2 focus:ring-[#3d3969]/25 dark:focus:ring-amber-400/30 focus:border-[#3d3969] dark:focus:border-amber-400/60 transition placeholder-[#8286a6] dark:placeholder-slate-400"
-                  />
+              {[
+                { title: 'HD Video Calls', desc: 'No 60-min limit' },
+                { title: 'Collaborative Canvas', desc: 'Real-time shared canvas' },
+                { title: 'Polls & AI Recap', desc: 'Real-time alerts & notes' },
+                { title: 'Host Controls', desc: 'Private host-controlled access' },
+              ].map((feat, idx) => (
+                <div
+                  key={idx}
+                  className="bg-white dark:bg-[#1F143B] p-4 rounded-2xl border border-[#D7D4FB]/80 dark:border-white/10 shadow-sm"
+                >
+                  <span className="font-bold text-xs text-[#2B1C50] dark:text-white block">{feat.title}</span>
+                  <span className="text-xs text-[#5A5472] dark:text-[#B8B2D4] mt-0.5 block">{feat.desc}</span>
                 </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-[#5e6284] dark:text-slate-300 tracking-wider uppercase pl-1">
-                  Confirm
-                </label>
-                <div className="relative">
-                  <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8286a6] dark:text-slate-400" />
-                  <input
-                    type="password"
-                    required
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full pl-10 pr-3 py-2.5 bg-[#f3f5fc] dark:bg-[#070c1a]/80 border border-[#dce2f2] dark:border-white/15 text-xs text-[#262544] dark:text-white rounded-full focus:outline-none focus:ring-2 focus:ring-[#3d3969]/25 dark:focus:ring-amber-400/30 focus:border-[#3d3969] dark:focus:border-amber-400/60 transition placeholder-[#8286a6] dark:placeholder-slate-400"
-                  />
-                </div>
-              </div>
+              ))}
             </div>
-
-            <button
-              type="submit"
-              disabled={loadingForm}
-              className="w-full py-3 bg-[#3d3969] hover:bg-[#2c2854] dark:bg-amber-400 dark:hover:bg-amber-300 text-xs font-semibold rounded-full transition shadow-lg dark:shadow-[0_10px_28px_rgba(251,191,36,0.28)] disabled:opacity-50 flex items-center justify-center gap-1.5 text-white dark:text-[#11172a]"
-            >
-              {loadingForm ? (
-                <span className="w-4 h-4 border-2 border-t-transparent border-current rounded-full animate-spin" />
-              ) : (
-                <>
-                  Create Account
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="relative flex items-center justify-center">
-            <div className="border-t border-[#262544]/10 dark:border-white/15 w-full" />
-            <span className="bg-white/95 dark:bg-[#111930] border border-[#262544]/10 dark:border-white/15 rounded-full px-3 py-0.5 text-[10px] text-[#6f7293] dark:text-slate-300 font-semibold tracking-wider uppercase absolute">
-              Or continue with
-            </span>
-          </div>
-
-          <div id="googleSignUpBtn" className="w-full flex justify-center" />
-
-          <div className="text-center text-xs text-[#5e6284] dark:text-slate-300 border-t border-[#262544]/10 dark:border-white/10 pt-3.5">
-            Already have an account?{' '}
-            <Link to="/login" className="text-[#3d3969] dark:text-amber-300 font-bold hover:underline">
-              Sign in
-            </Link>
           </div>
         </div>
       </main>
 
-      <footer className="relative z-10 text-center text-[11px] font-medium text-white/80 dark:text-slate-400">
+      <footer className="relative z-10 text-center text-xs font-medium text-[#5A5472] dark:text-[#9A93B8]">
         &copy; {new Date().getFullYear()} PULSE. All rights reserved.
       </footer>
     </div>
