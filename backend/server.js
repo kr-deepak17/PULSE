@@ -202,6 +202,11 @@ app.use((err, req, res, next) => {
 // Socket events initialization
 socketHandler(io);
 
+// Log unexpected async rejections cleanly instead of silently dying
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled Promise Rejection:', reason);
+});
+
 // Start server
 const PORT = process.env.PORT || 5001;
 server.listen(PORT, () => {

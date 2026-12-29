@@ -336,13 +336,6 @@ const buildCatchUpSummary = ({
 // @route   POST /api/meetings/:id/ai-notes
 // @access  Private
 const generateMeetingNotes = async (req, res) => {
-  if (activeTranscribeJobs >= MAX_CONCURRENT_TRANSCRIBES) {
-    return res.status(429).json({
-      success: false,
-      message: 'AI transcription is busy right now. Please try again in a few seconds.',
-    });
-  }
-  activeTranscribeJobs += 1;
   try {
     const meetingId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
     if (!meetingId || meetingId.length > 64) {
