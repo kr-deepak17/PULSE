@@ -131,6 +131,7 @@ app.use('/api/meetings/create', meetingCreateLimiter);
 app.use('/api/meetings/:id/ice-servers', iceLimiter);
 app.use('/api/meetings/:id/ai-notes', aiNotesLimiter);
 app.use('/api/meetings/:id/transcribe-summarize', aiNotesLimiter);
+app.use('/api/meetings/:id/ask-recap', aiNotesLimiter);
 
 // Serve ONLY safe public avatar images from /uploads; private meeting files require authenticated /api/files/download/:id
 const SAFE_INLINE_IMAGE_EXTS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp']);

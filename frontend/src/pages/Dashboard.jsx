@@ -31,10 +31,10 @@ const Dashboard = () => {
   const [recapMeetingId, setRecapMeetingId] = useState(null);
   const [time, setTime] = useState(new Date());
 
-  // Automatically open saved Summary modal right after leaving/ending a call
+  // Automatically open saved Summary modal right after leaving/ending a call (strict meeting ID validation)
   useEffect(() => {
     const autoRecap = searchParams.get('openRecap');
-    if (autoRecap) {
+    if (autoRecap && /^[a-z0-9-]{3,64}$/i.test(autoRecap)) {
       setRecapMeetingId(autoRecap);
     }
   }, [searchParams]);

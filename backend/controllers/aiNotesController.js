@@ -572,10 +572,11 @@ const generateMeetingNotes = async (req, res) => {
           geminiNote: 'AI service could not be reached right now — showing smart summary of meeting data.',
         });
 
+        const safeLabel = typeof req.body?.label === 'string' ? req.body.label.trim().slice(0, 80) : 'Meeting Summary';
         const recapId = await persistRecap({
           meetingId,
           userId: req.user._id,
-          label: req.body?.label || 'Meeting Summary',
+          label: safeLabel || 'Meeting Summary',
           summary: fallbackNotes,
           transcript: captionBlock && captionBlock !== 'None' ? captionBlock : '',
         });
@@ -606,10 +607,11 @@ const generateMeetingNotes = async (req, res) => {
       geminiNote: '',
     });
 
+    const safeLabel = typeof req.body?.label === 'string' ? req.body.label.trim().slice(0, 80) : 'Meeting Summary';
     const recapId = await persistRecap({
       meetingId,
       userId: req.user._id,
-      label: req.body?.label || 'Meeting Summary',
+      label: safeLabel || 'Meeting Summary',
       summary: localNotes,
       transcript: captionBlock && captionBlock !== 'None' ? captionBlock : '',
     });
@@ -914,7 +916,8 @@ const transcribeAndSummarizeAudio = async (req, res) => {
   }
 };
 
-// Persist a meeting summary + full voice transcript permanently in MongoDB (manual delete only)
+// Persist a meeting summary + full voice transcript permanently in MongoDB (manual delete only, capped at 100/meeting for DB safety)
+const MAX_SAVED_RECAPS_PER_MEETING = 100;
 const persistRecap = async ({ meetingId, userId, label, summary, transcript }) => {
   try {
     if (mongoose.connection.readyState !== 1) return null;
@@ -922,14 +925,21 @@ const persistRecap = async ({ meetingId, userId, label, summary, transcript }) =
     const cleanTranscript = typeof transcript === 'string' ? transcript.trim().slice(0, 60000) : '';
     if (!cleanSummary && !cleanTranscript) return null;
 
+    const existing = await Meeting.findOne({ meetingId }).select('savedRecaps._id').lean();
+    if (!existing) return null;
+    if (Array.isArray(existing.savedRecaps) && existing.savedRecaps.length >= MAX_SAVED_RECAPS_PER_MEETING) {
+      return null;
+    }
+
     const recapId = new mongoose.Types.ObjectId();
+    const cleanLabel = typeof label === 'string' ? label.trim().slice(0, 80) : 'Voice AI Recap';
     await Meeting.updateOne(
       { meetingId },
       {
         $push: {
           savedRecaps: {
             _id: recapId,
-            label: typeof label === 'string' ? label.slice(0, 80) : 'Voice AI Recap',
+            label: cleanLabel || 'Voice AI Recap',
             summary: cleanSummary,
             transcript: cleanTranscript,
             createdBy: userId,
@@ -947,14 +957,14 @@ const persistRecap = async ({ meetingId, userId, label, summary, transcript }) =
 
 // @desc    Get all saved summaries & transcripts for a meeting (never auto-deleted)
 // @route   GET /api/meetings/:id/recaps
-// @access  Private (host or participant only)
+// @access  Private (host or approved participant only; allowed after meeting ends)
 const getMeetingRecaps = async (req, res) => {
   try {
     const meetingId = typeof req.params.id === 'string' ? req.params.id.trim() : '';
     if (!meetingId || meetingId.length > 64) {
       return res.status(400).json({ success: false, message: 'Invalid meeting ID' });
     }
-    const access = await verifyMeetingAccess(meetingId, req.user._id);
+    const access = await verifyMeetingAccess(meetingId, req.user._id, { allowEnded: true });
     if (!access.allowed) {
       return res.status(access.status).json({ success: false, message: access.message });
     }
@@ -1010,7 +1020,7 @@ const deleteMeetingRecap = async (req, res) => {
     if (!meetingId || meetingId.length > 64 || !mongoose.Types.ObjectId.isValid(recapId)) {
       return res.status(400).json({ success: false, message: 'Invalid meeting or recap ID' });
     }
-    const access = await verifyMeetingAccess(meetingId, req.user._id);
+    const access = await verifyMeetingAccess(meetingId, req.user._id, { allowEnded: true });
     if (!access.allowed) {
       return res.status(access.status).json({ success: false, message: access.message });
     }
@@ -1059,13 +1069,14 @@ const askMeetingRecap = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Please enter a question.' });
     }
 
-    const access = await verifyMeetingAccess(meetingId, req.user._id);
+    const access = await verifyMeetingAccess(meetingId, req.user._id, { allowEnded: true });
     if (!access.allowed) {
       return res.status(access.status).json({ success: false, message: access.message });
     }
 
-    let summaryCtx = typeof req.body?.summary === 'string' ? req.body.summary.slice(0, 12000) : '';
-    let transcriptCtx = typeof req.body?.transcript === 'string' ? req.body.transcript.slice(0, 28000) : '';
+    // Always prefer authoritative server-stored MongoDB recaps over client-supplied text
+    let summaryCtx = '';
+    let transcriptCtx = '';
     let liveTranscriptCtx = '';
     let chatCtx = '';
     let fileCtx = '';
@@ -1084,10 +1095,10 @@ const askMeetingRecap = async (req, res) => {
         if (recapId && mongoose.Types.ObjectId.isValid(recapId)) {
           const match = (meeting.savedRecaps || []).find((r) => String(r._id) === recapId);
           if (match) {
-            summaryCtx = match.summary || summaryCtx;
-            transcriptCtx = match.transcript || transcriptCtx;
+            summaryCtx = match.summary || '';
+            transcriptCtx = match.transcript || '';
           }
-        } else if (!summaryCtx && !transcriptCtx && Array.isArray(meeting.savedRecaps) && meeting.savedRecaps.length > 0) {
+        } else if (Array.isArray(meeting.savedRecaps) && meeting.savedRecaps.length > 0) {
           const latest = meeting.savedRecaps[meeting.savedRecaps.length - 1];
           summaryCtx = latest.summary || '';
           transcriptCtx = latest.transcript || '';
@@ -1111,6 +1122,12 @@ const askMeetingRecap = async (req, res) => {
         .map((f) => cleanLine(f.fileName))
         .filter(Boolean)
         .join(', ');
+    }
+
+    // Fallback to client-supplied snippet only when MongoDB has no saved recap yet (e.g. instant in-call preview)
+    if (!summaryCtx && !transcriptCtx) {
+      summaryCtx = typeof req.body?.summary === 'string' ? req.body.summary.slice(0, 6000) : '';
+      transcriptCtx = typeof req.body?.transcript === 'string' ? req.body.transcript.slice(0, 12000) : '';
     }
 
     const combinedContext = [
