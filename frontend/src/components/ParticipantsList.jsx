@@ -15,27 +15,24 @@ const ParticipantsList = ({
   onBlockParticipant,
   onUnblockParticipant,
   active,
-  embedded = false,
 }) => {
   const { user } = useAuth();
 
   if (!active) return null;
 
   return (
-    <div className={`${embedded ? 'w-full h-full bg-transparent' : 'w-80 h-full bg-white dark:bg-[#17191E] border-l border-[#E6E7E5] dark:border-white/10'} flex flex-col justify-between text-[#111315] dark:text-[#F4F5F3]`}>
+    <div className="w-80 h-full bg-white dark:bg-[#1F143B] border-l border-[#E4E1F4] dark:border-white/10 flex flex-col justify-between text-[#2B1C50] dark:text-white transition-colors duration-300">
       {/* Header */}
-      {!embedded && (
-        <div className="p-4 border-b border-[#ECEDEB] dark:border-white/10">
-          <p className="text-[11px] uppercase tracking-wider text-[#5F6E68] dark:text-[#9CB0A8] font-bold">Roster</p>
-          <h3 className="text-sm font-extrabold tracking-tight mt-0.5">
-            Participants ({participants.length})
-          </h3>
-          <p className="text-xs text-[#70747B] dark:text-[#9AA0A8] mt-0.5">Manage meeting room members &amp; access</p>
-        </div>
-      )}
+      <div className="p-4 border-b border-[#E4E1F4] dark:border-white/10">
+        <p className="text-[11px] uppercase tracking-wider text-[#625DF5] dark:text-[#A5A1FF] font-bold">Roster</p>
+        <h3 className="text-sm font-extrabold tracking-tight text-[#2B1C50] dark:text-white mt-0.5">
+          Participants ({participants.length})
+        </h3>
+        <p className="text-xs text-[#5A5472] dark:text-[#B8B2D4] mt-0.5">Manage meeting room members &amp; access</p>
+      </div>
 
       {/* List */}
-      <div className="flex-1 overflow-y-auto divide-y divide-[#ECEEEA] dark:divide-white/[0.07]">
+      <div className="flex-1 overflow-y-auto divide-y divide-[#E4E1F4]/70 dark:divide-white/[0.08]">
         {participants.map((p) => {
           const isParticipantMe = p.user._id === user?._id;
           const isParticipantHost = p.user._id === hostId;

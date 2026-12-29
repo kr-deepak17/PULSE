@@ -2385,85 +2385,77 @@ const MeetingRoom = () => {
   const isCurrentUserHost = meeting?.host?._id === user?._id;
 
   return (
-    <div className="h-screen bg-[#F2F3F1] dark:bg-[#0D0E12] text-[#111315] dark:text-[#F4F5F3] flex flex-col p-2 sm:p-3 gap-2.5 sm:gap-3 overflow-hidden selection:bg-[#0B0C0E] selection:text-white relative transition-colors duration-200">
-      {/* Clean Soft-Alabaster Bento Top Bar */}
-      <header className="relative px-4 sm:px-5 py-2.5 rounded-[22px] bg-white dark:bg-[#17191E] border border-[#E6E7E5] dark:border-white/[0.08] shadow-[0_6px_24px_rgba(17,19,21,0.04)] flex items-center justify-between gap-3 text-xs z-20 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="flex flex-col min-w-0">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="text-sm sm:text-base font-extrabold tracking-tight text-[#111315] dark:text-white select-all truncate">
-                {meetingId}
-              </span>
-              <button
-                onClick={handleCopyLink}
-                className="p-1 rounded-full hover:bg-[#F2F3F1] dark:hover:bg-white/10 text-[#6F747A] dark:text-slate-400 hover:text-[#111315] dark:hover:text-white transition shrink-0"
-                title="Copy Join Link"
-              >
-                {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-              </button>
-              {isRecording && (
-                <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#F9E4E2] dark:bg-rose-500/20 text-[#C2554C] dark:text-rose-300 text-[10px] font-bold">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#D36B62] animate-pulse" />
-                  REC {formatTimer(recordingDuration)}
+    <div className="h-screen bg-[#F7F6FE] dark:bg-[#150D29] text-[#2B1C50] dark:text-white flex flex-col justify-between overflow-hidden selection:bg-[#625DF5] dark:selection:bg-[#625DF5] selection:text-white dark:selection:text-white relative transition-colors duration-300">
+      {/* Subtle architectural grid behind video stage */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 opacity-[0.045] dark:opacity-[0.035]"
+        style={{
+          backgroundImage:
+            'linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)',
+          backgroundSize: '64px 64px',
+        }}
+      />
+
+      {/* Top Architectural Command Header */}
+      <header className="relative px-4 py-2.5 bg-white/95 dark:bg-[#1F143B]/95 border-b border-[#2B1C50]/12 dark:border-white/[0.08] flex items-center justify-between gap-3 text-xs z-20 shrink-0 transition-colors duration-150">
+        <div className="flex items-center gap-4 min-w-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex flex-col min-w-0">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#625DF5] dark:text-[#A5A1FF] font-bold hidden sm:inline">
+                  PULSE //
                 </span>
-              )}
+                <span className="font-mono font-bold text-xs tracking-wider text-[#2B1C50] dark:text-white select-all truncate">
+                  {meetingId}
+                </span>
+                <button
+                  onClick={handleCopyLink}
+                  className="p-1 rounded-md hover:bg-black/[0.05] dark:hover:bg-white/[0.06] text-[#5A5472] dark:text-slate-400 hover:text-[#625DF5] dark:hover:text-[#C5C2FF] transition shrink-0"
+                  title="Copy Join Link"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+              <span className="font-mono text-[9px] uppercase tracking-[0.18em] text-[#5A5472] dark:text-slate-500 mt-0.5 flex items-center gap-2">
+                <span>{peers.length + 1} Connected</span>
+                {isCurrentUserHost && (
+                  <span className="text-[#625DF5] dark:text-[#A5A1FF]/90 font-bold border-l border-[#2B1C50]/15 dark:border-white/10 pl-2">Host</span>
+                )}
+              </span>
             </div>
-            <span className="text-[11px] font-medium text-[#767A80] dark:text-[#969BA3] flex items-center gap-1.5 truncate">
-              <span className="truncate">{meeting?.host?.fullName ? `${meeting.host.fullName}'s Room` : 'PULSE Room'}</span>
-              <span>·</span>
-              <span className="shrink-0">{peers.length + 1} in call</span>
-              <span>·</span>
-              <span className="tabular-nums shrink-0">{formatTimer(timer)}</span>
+          </div>
+
+          {/* Meeting Timer */}
+          <div className="flex items-center gap-2 border-l border-[#2B1C50]/15 dark:border-white/10 pl-4 font-mono text-[11px] tracking-widest text-[#2B1C50] dark:text-slate-200 font-semibold">
+            <span className="relative flex h-2 w-2">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-500 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
             </span>
+            <span>{formatTimer(timer)}</span>
           </div>
         </div>
 
-        {/* Inline Rounded Join Request Pill (exact match to reference!) */}
-        {isCurrentUserHost && joinRequests.length > 0 && (
-          <div className="hidden md:flex items-center gap-2.5 pl-4 pr-1.5 py-1 rounded-full bg-[#F7F8F6] dark:bg-[#22252C] border border-[#E5E7E4] dark:border-white/10 shrink-0 animate-fade-in">
-            <span className="text-xs text-[#555A60] dark:text-[#C4C8CE] whitespace-nowrap">
-              <strong className="text-[#111315] dark:text-white font-bold">{joinRequests[0].user?.fullName}</strong>{' '}
-              wants to join
-              {joinRequests.length > 1 && <span className="ml-1 text-[10px] opacity-70">(+{joinRequests.length - 1})</span>}
-            </span>
-            <button
-              type="button"
-              onClick={() => handleRejectAdmittance(joinRequests[0].socketId)}
-              className="w-8 h-8 rounded-full bg-[#D36B62] hover:bg-[#BE5950] text-white flex items-center justify-center transition active:scale-95"
-              title="Deny"
-              aria-label="Deny join request"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleApproveAdmittance(joinRequests[0].socketId)}
-              className="w-8 h-8 rounded-full bg-[#0B0C0E] hover:bg-[#23252A] dark:bg-[#DCE5E1] dark:text-[#0B0C0E] text-white flex items-center justify-center transition active:scale-95"
-              title="Approve"
-              aria-label="Approve join request"
-            >
-              <Check className="w-4 h-4" />
-            </button>
-          </div>
-        )}
-
-        {/* Right Clean Pill Actions */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Right Telemetry Actions */}
+        <div className="flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={toggleTheme}
-            className="w-9 h-9 rounded-full bg-[#F4F5F3] dark:bg-[#22252C] hover:bg-[#E8EAE7] dark:hover:bg-white/15 text-[#111315] dark:text-[#DCE5E1] transition flex items-center justify-center"
-            title={isDark ? 'Switch to Light' : 'Switch to Dark'}
-            aria-label={isDark ? 'Switch to Light' : 'Switch to Dark'}
+            className={`p-2 rounded-lg border transition-all duration-200 flex items-center justify-center ${
+              isDark
+                ? 'border-[#625DF5]/35 text-[#C5C2FF] hover:bg-[#625DF5]/15'
+                : 'border-[#2B1C50]/15 text-[#625DF5] hover:bg-[#625DF5]/10'
+            }`}
+            title={isDark ? 'Switch to Day' : 'Switch to Night'}
           >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            {isDark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
           </button>
 
           <button
             type="button"
             onClick={() => setShowAskAiModal(true)}
-            className="lg:hidden flex items-center gap-1.5 h-9 px-3 rounded-full bg-[#DCE5E1] dark:bg-[#21322C] text-[#111315] dark:text-[#E8F1ED] text-xs font-bold transition"
-            title="Ask AI & Saved Summary"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#625DF5]/50 bg-[#EFF0FF] dark:bg-[#2B1C50] hover:bg-[#625DF5] text-[#625DF5] dark:text-[#C5C2FF] hover:text-white dark:hover:text-white transition font-mono text-[10px] uppercase tracking-[0.14em] font-bold"
+            title="Ask AI — view saved summaries, full transcript, download, or ask questions"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Ask AI</span>
@@ -2471,36 +2463,36 @@ const MeetingRoom = () => {
 
           <button
             onClick={isRecording ? stopRecording : startRecording}
-            className={`hidden sm:flex items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold transition ${
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition font-mono text-[10px] uppercase tracking-[0.16em] font-bold ${
               isRecording
-                ? 'bg-[#D36B62] text-white animate-pulse'
-                : 'bg-[#F4F5F3] dark:bg-[#22252C] hover:bg-[#E8EAE7] dark:hover:bg-white/15 text-[#111315] dark:text-white'
+                ? 'bg-red-600 text-white border-red-400 animate-pulse'
+                : 'bg-transparent border-[#2B1C50]/15 dark:border-white/15 hover:border-red-500/60 text-[#2B1C50] dark:text-slate-300 hover:text-red-600 dark:hover:text-white'
             }`}
             title={isRecording ? 'Stop Recording' : 'Record Meeting'}
           >
-            <Disc className={`w-3.5 h-3.5 ${isRecording ? 'text-white animate-spin' : 'text-[#D36B62]'}`} />
-            {isRecording ? formatTimer(recordingDuration) : 'Record'}
+            <Disc className={`w-3.5 h-3.5 ${isRecording ? 'text-white animate-spin' : 'text-red-500'}`} />
+            {isRecording ? `REC ${formatTimer(recordingDuration)}` : 'Record'}
           </button>
 
           <button
             onClick={() => setShowInviteModal(true)}
-            className="flex items-center gap-1.5 h-9 px-4 rounded-full bg-[#0B0C0E] hover:bg-[#23252A] dark:bg-[#DCE5E1] dark:hover:bg-white dark:text-[#0B0C0E] text-white text-xs font-bold transition active:scale-95"
+            className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#625DF5] hover:bg-[#514BE0] dark:bg-[#625DF5] dark:hover:bg-[#514BE0] text-white dark:text-white transition font-mono text-[10px] uppercase tracking-[0.16em] font-bold"
           >
             <UserPlus className="w-3.5 h-3.5" />
-            <span className="hidden sm:inline">Invite</span>
+            Invite
           </button>
         </div>
       </header>
 
-      {/* Mobile / Multi-Request Waiting Room Card (Host Only) */}
+      {/* Floating waiting notifications for Host */}
       {isCurrentUserHost && joinRequests.length > 0 && (
-        <div className={`${joinRequests.length === 1 ? 'md:hidden' : ''} fixed top-20 right-4 max-w-xs w-full rounded-[22px] bg-white dark:bg-[#17191E] border border-[#E5E7E4] dark:border-white/10 p-4 z-40 shadow-[0_20px_60px_rgba(0,0,0,0.18)] animate-fade-in`}>
-          <div className="flex items-center justify-between mb-2.5 pb-2 border-b border-[#ECEEEA] dark:border-white/[0.08]">
-            <h4 className="text-[11px] font-bold text-[#111315] dark:text-white flex items-center gap-1.5">
-              <ShieldAlert className="w-3.5 h-3.5 text-[#D36B62]" />
+        <div className="fixed top-16 right-4 max-w-sm w-full rounded-2xl bg-[#1F143B]/95 backdrop-blur-xl border border-[#625DF5]/40 p-4 z-40 shadow-[0_24px_80px_rgba(0,0,0,0.65)] animate-fade-in">
+          <div className="flex items-center justify-between mb-3 pb-2 border-b border-white/[0.08]">
+            <h4 className="font-mono text-[10px] uppercase tracking-[0.2em] font-bold text-[#A5A1FF] flex items-center gap-2">
+              <ShieldAlert className="w-3.5 h-3.5" />
               Waiting Room ({joinRequests.length})
             </h4>
-            <span className="w-2 h-2 rounded-full bg-[#D36B62] animate-ping" />
+            <span className="w-1.5 h-1.5 rounded-full bg-[#625DF5] animate-ping" />
           </div>
           {joinRequests.map((req) => (
             <div key={req.socketId} className="flex items-center justify-between gap-3 py-2.5 border-b border-white/[0.06] last:border-b-0">
@@ -2530,10 +2522,9 @@ const MeetingRoom = () => {
         </div>
       )}
 
-      {/* Main Bento Two-Column Workspace */}
-      <div className="flex-1 flex gap-3 overflow-hidden min-h-0 relative z-10">
-        {/* Left Stage: Video / Canvas + Floating Glass Controls */}
-        <div className={`flex-1 min-w-0 min-h-0 relative flex flex-col items-center justify-center overflow-hidden ${whiteboardActive ? 'rounded-[24px] border border-[#E5E7E4] dark:border-white/[0.08] bg-white dark:bg-[#17191E]' : 'rounded-[24px] bg-[#16181C] dark:bg-[#14161B] p-2 sm:p-2.5'}`}>
+      {/* Center Layout: Main stream feeds + Sidebar Panels */}
+      <div className="flex-1 flex overflow-hidden min-h-0 relative z-10">
+        <div className="flex-1 p-3 sm:p-4 flex flex-col items-center justify-center min-h-0 overflow-hidden relative">
 
           {/* Main Display: Whiteboard overlay or Video grids */}
           {(() => {
@@ -2643,9 +2634,9 @@ const MeetingRoom = () => {
                     </div>
                   )}
 
-                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'top-3 left-3 rounded-full px-3 py-1.5 text-xs gap-2'} bg-[#0B0C0E]/55 backdrop-blur-md border border-white/15 font-semibold flex items-center z-20`}>
+                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#150D29]/90 border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
                     {isCurrentUserHost && (
-                      <span className={`text-[#DCE5E1] font-bold ${isCompact ? '' : 'border-r border-white/20 pr-2 text-[10px] uppercase tracking-wider'}`}>HOST</span>
+                      <span className={`text-[#A5A1FF] font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
                     )}
                     <span className="text-white truncate max-w-[180px]">{user?.fullName} (You)</span>
                   </div>
@@ -2795,9 +2786,9 @@ const MeetingRoom = () => {
                     <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-[#625DF5] transition-colors" />
                   )}
 
-                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'top-3 left-3 rounded-full px-3 py-1.5 text-xs gap-2'} bg-[#0B0C0E]/55 backdrop-blur-md border border-white/15 font-semibold flex items-center z-20`}>
+                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#150D29]/90 border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
                     {isPeerHost && (
-                      <span className={`text-[#DCE5E1] font-bold ${isCompact ? '' : 'border-r border-white/20 pr-2 text-[10px] uppercase tracking-wider'}`}>HOST</span>
+                      <span className={`text-[#A5A1FF] font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
                     )}
                     <span className="text-white truncate max-w-[180px]">{peer.user.fullName}</span>
                   </div>
@@ -2941,124 +2932,14 @@ const MeetingRoom = () => {
             );
           })()}
 
-          {/* Subtitles/Captions Glass Pill Overlay (inside video stage!) */}
+          {/* Subtitles/Captions Overlay */}
           {captionsActive && liveCaptions.length > 0 && (
-            <div className="absolute bottom-[74px] left-4 right-4 sm:right-auto sm:max-w-lg z-20 rounded-2xl bg-[#0B0C0E]/65 backdrop-blur-md border border-white/15 px-4 py-2.5 flex flex-col gap-0.5 shadow-xl pointer-events-none">
-              {liveCaptions.slice(-2).map((cap, idx) => (
-                <p key={idx} className="caption-bubble text-xs text-white/95 leading-snug">
+            <div className="absolute bottom-6 left-1/2 -translate-x-1/2 max-w-lg w-full bg-[#150D29]/92 border border-white/15 px-4 py-3 flex flex-col gap-1 text-center backdrop-blur-xl shadow-2xl">
+              {liveCaptions.map((cap, idx) => (
+                <p key={idx} className="caption-bubble font-mono text-[11px] text-slate-200 leading-relaxed">
                   {cap}
                 </p>
               ))}
-            </div>
-          )}
-
-          {/* Floating Bottom-Center Translucent Glass Control Dock (exact match to reference!) */}
-          {!whiteboardActive && (
-            <div className="absolute bottom-3.5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-full bg-[#0B0C0E]/45 backdrop-blur-md border border-white/20 shadow-[0_12px_36px_rgba(0,0,0,0.32)] max-w-[96%]">
-              <button
-                onClick={() => toggleMic()}
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition active:scale-95 ${
-                  micMuted
-                    ? 'bg-[#D36B62] text-white'
-                    : 'bg-white/20 hover:bg-white/30 text-white'
-                }`}
-                title={micMuted ? 'Unmute Microphone' : 'Mute Microphone'}
-              >
-                {micMuted ? <MicOff className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> : <Mic className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}
-              </button>
-
-              <button
-                onClick={toggleCamera}
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition active:scale-95 ${
-                  cameraOff
-                    ? 'bg-[#D36B62] text-white'
-                    : 'bg-white/20 hover:bg-white/30 text-white'
-                }`}
-                title={cameraOff ? 'Enable Camera' : 'Disable Camera'}
-              >
-                {cameraOff ? <VideoOff className="w-4 h-4 sm:w-[18px] sm:h-[18px]" /> : <Video className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />}
-              </button>
-
-              <button
-                onClick={toggleScreenSharing}
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition active:scale-95 ${
-                  screenSharing
-                    ? 'bg-[#DCE5E1] text-[#0B0C0E]'
-                    : 'bg-white/20 hover:bg-white/30 text-white'
-                }`}
-                title="Share Screen"
-              >
-                <Monitor className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-              </button>
-
-              <button
-                onClick={() => {
-                  const nextState = !whiteboardActive;
-                  setWhiteboardActive(nextState);
-                  if (nextState) {
-                    setHasUnreadWhiteboard(false);
-                  }
-                }}
-                className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-white/20 hover:bg-white/30 text-white transition active:scale-95"
-                title="Open Collaborative Canvas"
-              >
-                <Clipboard className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-                {hasUnreadWhiteboard && (
-                  <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#D36B62] animate-pulse" />
-                )}
-              </button>
-
-              <button
-                onClick={handleRaiseHandClick}
-                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center transition active:scale-95 text-base ${
-                  isHandRaised
-                    ? 'bg-[#DCE5E1] text-[#0B0C0E]'
-                    : 'bg-white/20 hover:bg-white/30 text-white'
-                }`}
-                title="Raise Hand"
-              >
-                ✋
-              </button>
-
-              <div className="relative group w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center bg-white/20 hover:bg-white/30 text-white transition cursor-pointer">
-                <SmilePlus className="w-4 h-4 sm:w-[18px] sm:h-[18px]" />
-                <div className="absolute bottom-14 left-1/2 -translate-x-1/2 rounded-full bg-white dark:bg-[#17191E] border border-[#E5E7E4] dark:border-white/15 px-2 py-1 shadow-2xl gap-1 hidden group-hover:flex items-center z-40">
-                  {['❤️', '🎉', '👏', '😂', '🔥', '😮'].map((emoji) => (
-                    <button
-                      key={emoji}
-                      onClick={() => handleSendEmoji(emoji)}
-                      className="p-1.5 hover:scale-125 rounded-full transition text-base"
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Mobile Chat toggle */}
-              <button
-                onClick={() => setActivePanel(activePanel === 'chat' ? 'none' : 'chat')}
-                className="lg:hidden w-10 h-10 rounded-full flex items-center justify-center bg-white/20 hover:bg-white/30 text-white transition"
-                title="Chat"
-              >
-                <MessageSquare className="w-4 h-4" />
-              </button>
-
-              {/* Signature Warm Coral End Call Pill */}
-              <button
-                onClick={() => {
-                  if (isCurrentUserHost) {
-                    setShowEndModal(true);
-                  } else {
-                    handleLeaveMeeting();
-                  }
-                }}
-                className="h-10 sm:h-11 px-4 sm:px-5 rounded-full bg-[#D36B62] hover:bg-[#BE5950] text-white text-xs font-bold transition active:scale-95 flex items-center gap-1.5 shadow-md shrink-0"
-                title="End Call"
-              >
-                <VideoOff className="w-4 h-4" />
-                <span className="hidden sm:inline">End</span>
-              </button>
             </div>
           )}
 
@@ -3099,214 +2980,85 @@ const MeetingRoom = () => {
           )}
         </div>
 
-        {/* Compact Floating Controls When Canvas Is Full-Screen */}
-        {whiteboardActive && (
-          <div className="absolute bottom-4 left-4 z-30 flex items-center gap-1.5 px-2 py-1.5 rounded-full bg-[#0B0C0E]/85 border border-white/15 shadow-xl">
-            <button
-              onClick={() => toggleMic()}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition ${micMuted ? 'bg-[#D36B62] text-white' : 'bg-white/20 text-white hover:bg-white/30'}`}
-              title={micMuted ? 'Unmute' : 'Mute'}
-            >
-              {micMuted ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-            </button>
-            <button
-              onClick={toggleCamera}
-              className={`w-9 h-9 rounded-full flex items-center justify-center transition ${cameraOff ? 'bg-[#D36B62] text-white' : 'bg-white/20 text-white hover:bg-white/30'}`}
-              title={cameraOff ? 'Enable Camera' : 'Disable Camera'}
-            >
-              {cameraOff ? <VideoOff className="w-4 h-4" /> : <Video className="w-4 h-4" />}
-            </button>
-            <button
-              onClick={() => setWhiteboardActive(false)}
-              className="h-9 px-3 rounded-full bg-[#DCE5E1] text-[#0B0C0E] text-xs font-bold transition hover:bg-white"
-              title="Back to Video"
-            >
-              Exit Canvas
-            </button>
-            <button
-              onClick={() => (isCurrentUserHost ? setShowEndModal(true) : handleLeaveMeeting())}
-              className="h-9 px-3 rounded-full bg-[#D36B62] text-white text-xs font-bold transition hover:bg-[#BE5950]"
-              title="End Call"
-            >
-              End
-            </button>
+        {/* Sidebar panels */}
+        {activePanel !== 'none' && (
+          <div className={`${
+            whiteboardActive
+              ? 'absolute right-0 top-0 bottom-0 z-30 shadow-2xl h-full bg-white dark:bg-[#1F143B] border-l border-[#2B1C50]/12 dark:border-white/[0.08] animate-slide-in'
+              : 'relative shrink-0 h-full'
+          }`}>
+            {activePanel === 'chat' && <ChatPanel meetingId={meetingId} active={activePanel === 'chat'} />}
+
+            {activePanel === 'participants' && (
+              <ParticipantsList
+                participants={[{ socketId: 'local', user, isRaised: isHandRaised, audioMuted: micMuted, videoMuted: cameraOff }, ...peers]}
+                blockedUsers={blockedUsers}
+                isHost={isCurrentUserHost}
+                hostId={meeting?.host?._id}
+                pinnedSocketId={pinnedSocketId}
+                onTogglePin={togglePin}
+                onMuteParticipant={handleHostMute}
+                onKickParticipant={handleHostKick}
+                onRestrictParticipant={handleHostRestrict}
+                onBlockParticipant={handleHostBlock}
+                onUnblockParticipant={handleHostUnblock}
+                active={activePanel === 'participants'}
+              />
+            )}
+
+            {activePanel === 'polls' && <PollSystem active={activePanel === 'polls'} isHost={isCurrentUserHost} meetingId={meetingId} />}
+
+            {activePanel === 'files' && (
+              <div className="w-80 h-full bg-white dark:bg-[#1F143B] border-l border-[#2B1C50]/12 dark:border-white/[0.08] flex flex-col justify-between text-[#2B1C50] dark:text-white transition-colors duration-300">
+                <div className="p-4 border-b border-[#2B1C50]/12 dark:border-white/[0.08]">
+                  <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-[#625DF5] dark:text-[#A5A1FF] font-bold">04 // Vault</p>
+                  <h3 className="text-sm font-bold tracking-tight text-[#2B1C50] dark:text-white mt-0.5">Shared Files</h3>
+                  <p className="text-[11px] text-[#5A5472] dark:text-slate-500 mt-0.5">Exact original format preserved</p>
+                </div>
+
+                <div className="flex-1 overflow-y-auto divide-y divide-[#2B1C50]/[0.08] dark:divide-white/[0.06]">
+                  {files.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center text-[#5A5472] dark:text-slate-500 font-mono text-[10px] uppercase tracking-[0.2em]">
+                      <p>No files shared yet</p>
+                    </div>
+                  ) : (
+                    files.map((file) => (
+                      <div key={file._id} className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-black/[0.025] dark:hover:bg-white/[0.03] transition">
+                        <div className="min-w-0 flex flex-col">
+                          <span className="text-xs text-[#2B1C50] dark:text-slate-100 truncate font-medium">{file.fileName}</span>
+                          <span className="font-mono text-[9px] uppercase tracking-wider text-[#5A5472] dark:text-slate-500 mt-1">
+                            By {file.uploadedBy?.fullName || 'Attendee'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadFile(file)}
+                          className="p-2 rounded-lg border border-[#2B1C50]/12 dark:border-white/10 hover:border-[#625DF5] dark:hover:border-[#625DF5]/60 hover:bg-[#625DF5]/10 dark:hover:bg-[#625DF5]/10 text-[#625DF5] dark:text-[#A5A1FF] transition shrink-0"
+                          title={`Download ${file.fileName}`}
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                <div className="p-3 border-t border-[#2B1C50]/12 dark:border-white/[0.08]">
+                  <label className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-[#625DF5] hover:bg-[#514BE0] dark:bg-[#625DF5] dark:hover:bg-[#514BE0] text-white dark:text-white font-mono text-[11px] uppercase tracking-[0.16em] font-bold cursor-pointer transition">
+                    <Upload className="w-3.5 h-3.5" />
+                    {uploadingFile ? 'Uploading...' : 'Share File'}
+                    <input
+                      type="file"
+                      onChange={handleFileUpload}
+                      disabled={uploadingFile}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
           </div>
         )}
-
-        {/* Right Bento Sidebar — Soft Sage Summary + Black Tools + Room Chat / Participant Card */}
-        <aside className={`${activePanel !== 'none' ? 'fixed lg:relative inset-y-2 right-2 lg:inset-auto z-40 flex' : 'hidden lg:flex'} w-[310px] sm:w-[330px] xl:w-[350px] shrink-0 flex-col gap-3 min-h-0`}>
-          {/* Top 2 Mini Bento Cards (exact match to reference!) */}
-          <div className="grid grid-cols-2 gap-3 shrink-0">
-            {/* Soft Sage Summary Card */}
-            <button
-              type="button"
-              onClick={() => setShowAskAiModal(true)}
-              className="relative rounded-[22px] bg-[#DCE5E1] dark:bg-[#21322C] hover:bg-[#D1DDD8] dark:hover:bg-[#283D35] p-4 text-left flex flex-col justify-between min-h-[126px] transition group active:scale-[0.98]"
-            >
-              <div className="space-y-1.5">
-                <h3 className="text-sm font-extrabold text-[#111315] dark:text-[#EAF3EF] tracking-tight">Summary</h3>
-                <p className="text-[11px] leading-snug text-[#46534E] dark:text-[#A9BCB5] line-clamp-3">
-                  Ask AI about this call, read saved transcript, or download notes.
-                </p>
-              </div>
-              <span className="absolute bottom-3 right-3 w-8 h-8 rounded-full bg-white/80 dark:bg-black/35 text-[#111315] dark:text-[#EAF3EF] flex items-center justify-center shadow-sm group-hover:scale-105 transition-transform">
-                <Sparkles className="w-3.5 h-3.5" />
-              </span>
-            </button>
-
-            {/* Pure Ink Black Room Tools Card */}
-            <div className="rounded-[22px] bg-[#0B0C0E] dark:bg-[#060709] p-4 text-white flex flex-col justify-between min-h-[126px] border border-white/[0.06]">
-              <h3 className="text-sm font-extrabold tracking-tight text-white">Room Tools</h3>
-              <div className="space-y-1.5 pt-2">
-                <button
-                  type="button"
-                  onClick={isAudioRecapping ? stopAudioRecap : startAudioRecap}
-                  className="w-full flex items-center gap-2 text-left text-[11px] font-medium text-white/90 hover:text-white transition"
-                >
-                  <span className={`w-3.5 h-3.5 rounded-full flex items-center justify-center shrink-0 ${isAudioRecapping ? 'bg-[#D36B62] animate-pulse' : 'bg-white text-[#0B0C0E]'}`}>
-                    {isAudioRecapping ? <span className="w-1.5 h-1.5 rounded-full bg-white" /> : <Radio className="w-2.5 h-2.5" />}
-                  </span>
-                  <span className="truncate">{isAudioRecapping ? `Voice AI · ${formatTimer(audioRecapDuration)}` : 'Voice AI Recap'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActivePanel('polls');
-                    setHasUnreadPoll(false);
-                    setPollToast(null);
-                  }}
-                  className="w-full flex items-center gap-2 text-left text-[11px] font-medium text-white/90 hover:text-white transition"
-                >
-                  <span className={`w-3.5 h-3.5 rounded-full border shrink-0 flex items-center justify-center ${hasUnreadPoll ? 'border-[#D36B62] bg-[#D36B62]' : 'border-white/50'}`}>
-                    {activePanel === 'polls' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                  </span>
-                  <span className="truncate">Live Polls</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActivePanel('files')}
-                  className="w-full flex items-center gap-2 text-left text-[11px] font-medium text-white/90 hover:text-white transition"
-                >
-                  <span className="w-3.5 h-3.5 rounded-full border border-white/50 shrink-0 flex items-center justify-center">
-                    {activePanel === 'files' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                  </span>
-                  <span className="truncate">Shared Files ({files.length})</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Bottom Tall White Bento Panel (Pill Switcher: Room Chat | Participant) */}
-          <div className="flex-1 min-h-0 rounded-[24px] bg-white dark:bg-[#17191E] border border-[#E6E7E5] dark:border-white/[0.08] shadow-[0_10px_34px_rgba(17,19,21,0.05)] flex flex-col overflow-hidden">
-            {/* Segmented Pill Switcher */}
-            <div className="p-2.5 pb-2 border-b border-[#ECEDEB] dark:border-white/[0.07] flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setActivePanel('chat')}
-                className={`flex-1 py-2 px-3 rounded-full text-xs font-bold transition ${
-                  activePanel === 'chat' || activePanel === 'none'
-                    ? 'bg-[#0B0C0E] text-white dark:bg-[#DCE5E1] dark:text-[#0B0C0E]'
-                    : 'text-[#767A80] hover:bg-[#F4F5F3] dark:text-[#9CA2AA] dark:hover:bg-white/[0.06]'
-                }`}
-              >
-                Room Chat
-              </button>
-              <button
-                type="button"
-                onClick={() => setActivePanel('participants')}
-                className={`flex-1 py-2 px-3 rounded-full text-xs font-bold transition ${
-                  activePanel === 'participants'
-                    ? 'bg-[#0B0C0E] text-white dark:bg-[#DCE5E1] dark:text-[#0B0C0E]'
-                    : 'text-[#767A80] hover:bg-[#F4F5F3] dark:text-[#9CA2AA] dark:hover:bg-white/[0.06]'
-                }`}
-              >
-                Participant ({peers.length + 1})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActivePanel('none')}
-                className="lg:hidden p-1.5 rounded-full text-[#767A80] hover:bg-[#F4F5F3]"
-                aria-label="Close panel"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 min-h-0 overflow-hidden">
-              {(activePanel === 'chat' || activePanel === 'none') && (
-                <ChatPanel meetingId={meetingId} active={true} embedded={true} />
-              )}
-
-              {activePanel === 'participants' && (
-                <ParticipantsList
-                  participants={[{ socketId: 'local', user, isRaised: isHandRaised, audioMuted: micMuted, videoMuted: cameraOff }, ...peers]}
-                  blockedUsers={blockedUsers}
-                  isHost={isCurrentUserHost}
-                  hostId={meeting?.host?._id}
-                  pinnedSocketId={pinnedSocketId}
-                  onTogglePin={togglePin}
-                  onMuteParticipant={handleHostMute}
-                  onKickParticipant={handleHostKick}
-                  onRestrictParticipant={handleHostRestrict}
-                  onBlockParticipant={handleHostBlock}
-                  onUnblockParticipant={handleHostUnblock}
-                  active={true}
-                  embedded={true}
-                />
-              )}
-
-              {activePanel === 'polls' && (
-                <PollSystem active={true} isHost={isCurrentUserHost} meetingId={meetingId} embedded={true} />
-              )}
-
-              {activePanel === 'files' && (
-                <div className="w-full h-full flex flex-col justify-between text-[#111315] dark:text-[#F4F5F3]">
-                  <div className="flex-1 overflow-y-auto divide-y divide-[#ECEEEA] dark:divide-white/[0.07]">
-                    {files.length === 0 ? (
-                      <div className="h-full flex flex-col items-center justify-center text-[#7A7E85] text-xs">
-                        <p>No files shared yet</p>
-                      </div>
-                    ) : (
-                      files.map((file) => (
-                        <div key={file._id} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#F7F7F5] dark:hover:bg-white/[0.04] transition">
-                          <div className="min-w-0 flex flex-col">
-                            <span className="text-xs font-semibold truncate">{file.fileName}</span>
-                            <span className="text-[10px] text-[#7A7E85] mt-0.5">
-                              By {file.uploadedBy?.fullName || 'Attendee'}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadFile(file)}
-                            className="p-2 rounded-full bg-[#DCE5E1] dark:bg-[#243630] text-[#111315] dark:text-[#EAF3EF] hover:opacity-85 transition shrink-0"
-                            title={`Download ${file.fileName}`}
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  <div className="p-3 border-t border-[#ECEEEA] dark:border-white/[0.08]">
-                    <label className="w-full flex items-center justify-center gap-2 py-2.5 rounded-full bg-[#0B0C0E] hover:bg-[#23252A] dark:bg-[#DCE5E1] dark:text-[#0B0C0E] text-white text-xs font-bold cursor-pointer transition">
-                      <Upload className="w-3.5 h-3.5" />
-                      {uploadingFile ? 'Uploading...' : 'Share File'}
-                      <input
-                        type="file"
-                        onChange={handleFileUpload}
-                        disabled={uploadingFile}
-                        className="hidden"
-                      />
-                    </label>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </aside>
       </div>
 
       {/* Saved Summary, Full Transcript & Ask AI Modal (same as Meeting History!) */}
@@ -3552,6 +3304,197 @@ const MeetingRoom = () => {
           </div>
         </div>
       )}
+
+      {/* Bottom Sharp Command Dock */}
+      <footer className="relative px-4 py-3 bg-white/95 dark:bg-[#1F143B]/95 border-t border-[#2B1C50]/12 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 z-20 shrink-0 select-none transition-colors duration-150">
+        {/* Left Side: Workspace Tool Rail */}
+        <div className="flex items-center rounded-xl overflow-hidden border border-[#2B1C50]/12 dark:border-white/10 divide-x divide-[#2B1C50]/12 dark:divide-white/10">
+          <button
+            onClick={() => setActivePanel(activePanel === 'participants' ? 'none' : 'participants')}
+            className={`px-3 py-2 transition flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider ${
+              activePanel === 'participants'
+                ? 'bg-[#625DF5] dark:bg-[#625DF5] text-white dark:text-white font-bold'
+                : 'text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+            }`}
+            title="Participants List"
+          >
+            <Users className="w-4 h-4" />
+            <span className="hidden xl:inline">{peers.length + 1}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              const next = activePanel === 'polls' ? 'none' : 'polls';
+              setActivePanel(next);
+              if (next === 'polls') {
+                setHasUnreadPoll(false);
+                setPollToast(null);
+              }
+            }}
+            className={`relative px-3 py-2 transition ${
+              activePanel === 'polls'
+                ? 'bg-[#625DF5] dark:bg-[#625DF5] text-white dark:text-white font-bold'
+                : 'text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+            }`}
+            title="Polls Panel"
+          >
+            <BarChart2 className="w-4 h-4" />
+            {hasUnreadPoll && activePanel !== 'polls' && (
+              <span
+                className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-[#1F143B] animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)]"
+                aria-label="New poll created"
+              />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={isAudioRecapping ? stopAudioRecap : startAudioRecap}
+            className={`px-3 py-2 transition flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider font-bold ${
+              isAudioRecapping
+                ? 'bg-rose-600 text-white animate-pulse'
+                : 'text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+            }`}
+            title={isAudioRecapping ? 'Stop Voice Recording & Generate AI Summary' : 'Record Voice & Summarize with AI'}
+          >
+            <Radio className="w-4 h-4" />
+            <span className="hidden xl:inline">{isAudioRecapping ? `AI ${formatTimer(audioRecapDuration)}` : 'Voice AI'}</span>
+          </button>
+
+          <button
+            onClick={() => setActivePanel(activePanel === 'files' ? 'none' : 'files')}
+            className={`px-3 py-2 transition ${
+              activePanel === 'files'
+                ? 'bg-[#625DF5] dark:bg-[#625DF5] text-white dark:text-white font-bold'
+                : 'text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:bg-black/[0.03] dark:hover:bg-white/[0.04]'
+            }`}
+            title="Shared Files"
+          >
+            <Share2 className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Center: Audio/Video/Screen/Board Toggles */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => toggleMic()}
+            className={`p-3 rounded-xl border transition-all duration-200 ${
+              micMuted
+                ? 'bg-red-600 border-red-400 text-white shadow-[0_0_20px_rgba(220,38,38,0.4)]'
+                : 'bg-[#FAF9FF] hover:bg-[#EFF0FF] border-[#2B1C50]/15 text-[#2B1C50] dark:bg-[#2B1C50] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-white/30 dark:text-white'
+            }`}
+            title={micMuted ? 'Unmute Microphone' : 'Mute Microphone'}
+          >
+            {micMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+          </button>
+
+          <button
+            onClick={toggleCamera}
+            className={`p-3 rounded-xl border transition-all duration-200 ${
+              cameraOff
+                ? 'bg-red-600 border-red-400 text-white shadow-[0_0_20px_rgba(220,38,38,0.4)]'
+                : 'bg-[#FAF9FF] hover:bg-[#EFF0FF] border-[#2B1C50]/15 text-[#2B1C50] dark:bg-[#2B1C50] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-white/30 dark:text-white'
+            }`}
+            title={cameraOff ? 'Enable Camera' : 'Disable Camera'}
+          >
+            {cameraOff ? <VideoOff className="w-5 h-5" /> : <Video className="w-5 h-5" />}
+          </button>
+
+          <button
+            onClick={toggleScreenSharing}
+            className={`p-3 rounded-xl border transition-all duration-200 ${
+              screenSharing
+                ? 'bg-[#625DF5] border-[#625DF5] text-white dark:bg-[#625DF5] dark:border-[#A5A1FF] dark:text-white shadow-[0_0_22px_rgba(98,93,245,0.28)] dark:shadow-[0_0_22px_rgba(98,93,245,0.35)]'
+                : 'bg-[#FAF9FF] hover:bg-[#EFF0FF] border-[#2B1C50]/15 text-[#2B1C50] dark:bg-[#2B1C50] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-[#625DF5]/50 dark:text-white'
+            }`}
+            title="Share Screen"
+          >
+            <Monitor className="w-5 h-5" />
+          </button>
+
+          <button
+            onClick={() => {
+              const nextState = !whiteboardActive;
+              setWhiteboardActive(nextState);
+              if (nextState) {
+                setActivePanel('none');
+                setHasUnreadWhiteboard(false);
+              }
+            }}
+            className={`relative p-3 rounded-xl border transition-all duration-200 ${
+              whiteboardActive
+                ? 'bg-[#625DF5] border-[#625DF5] text-white dark:bg-[#625DF5] dark:border-[#A5A1FF] dark:text-white shadow-[0_0_22px_rgba(98,93,245,0.28)] dark:shadow-[0_0_22px_rgba(98,93,245,0.35)]'
+                : 'bg-[#FAF9FF] hover:bg-[#EFF0FF] border-[#2B1C50]/15 text-[#2B1C50] dark:bg-[#2B1C50] dark:hover:bg-white/[0.06] dark:border-white/15 dark:hover:border-[#625DF5]/50 dark:text-white'
+            }`}
+            title="Interactive Whiteboard"
+          >
+            <Clipboard className="w-5 h-5" />
+            {hasUnreadWhiteboard && !whiteboardActive && (
+              <span
+                className="absolute top-2 right-2 w-2 h-2 rounded-full bg-red-500 ring-2 ring-[#FAF9FF] dark:ring-[#2B1C50] animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.95)]"
+                aria-label="Whiteboard updated"
+              />
+            )}
+          </button>
+        </div>
+
+        {/* Right: Chat, Raise hand, Reactions & End Call */}
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => setActivePanel(activePanel === 'chat' ? 'none' : 'chat')}
+            className={`px-3 py-2.5 rounded-xl font-mono text-[10px] uppercase tracking-[0.16em] font-bold border transition flex items-center gap-1.5 ${
+              activePanel === 'chat'
+                ? 'bg-[#625DF5] text-white border-[#625DF5] dark:bg-[#625DF5] dark:text-white dark:border-[#A5A1FF]'
+                : 'bg-transparent border-[#2B1C50]/15 dark:border-white/15 text-[#5A5472] dark:text-slate-300 hover:border-[#625DF5] dark:hover:border-[#625DF5]/50 hover:text-[#2B1C50] dark:hover:text-white'
+            }`}
+            title="Chat Panel"
+          >
+            <MessageSquare className="w-3.5 h-3.5" />
+            Chat
+          </button>
+
+          <button
+            onClick={handleRaiseHandClick}
+            className={`px-2.5 py-2 rounded-xl border transition ${
+              isHandRaised
+                ? 'bg-[#625DF5]/20 border-[#625DF5] dark:border-[#625DF5] text-[#625DF5] dark:text-[#C5C2FF]'
+                : 'bg-transparent border-[#2B1C50]/15 dark:border-white/15 text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:border-[#2B1C50]/30 dark:hover:border-white/30'
+            }`}
+            title="Raise Hand"
+          >
+            ✋
+          </button>
+
+          <div className="relative group p-2.5 rounded-xl border bg-transparent border-[#2B1C50]/15 dark:border-white/15 text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-white hover:border-[#2B1C50]/30 dark:hover:border-white/30 transition cursor-pointer">
+            <SmilePlus className="w-4 h-4" />
+            <div className="absolute bottom-12 right-0 rounded-xl bg-white dark:bg-[#1F143B] border border-[#2B1C50]/15 dark:border-white/15 p-1.5 shadow-2xl gap-1 hidden group-hover:flex items-center animate-fade-in z-30">
+              {['❤️', '🎉', '👏', '😂', '🔥', '😮'].map((emoji) => (
+                <button
+                  key={emoji}
+                  onClick={() => handleSendEmoji(emoji)}
+                  className="p-1.5 hover:scale-125 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] rounded-lg transition text-base"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            onClick={() => {
+              if (isCurrentUserHost) {
+                setShowEndModal(true);
+              } else {
+                handleLeaveMeeting();
+              }
+            }}
+            className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-500 border border-red-400/60 text-white font-mono text-[10px] uppercase tracking-[0.16em] font-bold transition flex items-center gap-2 shadow-[0_0_20px_rgba(220,38,38,0.28)]"
+          >
+            <VideoOff className="w-3.5 h-3.5" />
+            End Call
+          </button>
+        </div>
+      </footer>
 
       {/* Invite Modal overlay */}
       {showInviteModal && (

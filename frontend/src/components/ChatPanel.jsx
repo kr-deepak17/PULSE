@@ -4,7 +4,7 @@ import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
 import { Send, Smile, Paperclip } from 'lucide-react';
 
-const ChatPanel = ({ meetingId, active, embedded = false }) => {
+const ChatPanel = ({ meetingId, active }) => {
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [sendError, setSendError] = useState('');
@@ -110,46 +110,49 @@ const ChatPanel = ({ meetingId, active, embedded = false }) => {
   if (!active) return null;
 
   return (
-    <div className={`${embedded ? 'w-full h-full bg-transparent' : 'w-80 h-full bg-white dark:bg-[#17191E] border-l border-[#E6E7E5] dark:border-white/10'} flex flex-col justify-between text-[#111315] dark:text-[#F4F5F3]`}>
-      {/* Header (hidden when embedded inside Bento switcher card) */}
-      {!embedded && (
-        <div className="p-4 border-b border-[#ECEDEB] dark:border-white/10">
-          <p className="text-[11px] uppercase tracking-wider text-[#5F6E68] dark:text-[#9CB0A8] font-bold">Comms</p>
-          <h3 className="text-sm font-extrabold tracking-tight mt-0.5">Meeting Chat</h3>
-          <p className="text-xs text-[#70747B] dark:text-[#9AA0A8] mt-0.5">Synced &amp; encrypted in real time</p>
-        </div>
-      )}
+    <div className="w-80 h-full bg-white dark:bg-[#1F143B] border-l border-[#E4E1F4] dark:border-white/10 flex flex-col justify-between text-[#2B1C50] dark:text-white transition-colors duration-300">
+      {/* Header */}
+      <div className="p-4 border-b border-[#E4E1F4] dark:border-white/10">
+        <p className="text-[11px] uppercase tracking-wider text-[#625DF5] dark:text-[#A5A1FF] font-bold">Comms</p>
+        <h3 className="text-sm font-extrabold tracking-tight text-[#2B1C50] dark:text-white mt-0.5">Meeting Chat</h3>
+        <p className="text-xs text-[#5A5472] dark:text-[#B8B2D4] mt-0.5">Synced &amp; encrypted in real time</p>
+      </div>
 
       {/* Messages area */}
-      <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-3">
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
         {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-[#7A7E85] dark:text-[#8E949C] text-xs text-center">
-            <p className="font-semibold">No messages yet</p>
+          <div className="h-full flex flex-col items-center justify-center text-[#5A5472] dark:text-[#9A93B8] text-xs text-center">
+            <p className="font-bold">No messages yet</p>
             <p className="mt-1 opacity-75">Type below to start chatting</p>
           </div>
         ) : (
           messages.map((msg, index) => {
             const isMe = msg.sender._id === user?._id;
             return (
-              <div key={msg._id || index} className={`flex flex-col ${isMe ? 'items-end' : 'items-start'}`}>
-                <div
-                  className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 transition-opacity ${
-                    msg.pending ? 'opacity-65' : 'opacity-100'
-                  } ${
-                    isMe
-                      ? 'bg-[#DCE5E1] text-[#111315] dark:bg-[#243630] dark:text-[#EAF3EF]'
-                      : 'bg-[#F4F4F2] text-[#111315] dark:bg-[#22252C] dark:text-[#F1F2F0]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-4 mb-0.5">
-                    <span className="text-[10px] font-semibold text-[#5E6562] dark:text-[#A4ADA9]">
+              <div key={msg._id || index} className={`flex items-start gap-2.5 ${isMe ? 'flex-row-reverse' : ''}`}>
+                <img
+                  src={msg.sender.profileImage}
+                  alt={msg.sender.fullName}
+                  className="w-7 h-7 rounded-full object-cover border border-[#E4E1F4] dark:border-white/15 shrink-0"
+                />
+                <div className={`max-w-[76%] ${isMe ? 'items-end' : 'items-start'} flex flex-col`}>
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <span className="text-[10px] font-bold text-[#5A5472] dark:text-[#B8B2D4]">
                       {isMe ? 'You' : msg.sender.fullName}
                     </span>
-                    <span className="text-[10px] text-[#7F848A] dark:text-[#858B94] tabular-nums">
+                    <span className="text-[10px] text-[#8E87AB] dark:text-[#7E769F]">
                       {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
-                  <p className="text-xs leading-relaxed break-words">{msg.message}</p>
+                  <div className={`px-3.5 py-2 rounded-2xl text-xs leading-relaxed transition-opacity ${
+                    msg.pending ? 'opacity-70' : 'opacity-100'
+                  } ${
+                    isMe
+                      ? 'bg-[#625DF5] text-white'
+                      : 'bg-[#EFF0FF] text-[#2B1C50] dark:bg-[#2B1C50] dark:text-white'
+                  }`}>
+                    {msg.message}
+                  </div>
                 </div>
               </div>
             );
@@ -159,12 +162,12 @@ const ChatPanel = ({ meetingId, active, embedded = false }) => {
       </div>
 
       {/* Emoji Picker helper bar */}
-      <div className="px-3 py-1 bg-[#F7F7F5] dark:bg-[#1D2026] flex items-center justify-around gap-1 border-t border-[#ECEEEA] dark:border-white/[0.08]">
+      <div className="px-3 py-1.5 bg-[#FAF9FF] dark:bg-[#150D29] flex items-center justify-around gap-1 border-t border-[#E4E1F4] dark:border-white/10">
         {['👍', '🔥', '👏', '😂', '🎉', '❤️', '🙌'].map((emoji) => (
           <button
             key={emoji}
             onClick={() => handleEmojiClick(emoji)}
-            className="hover:scale-125 transition-transform text-xs p-1"
+            className="hover:scale-125 transition text-xs p-1"
           >
             {emoji}
           </button>
@@ -172,13 +175,13 @@ const ChatPanel = ({ meetingId, active, embedded = false }) => {
       </div>
 
       {sendError && (
-        <div className="px-3 py-1.5 bg-[#F9E4E2] dark:bg-rose-950/60 text-[#A84840] dark:text-rose-300 text-[11px] font-medium border-t border-[#ECC8C4] dark:border-rose-800/40">
+        <div className="px-3 py-1.5 bg-[#FBE8E4] dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 text-[11px] font-medium border-t border-[#F5D0C8] dark:border-rose-800/40">
           {sendError}
         </div>
       )}
 
       {/* Input section */}
-      <form onSubmit={handleSend} className="p-2.5 bg-white dark:bg-[#17191E] border-t border-[#ECEEEA] dark:border-white/[0.08] flex items-center gap-2">
+      <form onSubmit={handleSend} className="p-3 bg-white dark:bg-[#1F143B] border-t border-[#E4E1F4] dark:border-white/10 flex items-center gap-2">
         <input
           ref={inputRef}
           type="text"
@@ -187,13 +190,13 @@ const ChatPanel = ({ meetingId, active, embedded = false }) => {
             setInputText(e.target.value);
             if (sendError) setSendError('');
           }}
-          placeholder="Message room..."
-          className="flex-1 px-3.5 py-2 rounded-full bg-[#F4F4F2] dark:bg-[#22252C] border border-transparent focus:border-[#0B0C0E]/25 dark:focus:border-white/25 text-xs text-[#111315] dark:text-white placeholder-[#7F848A] focus:outline-none transition-colors"
+          placeholder="Message peers..."
+          className="loom-input flex-1 px-3.5 py-2 rounded-full text-xs"
         />
         <button
           type="submit"
           disabled={!inputText.trim()}
-          className="p-2.5 rounded-full bg-[#0B0C0E] hover:bg-[#23252A] dark:bg-[#DCE5E1] dark:hover:bg-white dark:text-[#0B0C0E] disabled:opacity-35 text-white active:scale-95 transition-transform"
+          className="p-2.5 rounded-full bg-[#625DF5] hover:bg-[#514BE0] active:scale-95 disabled:opacity-40 text-white transition-transform"
         >
           <Send className="w-3.5 h-3.5" />
         </button>
