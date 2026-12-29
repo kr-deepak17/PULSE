@@ -3043,7 +3043,7 @@ const MeetingRoom = () => {
                         : 'bg-[#625DF5]/15 border-[#625DF5]/40 text-[#C5C2FF]'
                     }`}
                   >
-                    {catchUpData.source === 'gemini' ? 'Gemini AI' : 'Smart Recap'}
+                    {catchUpData.source === 'gemini' ? 'PULSE AI' : 'Smart Recap'}
                   </span>
                 )}
                 {typeof catchUpData?.stats?.startedMinsAgo === 'number' && (
@@ -3153,11 +3153,6 @@ const MeetingRoom = () => {
                   <Radio className="w-4 h-4 text-indigo-400" />
                   Voice AI Recap
                 </h3>
-                {audioRecapResult?.source && (
-                  <span className="px-2 py-0.5 rounded font-mono text-[9px] uppercase tracking-wider font-bold bg-emerald-500/15 border border-emerald-500/40 text-emerald-300">
-                    {audioRecapResult.source}
-                  </span>
-                )}
               </div>
               <button
                 type="button"
@@ -3253,7 +3248,7 @@ const MeetingRoom = () => {
                         : 'bg-[#625DF5]/15 border-[#625DF5]/40 text-[#C5C2FF]'
                     }`}
                   >
-                    {aiNotesMeta.source === 'gemini' ? 'Gemini AI' : 'Smart Summary'}
+                    {aiNotesMeta.source === 'gemini' ? 'PULSE AI' : 'Smart Summary'}
                   </span>
                 )}
                 {aiNotesMeta?.capturedImage && (
