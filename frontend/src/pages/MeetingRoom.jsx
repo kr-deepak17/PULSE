@@ -2332,17 +2332,6 @@ const MeetingRoom = () => {
       <header className="relative px-4 py-2.5 bg-white/90 dark:bg-[#1F143B]/90 backdrop-blur-xl border-b border-[#2B1C50]/12 dark:border-white/[0.08] flex items-center justify-between gap-3 text-xs z-20 shrink-0 transition-colors duration-300">
         <div className="flex items-center gap-4 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
-            <button
-              onClick={() => {
-                closeAllConnections();
-                navigate('/dashboard');
-              }}
-              className="p-2 rounded-lg border border-[#2B1C50]/12 dark:border-white/[0.08] hover:border-[#625DF5] dark:hover:border-[#625DF5]/50 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] text-[#5A5472] dark:text-slate-400 hover:text-[#2B1C50] dark:hover:text-[#C5C2FF] transition shrink-0"
-              title="Leave Meeting"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-
             <div className="flex flex-col min-w-0">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#625DF5] dark:text-[#A5A1FF] font-bold hidden sm:inline">

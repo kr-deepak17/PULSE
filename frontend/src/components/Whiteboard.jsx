@@ -268,8 +268,11 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   };
 
   const drawShape = (context, type, x0, y0, x1, y1, strokeColor, size) => {
+    context.save();
     context.beginPath();
-    context.strokeStyle = strokeColor;
+    const isEraser = type === 'eraser';
+    context.globalCompositeOperation = isEraser ? 'destination-out' : 'source-over';
+    context.strokeStyle = isEraser ? 'rgba(0,0,0,1)' : strokeColor;
     context.lineWidth = size;
     context.lineCap = 'round';
     context.lineJoin = 'round';
@@ -293,7 +296,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       context.stroke();
     }
     context.closePath();
-    context.globalAlpha = 1.0; // restore default
+    context.restore();
   };
 
   const drawSelectionBox = (context, stroke) => {
@@ -411,7 +414,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
       const context = canvas.getContext('2d');
       context.lineCap = 'round';
       context.lineJoin = 'round';
-      context.strokeStyle = tool === 'eraser' ? boardBg : color;
+      context.strokeStyle = tool === 'eraser' ? 'rgba(0,0,0,1)' : color;
       context.lineWidth = brushSize;
       contextRef.current = context;
 
@@ -443,7 +446,7 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
   useEffect(() => {
     if (contextRef.current) {
-      contextRef.current.strokeStyle = tool === 'eraser' ? boardBg : color;
+      contextRef.current.strokeStyle = tool === 'eraser' ? 'rgba(0,0,0,1)' : color;
       contextRef.current.lineWidth = brushSize;
     }
   }, [color, brushSize, tool, boardBg]);
@@ -794,18 +797,24 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
 
     if (!isDrawing) return;
 
-    const activeColor = tool === 'eraser' ? boardBg : color;
+    const activeColor = tool === 'eraser' ? 'transparent' : color;
 
     if (tool === 'pencil' || tool === 'eraser' || tool === 'highlighter') {
+      const isEraser = tool === 'eraser';
+      context.save();
       context.beginPath();
       context.moveTo(canvas.lastX, canvas.lastY);
       context.lineTo(x, y);
 
-      context.strokeStyle = activeColor;
+      context.globalCompositeOperation = isEraser ? 'destination-out' : 'source-over';
+      context.strokeStyle = isEraser ? 'rgba(0,0,0,1)' : activeColor;
       context.lineWidth = brushSize;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
       context.globalAlpha = tool === 'highlighter' ? 0.45 : 1.0;
       context.stroke();
       context.closePath();
+      context.restore();
 
       const segment = {
         type: tool,
