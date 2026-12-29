@@ -4,7 +4,7 @@ import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
 import { Plus, Trash, CheckCircle2, BarChart2 } from 'lucide-react';
 
-const PollSystem = ({ active, isHost, meetingId: propMeetingId }) => {
+const PollSystem = ({ active, isHost, meetingId: propMeetingId, embedded = false }) => {
   const { id: paramMeetingId } = useParams();
   const meetingId = propMeetingId || paramMeetingId;
   const { socket } = useSocket();
@@ -152,18 +152,17 @@ const PollSystem = ({ active, isHost, meetingId: propMeetingId }) => {
   if (!active) return null;
 
   return (
-    <div className="w-80 h-full bg-white dark:bg-[#1F143B] border-l border-[#E4E1F4] dark:border-white/10 flex flex-col justify-between text-[#2B1C50] dark:text-white transition-colors duration-300">
+    <div className={`${embedded ? 'w-full h-full bg-transparent' : 'w-80 h-full bg-white dark:bg-[#17191E] border-l border-[#E6E7E5] dark:border-white/10'} flex flex-col justify-between text-[#111315] dark:text-[#F4F5F3]`}>
       {/* Header */}
-      <div className="p-4 border-b border-[#E4E1F4] dark:border-white/10 flex items-center justify-between gap-2">
+      <div className={`px-4 ${embedded ? 'py-2.5' : 'py-4'} border-b border-[#ECEEEA] dark:border-white/10 flex items-center justify-between gap-2`}>
         <div>
-          <p className="text-[11px] uppercase tracking-wider text-[#625DF5] dark:text-[#A5A1FF] font-bold">Live Polls</p>
-          <h3 className="text-sm font-extrabold tracking-tight text-[#2B1C50] dark:text-white mt-0.5">Interactive Polls</h3>
-          <p className="text-xs text-[#5A5472] dark:text-[#B8B2D4] mt-0.5">Real-time meeting room votes</p>
+          {!embedded && <p className="text-[11px] uppercase tracking-wider text-[#5F6E68] dark:text-[#9CB0A8] font-bold">Live Polls</p>}
+          <h3 className="text-xs font-extrabold tracking-tight mt-0.5">Interactive Polls</h3>
         </div>
         {isHost && !showCreate && (
           <button
             onClick={() => setShowCreate(true)}
-            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#625DF5] hover:bg-[#514BE0] text-white text-xs font-bold transition shrink-0"
+            className="flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0B0C0E] hover:bg-[#23252A] dark:bg-[#DCE5E1] dark:text-[#0B0C0E] text-white text-xs font-bold transition shrink-0"
           >
             <Plus className="w-3.5 h-3.5" />
             New
