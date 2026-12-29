@@ -63,6 +63,7 @@ const MeetingRoom = () => {
   // Panels visibility
   const [activePanel, setActivePanel] = useState('chat'); // 'chat', 'participants', 'polls', 'none'
   const [whiteboardActive, setWhiteboardActive] = useState(false);
+  const [pipCollapsed, setPipCollapsed] = useState(false);
   const [pinnedSocketId, setPinnedSocketId] = useState(null); // null | 'local' | peer.socketId
   const [hasUnreadWhiteboard, setHasUnreadWhiteboard] = useState(false);
   const [hasUnreadPoll, setHasUnreadPoll] = useState(false);
@@ -2757,31 +2758,65 @@ const MeetingRoom = () => {
 
             return (
               <>
-                <div className={whiteboardActive ? 'w-full h-full flex flex-col lg:flex-row gap-4 overflow-hidden min-h-0' : 'hidden'}>
-                  {/* Left Side: Persistent Whiteboard Canvas */}
-                  <div className="flex-1 min-w-0 h-full relative">
+                <div className={whiteboardActive ? 'w-full h-full relative overflow-hidden min-h-0' : 'hidden'}>
+                  {/* Full-Stage Collaborative Whiteboard Canvas */}
+                  <div className="w-full h-full relative">
                     <Whiteboard active={whiteboardActive} meetingId={meetingId} isHost={isCurrentUserHost} />
                   </div>
 
+                  {/* Minimized Floating Video PiP — Bottom-Right Corner */}
                   {whiteboardActive && (
-                    <div className="w-full lg:w-72 shrink-0 flex flex-row lg:flex-col gap-3 overflow-auto max-h-[22vh] lg:max-h-full pr-1 scrollbar-thin">
-                      {effectivePinnedId === 'local' ? (
-                        <>
-                          {renderLocalTile('sidebar')}
-                          {sidebarPeers.map((peer) => renderRemoteTile(peer, 'sidebar'))}
-                        </>
-                      ) : pinnedPeer ? (
-                        <>
-                          {renderRemoteTile(pinnedPeer, 'sidebar')}
-                          {renderLocalTile('sidebar')}
-                          {peers.filter((p) => p.socketId !== pinnedPeer.socketId).map((peer) => renderRemoteTile(peer, 'sidebar'))}
-                        </>
-                      ) : (
-                        <>
-                          {renderLocalTile('sidebar')}
-                          {peers.map((peer) => renderRemoteTile(peer, 'sidebar'))}
-                        </>
-                      )}
+                    <div
+                      className={`absolute bottom-[74px] sm:bottom-4 right-3 sm:right-4 z-30 flex flex-col gap-2 transition-all duration-200 ${
+                        pipCollapsed
+                          ? 'w-auto'
+                          : 'w-44 sm:w-52 rounded-2xl bg-[#150D29]/88 backdrop-blur-xl border border-white/15 p-2 shadow-[0_20px_60px_rgba(21,13,41,0.65)]'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPipCollapsed((prev) => !prev)}
+                        className={`flex items-center justify-between gap-2 text-[10px] font-bold text-white transition ${
+                          pipCollapsed
+                            ? 'px-3.5 py-2 rounded-full bg-[#1F143B]/92 backdrop-blur-xl border border-[#625DF5]/60 shadow-[0_12px_32px_rgba(21,13,41,0.55)] hover:bg-[#625DF5]'
+                            : 'px-1.5 py-0.5 rounded-lg hover:bg-white/10 text-[#D7D4FB]'
+                        }`}
+                        title={pipCollapsed ? 'Show camera tiles' : 'Minimize camera tiles'}
+                        aria-expanded={!pipCollapsed}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <Video className="w-3 h-3 text-[#A5A1FF]" />
+                          <span>{pipCollapsed ? `Cameras (${peers.length + 1})` : `Video · ${peers.length + 1}`}</span>
+                        </span>
+                        <span className="text-xs leading-none opacity-80">{pipCollapsed ? '+' : '−'}</span>
+                      </button>
+
+                      {/* Keep video elements mounted even when collapsed so audio/streams stay alive */}
+                      <div
+                        className={
+                          pipCollapsed
+                            ? 'w-0 h-0 overflow-hidden opacity-0 pointer-events-none'
+                            : 'flex flex-col gap-2 max-h-[42vh] overflow-y-auto pr-0.5 scrollbar-thin'
+                        }
+                      >
+                        {effectivePinnedId === 'local' ? (
+                          <>
+                            {renderLocalTile('sidebar')}
+                            {sidebarPeers.map((peer) => renderRemoteTile(peer, 'sidebar'))}
+                          </>
+                        ) : pinnedPeer ? (
+                          <>
+                            {renderRemoteTile(pinnedPeer, 'sidebar')}
+                            {renderLocalTile('sidebar')}
+                            {peers.filter((p) => p.socketId !== pinnedPeer.socketId).map((peer) => renderRemoteTile(peer, 'sidebar'))}
+                          </>
+                        ) : (
+                          <>
+                            {renderLocalTile('sidebar')}
+                            {peers.map((peer) => renderRemoteTile(peer, 'sidebar'))}
+                          </>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

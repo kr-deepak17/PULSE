@@ -1432,9 +1432,9 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
             )}
           </div>
 
-          {/* Live Drawer Indicator (Host only, bottom-right corner) */}
+          {/* Live Drawer Indicator (Host only, top-right so bottom-right stays free for minimized video PiP) */}
           {isHost && activeDrawers.length > 0 && (
-            <div className="absolute bottom-4 right-4 z-20 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-950/90 border border-primary-500/40 backdrop-blur-md shadow-xl shadow-primary-950/30 text-xs font-medium text-slate-100">
+            <div className="absolute top-4 right-4 z-20 pointer-events-none flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#150D29]/90 border border-[#625DF5]/50 backdrop-blur-md shadow-xl text-xs font-medium text-white">
               <span className="truncate max-w-[200px]">
                 {activeDrawers.map((d) => d.name).join(', ')}
               </span>
