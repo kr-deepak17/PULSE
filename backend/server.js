@@ -39,8 +39,9 @@ const corsOriginCheck = (origin, callback) => {
   return callback(new Error('Not allowed by CORS policy'));
 };
 
-// Initialize Socket.io with restricted CORS
+// Initialize Socket.io with restricted CORS and packet size limit
 const io = socketio(server, {
+  maxHttpBufferSize: 256 * 1024, // 256 KB max single Socket.io packet
   cors: {
     origin: corsOriginCheck,
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
@@ -53,11 +54,16 @@ connectDB();
 
 // Security Headers
 app.use(helmet({
-  // Disabled CSP so Google GSI scripts, fonts, and external avatars load smoothly
+  // Full CSP disabled so Google GSI, Cloudinary, fonts & WebRTC run smoothly; anti-clickjacking & object/base guards enforced below
   contentSecurityPolicy: false,
   crossOriginResourcePolicy: { policy: 'cross-origin' },
   crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
+  frameguard: { action: 'deny' },
 }));
+app.use((req, res, next) => {
+  res.setHeader('Permissions-Policy', 'camera=(self), microphone=(self), display-capture=(self), geolocation=()');
+  next();
+});
 
 // Middleware
 app.use(cors({
@@ -158,6 +164,7 @@ app.get('/api/health', (req, res) => {
 const frontendDistPath = path.join(__dirname, '..', 'frontend', 'dist');
 if (fs.existsSync(path.join(frontendDistPath, 'index.html'))) {
   app.use(express.static(frontendDistPath, {
+    dotfiles: 'deny',
     setHeaders: (res, filePath) => {
       if (filePath.endsWith('sw.js') || filePath.endsWith('index.html')) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
@@ -179,6 +186,9 @@ if (fs.existsSync(path.join(frontendDistPath, 'index.html'))) {
 
 // Clean error handler (returns JSON for upload/CORS/payload errors, hides stack traces)
 app.use((err, req, res, next) => {
+  if (err && err.message === 'Not allowed by CORS policy') {
+    return res.status(403).json({ success: false, message: 'Origin not allowed.' });
+  }
   if (err && err.type === 'entity.too.large') {
     return res.status(413).json({ success: false, message: 'Request payload too large.' });
   }

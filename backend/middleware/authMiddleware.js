@@ -5,15 +5,19 @@ const mongoose = require('mongoose');
 const protect = async (req, res, next) => {
   let token;
 
-  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) {
     try {
-      // Get token from header
-      token = req.headers.authorization.split(' ')[1];
+      token = req.headers.authorization.slice(7).trim();
+      if (!token) {
+        return res.status(401).json({ success: false, message: 'Not authorized, no token' });
+      }
 
-      // Verify token
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      // Pin HS256 to prevent algorithm-confusion attacks
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      if (!decoded || typeof decoded.id !== 'string' || !mongoose.Types.ObjectId.isValid(decoded.id)) {
+        return res.status(401).json({ success: false, message: 'Not authorized, invalid token payload' });
+      }
 
-      // Get user from the token, exclude password
       if (mongoose.connection.readyState !== 1) {
         if (process.env.NODE_ENV === 'production') {
           return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
@@ -32,16 +36,13 @@ const protect = async (req, res, next) => {
         return res.status(401).json({ success: false, message: 'Not authorized, user not found' });
       }
 
-      next();
+      return next();
     } catch (error) {
-      console.error(error);
-      res.status(401).json({ success: false, message: 'Not authorized, token failed' });
+      return res.status(401).json({ success: false, message: 'Not authorized, token failed' });
     }
   }
 
-  if (!token) {
-    res.status(401).json({ success: false, message: 'Not authorized, no token' });
-  }
+  return res.status(401).json({ success: false, message: 'Not authorized, no token' });
 };
 
 module.exports = { protect };

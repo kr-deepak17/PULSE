@@ -37,15 +37,44 @@ module.exports = (io) => {
   const EMPTY_ROOM_END_MS = 60 * 1000;
   const REJOIN_GRACE_MS = 30 * 1000;
 
-  // Authenticate every Socket.io connection via JWT
+  // Per-socket sliding-window rate limiter (prevents flooding RAM/DB/broadcasts)
+  const allowSocketEvent = (s, bucket, max, windowMs) => {
+    if (!s._rateBuckets) s._rateBuckets = {};
+    const now = Date.now();
+    const entry = s._rateBuckets[bucket];
+    if (!entry || now - entry.start >= windowMs) {
+      s._rateBuckets[bucket] = { start: now, count: 1 };
+      return true;
+    }
+    if (entry.count >= max) return false;
+    entry.count += 1;
+    return true;
+  };
+
+  // Force-eject a socket from a room server-side so a modified client cannot stay connected
+  const forceEjectSocket = (targetSocketId, roomId) => {
+    const targetSocket = io.sockets.sockets.get(targetSocketId);
+    if (!targetSocket || targetSocket.meetingId !== roomId) return;
+    targetSocket.leave(roomId);
+    targetSocket.meetingId = null;
+    io.to(roomId).emit('user-left', {
+      socketId: targetSocketId,
+      user: toPublicUser(targetSocket.authUser),
+    });
+  };
+
+  // Authenticate every Socket.io connection via JWT (HS256 pinned + ObjectId validated)
   io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth?.token;
-      if (!token) {
+      if (typeof token !== 'string' || !token) {
         return next(new Error('Authentication error: token required'));
       }
 
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      if (!decoded || typeof decoded.id !== 'string' || !mongoose.Types.ObjectId.isValid(decoded.id)) {
+        return next(new Error('Authentication error: invalid token payload'));
+      }
 
       if (mongoose.connection.readyState !== 1) {
         if (process.env.NODE_ENV === 'production') {
@@ -314,9 +343,10 @@ module.exports = (io) => {
       }
     });
 
-    // WebRTC Signaling relays (strictly scoped to sockets actually joined in the same room)
+    // WebRTC Signaling relays (strictly scoped to sockets actually joined in the same room + rate limited)
     const relaySignaling = (eventName, targetSocketId, extra) => {
       if (!isSocketJoined(socket) || typeof targetSocketId !== 'string' || !targetSocketId) return;
+      if (!allowSocketEvent(socket, 'webrtc', 90, 10000)) return;
       if (!isSocketInRoom(targetSocketId, socket.meetingId)) return;
       io.to(targetSocketId).emit(eventName, {
         senderSocketId: socket.id,
@@ -340,15 +370,16 @@ module.exports = (io) => {
       relaySignaling('request-video-resync', targetSocketId, {});
     });
 
-    // Real-Time Chat Relays (validated, room-verified, length-capped, email stripped)
+    // Real-Time Chat Relays (validated, room-verified, rate-limited, length-capped, email stripped)
     socket.on('send-message', (messageData) => {
       if (!isSocketJoined(socket) || !messageData) return;
+      if (!allowSocketEvent(socket, 'chat', 30, 60000)) return;
       const text = typeof messageData.message === 'string' ? messageData.message.trim().slice(0, 2000) : '';
       if (!text) return;
       socket.to(socket.meetingId).emit('message-received', {
         _id: typeof messageData._id === 'string' ? messageData._id.slice(0, 64) : undefined,
         meetingId: socket.meetingId,
-        timestamp: messageData.timestamp || new Date().toISOString(),
+        timestamp: new Date().toISOString(),
         message: text,
         sender: toPublicUser(authUser),
       });
@@ -362,6 +393,7 @@ module.exports = (io) => {
     });
 
     socket.on('draw', async (drawData) => {
+      if (!allowSocketEvent(socket, 'draw', 160, 2000)) return;
       const roomId = await ensureAuthorizedRoom(socket, drawData?.meetingId);
       if (!roomId || !drawData) return;
 
@@ -638,9 +670,10 @@ module.exports = (io) => {
       });
     });
 
-    // Live Voice-to-Text transcript entry (room-verified, server-pinned speaker)
+    // Live Voice-to-Text transcript entry (room-verified, rate-limited, server-pinned speaker)
     socket.on('transcript-entry', async ({ text } = {}) => {
       if (!isSocketJoined(socket)) return;
+      if (!allowSocketEvent(socket, 'transcript', 25, 60000)) return;
       const cleanText = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, 500) : '';
       if (cleanText.length < 2) return;
       const roomId = socket.meetingId;
@@ -671,6 +704,7 @@ module.exports = (io) => {
     // Emoji reactions
     socket.on('send-emoji', (emoji) => {
       if (!isSocketJoined(socket) || typeof emoji !== 'string') return;
+      if (!allowSocketEvent(socket, 'emoji', 20, 10000)) return;
       const clean = emoji.trim().slice(0, 8);
       if (!clean) return;
       io.to(socket.meetingId).emit('emoji-received', {
@@ -743,6 +777,7 @@ module.exports = (io) => {
 
     // Waiting Room requests (NEVER sets socket.meetingId so unapproved users cannot access the room!)
     socket.on('request-admittance', async ({ meetingId } = {}) => {
+      if (!allowSocketEvent(socket, 'admit', 6, 60000)) return;
       if (typeof meetingId !== 'string' || !meetingId.trim() || meetingId.length > 64) return;
       if (mongoose.connection.readyState !== 1) {
         if (process.env.NODE_ENV === 'production') {
@@ -889,6 +924,7 @@ module.exports = (io) => {
         io.to(targetSocketId).emit('restricted-command', {
           message: 'The host restricted your access. You will need permission to rejoin this meeting.',
         });
+        setTimeout(() => forceEjectSocket(targetSocketId, meetingId), 150);
       }
     });
 
@@ -932,6 +968,7 @@ module.exports = (io) => {
         io.to(targetSocketId).emit('blocked-command', {
           message: 'You have been blocked from this meeting by the host.',
         });
+        setTimeout(() => forceEjectSocket(targetSocketId, meetingId), 150);
       }
     });
 
@@ -967,18 +1004,7 @@ module.exports = (io) => {
       const roomId = socket.meetingId;
       io.to(targetSocketId).emit('kick-command');
       // Force-eject server-side too so a modified client cannot remain in the room
-      if (targetSocket) {
-        setTimeout(() => {
-          if (targetSocket.meetingId === roomId) {
-            targetSocket.leave(roomId);
-            targetSocket.meetingId = null;
-            socket.to(roomId).emit('user-left', {
-              socketId: targetSocketId,
-              user: toPublicUser(targetSocket.authUser),
-            });
-          }
-        }, 150);
-      }
+      setTimeout(() => forceEjectSocket(targetSocketId, roomId), 150);
     });
 
     // End meeting for everyone handler (strictly host-only)

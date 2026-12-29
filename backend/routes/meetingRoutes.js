@@ -5,12 +5,28 @@ const { generateMeetingNotes, transcribeAndSummarizeAudio } = require('../contro
 const { getIceServers } = require('../controllers/iceController');
 const { protect } = require('../middleware/authMiddleware');
 
+const ALLOWED_AUDIO_MIMES = new Set([
+  'audio/webm',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/ogg',
+  'audio/x-m4a',
+  'video/webm',
+]);
+
 const audioMemoryUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 15 * 1024 * 1024 }, // 15 MB max voice recording clip
+  limits: { fileSize: 8 * 1024 * 1024 }, // 8 MB max voice clip (prevents OOM on free-tier RAM)
   fileFilter: (req, file, cb) => {
-    const mime = String(file.mimetype || '').toLowerCase();
-    if (mime.startsWith('audio/') || mime === 'video/webm') {
+    const rawName = String(file.originalname || '');
+    if (rawName.includes('\0') || rawName.includes('..')) {
+      return cb(new Error('Invalid filename.'), false);
+    }
+    const baseMime = String(file.mimetype || '').toLowerCase().split(';')[0].trim();
+    if (ALLOWED_AUDIO_MIMES.has(baseMime)) {
       return cb(null, true);
     }
     return cb(new Error('Only audio recordings (webm, mp3, wav, m4a, ogg) are allowed.'), false);

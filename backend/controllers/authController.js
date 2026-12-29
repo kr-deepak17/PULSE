@@ -274,7 +274,7 @@ const updateUserProfile = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Password must be between 6 and 128 characters' });
     }
 
-    // Require current password verification when changing email or password (if user has a local password)
+    // Require password verification when changing email/password; prevent unverified email change on Google-only accounts
     if ((isChangingPassword || isChangingEmail) && user.password) {
       if (!currentPassword) {
         return res.status(400).json({
@@ -289,6 +289,11 @@ const updateUserProfile = async (req, res) => {
           message: 'Current password is incorrect.',
         });
       }
+    } else if (isChangingEmail && !user.password) {
+      return res.status(403).json({
+        success: false,
+        message: 'Email cannot be changed on a Google-linked account.',
+      });
     }
 
     // Check if updating email to one that already exists

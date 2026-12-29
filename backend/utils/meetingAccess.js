@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const Meeting = require('../models/Meeting');
 
 const verifyMeetingAccess = async (meetingId, userId, { requireHost = false } = {}) => {
-  if (typeof meetingId !== 'string' || !meetingId.trim() || !userId) {
+  if (typeof meetingId !== 'string' || !meetingId.trim() || meetingId.length > 64 || !userId) {
     return { allowed: false, status: 400, message: 'Invalid meeting or user' };
   }
 
@@ -32,9 +32,15 @@ const verifyMeetingAccess = async (meetingId, userId, { requireHost = false } = 
     return { allowed: false, status: 403, message: 'Only the meeting host can perform this action.' };
   }
 
-  // Only the host or host-approved users may access meeting chat, files, canvas, or polls
+  // Only the host or host-approved users may access meeting chat, files, canvas, polls, AI, or TURN creds
   if (!isHost && !isApproved) {
     return { allowed: false, status: 403, message: 'Waiting for host approval to access this meeting.' };
+  }
+
+  // Reject ended meetings (after 30s grace window) for non-hosts to stop post-meeting resource abuse
+  const REJOIN_GRACE_MS = 30 * 1000;
+  if (!isHost && meeting.endTime && Date.now() - new Date(meeting.endTime).getTime() > REJOIN_GRACE_MS) {
+    return { allowed: false, status: 410, message: 'This meeting has ended.' };
   }
 
   return { allowed: true, isHost, meeting };
