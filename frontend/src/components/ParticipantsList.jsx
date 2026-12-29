@@ -197,4 +197,4 @@ const ParticipantsList = ({
   );
 };
 
-export default ParticipantsList;
+export default React.memo(ParticipantsList);

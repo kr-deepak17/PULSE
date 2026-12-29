@@ -2330,7 +2330,7 @@ const MeetingRoom = () => {
       />
 
       {/* Top Architectural Command Header */}
-      <header className="relative px-4 py-2.5 bg-white/90 dark:bg-[#1F143B]/90 backdrop-blur-xl border-b border-[#2B1C50]/12 dark:border-white/[0.08] flex items-center justify-between gap-3 text-xs z-20 shrink-0 transition-colors duration-300">
+      <header className="relative px-4 py-2.5 bg-white/95 dark:bg-[#1F143B]/95 border-b border-[#2B1C50]/12 dark:border-white/[0.08] flex items-center justify-between gap-3 text-xs z-20 shrink-0 transition-colors duration-150">
         <div className="flex items-center gap-4 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex flex-col min-w-0">
@@ -2480,7 +2480,7 @@ const MeetingRoom = () => {
                   }}
                   aria-label={isPinned ? `Unpin ${label}` : `Pin ${label}`}
                   title={isPinned ? `Unpin ${label}` : `Pin ${label}`}
-                  className={`${compact ? 'p-1' : 'p-1.5'} rounded-lg border backdrop-blur-md transition flex items-center justify-center ${
+                  className={`${compact ? 'p-1' : 'p-1.5'} rounded-lg border transition-colors flex items-center justify-center active:scale-95 ${
                     isPinned
                       ? 'bg-[#625DF5] border-[#A5A1FF] text-white shadow-sm'
                       : 'bg-[#150D29]/85 border-white/15 text-slate-200 hover:border-[#625DF5]/70 hover:text-[#C5C2FF]'
@@ -2518,7 +2518,7 @@ const MeetingRoom = () => {
               return (
                 <div
                   key={`${variant}-local-frame`}
-                  className={`peer-video-container group ${sizeClass} bg-[#1F143B] border overflow-hidden relative transition-all duration-300 ${borderClass}`}
+                  className={`peer-video-container group ${sizeClass} bg-[#1F143B] border overflow-hidden relative transition-colors duration-150 ${borderClass}`}
                 >
                   {!cameraOff || screenSharing ? (
                     <video
@@ -2566,7 +2566,7 @@ const MeetingRoom = () => {
                     </div>
                   )}
 
-                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#150D29]/85 backdrop-blur-md border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
+                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#150D29]/90 border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
                     {isCurrentUserHost && (
                       <span className={`text-[#A5A1FF] font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
                     )}
@@ -2633,7 +2633,7 @@ const MeetingRoom = () => {
               return (
                 <div
                   key={`${variant}-${peer.socketId}`}
-                  className={`peer-video-container group ${sizeClass} bg-[#1F143B] border overflow-hidden relative transition-all duration-300 ${borderClass}`}
+                  className={`peer-video-container group ${sizeClass} bg-[#1F143B] border overflow-hidden relative transition-colors duration-150 ${borderClass}`}
                 >
                   {peer.stream && (
                     <video
@@ -2718,7 +2718,7 @@ const MeetingRoom = () => {
                     <span className="pointer-events-none absolute top-2 left-2 w-2.5 h-2.5 border-t border-l border-white/25 group-hover:border-[#625DF5] transition-colors" />
                   )}
 
-                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#150D29]/85 backdrop-blur-md border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
+                  <div className={`absolute ${isCompact ? 'bottom-2 left-2 px-2 py-0.5 text-[9px] gap-1.5' : 'bottom-3 left-3 rounded-lg px-2.5 py-1 text-[10px] gap-2'} bg-[#150D29]/90 border border-white/10 font-mono uppercase tracking-wider flex items-center`}>
                     {isPeerHost && (
                       <span className={`text-[#A5A1FF] font-bold ${isCompact ? '' : 'border-r border-white/15 pr-2'}`}>HOST</span>
                     )}
@@ -2770,15 +2770,15 @@ const MeetingRoom = () => {
                       className={`absolute bottom-[74px] sm:bottom-4 right-3 sm:right-4 z-30 flex flex-col gap-2 transition-all duration-200 ${
                         pipCollapsed
                           ? 'w-auto'
-                          : 'w-44 sm:w-52 rounded-2xl bg-[#150D29]/88 backdrop-blur-xl border border-white/15 p-2 shadow-[0_20px_60px_rgba(21,13,41,0.65)]'
+                          : 'w-44 sm:w-52 rounded-2xl bg-[#150D29]/95 border border-white/15 p-2 shadow-[0_20px_60px_rgba(21,13,41,0.65)]'
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => setPipCollapsed((prev) => !prev)}
-                        className={`flex items-center justify-between gap-2 text-[10px] font-bold text-white transition ${
+                        className={`flex items-center justify-between gap-2 text-[10px] font-bold text-white transition-colors duration-150 ${
                           pipCollapsed
-                            ? 'px-3.5 py-2 rounded-full bg-[#1F143B]/92 backdrop-blur-xl border border-[#625DF5]/60 shadow-[0_12px_32px_rgba(21,13,41,0.55)] hover:bg-[#625DF5]'
+                            ? 'px-3.5 py-2 rounded-full bg-[#1F143B]/95 border border-[#625DF5]/60 shadow-[0_12px_32px_rgba(21,13,41,0.55)] hover:bg-[#625DF5]'
                             : 'px-1.5 py-0.5 rounded-lg hover:bg-white/10 text-[#D7D4FB]'
                         }`}
                         title={pipCollapsed ? 'Show camera tiles' : 'Minimize camera tiles'}
@@ -3325,7 +3325,7 @@ const MeetingRoom = () => {
       )}
 
       {/* Bottom Sharp Command Dock */}
-      <footer className="relative px-4 py-3 bg-white/95 dark:bg-[#1F143B]/95 backdrop-blur-xl border-t border-[#2B1C50]/12 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 z-20 shrink-0 select-none transition-colors duration-300">
+      <footer className="relative px-4 py-3 bg-white/95 dark:bg-[#1F143B]/95 border-t border-[#2B1C50]/12 dark:border-white/[0.08] flex flex-wrap items-center justify-between gap-3 z-20 shrink-0 select-none transition-colors duration-150">
         {/* Left Side: Workspace Tool Rail */}
         <div className="flex items-center rounded-xl overflow-hidden border border-[#2B1C50]/12 dark:border-white/10 divide-x divide-[#2B1C50]/12 dark:divide-white/10">
           <button

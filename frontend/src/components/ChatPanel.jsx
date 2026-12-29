@@ -7,9 +7,11 @@ import { Send, Smile, Paperclip } from 'lucide-react';
 const ChatPanel = ({ meetingId, active }) => {
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
+  const [sendError, setSendError] = useState('');
   const { socket } = useSocket();
   const { user } = useAuth();
   const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
 
   // Fetch past messages
   useEffect(() => {
@@ -29,12 +31,16 @@ const ChatPanel = ({ meetingId, active }) => {
     fetchMessages();
   }, [meetingId]);
 
-  // Listen to new real-time messages
+  // Listen to new real-time messages (duplicate-safe)
   useEffect(() => {
     if (!socket) return;
 
     const handleNewMessage = (msg) => {
-      setMessages((prev) => [...prev, msg]);
+      if (!msg) return;
+      setMessages((prev) => {
+        if (msg._id && prev.some((m) => m._id === msg._id)) return prev;
+        return [...prev, msg];
+      });
     };
 
     socket.on('message-received', handleNewMessage);
@@ -44,34 +50,56 @@ const ChatPanel = ({ meetingId, active }) => {
     };
   }, [socket]);
 
-  // Auto scroll to bottom on new message
+  // Instant snap to bottom on new message (no queued smooth-scroll lag)
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, active]);
+    messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+  }, [messages.length, active]);
 
   const handleSend = async (e) => {
     e.preventDefault();
-    if (!inputText.trim()) return;
+    const text = inputText.trim();
+    if (!text) return;
 
-    const messagePayload = {
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimisticMsg = {
+      _id: tempId,
       meetingId,
-      message: inputText.trim(),
+      message: text,
+      sender: {
+        _id: user?._id,
+        fullName: user?.fullName || 'You',
+        profileImage: user?.profileImage,
+      },
+      timestamp: new Date().toISOString(),
+      pending: true,
     };
 
-    try {
-      const res = await axios.post('/api/messages', messagePayload);
-      if (res.data.success) {
-        const savedMsg = res.data.message;
-        setMessages((prev) => [...prev, savedMsg]);
-        setInputText('');
+    // Instant 0ms optimistic render & clear input immediately
+    setSendError('');
+    setMessages((prev) => [...prev, optimisticMsg]);
+    setInputText('');
+    inputRef.current?.focus();
 
-        // Emit message to room via socket
+    try {
+      const res = await axios.post('/api/messages', { meetingId, message: text });
+      if (res.data?.success && res.data.message) {
+        const savedMsg = res.data.message;
+        setMessages((prev) =>
+          prev.map((m) => (m._id === tempId ? savedMsg : m))
+        );
+
+        // Emit message to other peers in room via socket
         if (socket) {
           socket.emit('send-message', savedMsg);
         }
+      } else {
+        throw new Error('Send failed');
       }
     } catch (err) {
       console.error('Failed to post message:', err);
+      setMessages((prev) => prev.filter((m) => m._id !== tempId));
+      setInputText((prev) => prev || text);
+      setSendError('Could not send message. Please try again.');
     }
   };
 
@@ -116,7 +144,9 @@ const ChatPanel = ({ meetingId, active }) => {
                       {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
-                  <div className={`px-3.5 py-2 rounded-2xl text-xs leading-relaxed ${
+                  <div className={`px-3.5 py-2 rounded-2xl text-xs leading-relaxed transition-opacity ${
+                    msg.pending ? 'opacity-70' : 'opacity-100'
+                  } ${
                     isMe
                       ? 'bg-[#625DF5] text-white'
                       : 'bg-[#EFF0FF] text-[#2B1C50] dark:bg-[#2B1C50] dark:text-white'
@@ -144,19 +174,29 @@ const ChatPanel = ({ meetingId, active }) => {
         ))}
       </div>
 
+      {sendError && (
+        <div className="px-3 py-1.5 bg-[#FBE8E4] dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 text-[11px] font-medium border-t border-[#F5D0C8] dark:border-rose-800/40">
+          {sendError}
+        </div>
+      )}
+
       {/* Input section */}
       <form onSubmit={handleSend} className="p-3 bg-white dark:bg-[#1F143B] border-t border-[#E4E1F4] dark:border-white/10 flex items-center gap-2">
         <input
+          ref={inputRef}
           type="text"
           value={inputText}
-          onChange={(e) => setInputText(e.target.value)}
+          onChange={(e) => {
+            setInputText(e.target.value);
+            if (sendError) setSendError('');
+          }}
           placeholder="Message peers..."
           className="loom-input flex-1 px-3.5 py-2 rounded-full text-xs"
         />
         <button
           type="submit"
           disabled={!inputText.trim()}
-          className="p-2.5 rounded-full bg-[#625DF5] hover:bg-[#514BE0] disabled:opacity-40 text-white transition"
+          className="p-2.5 rounded-full bg-[#625DF5] hover:bg-[#514BE0] active:scale-95 disabled:opacity-40 text-white transition-transform"
         >
           <Send className="w-3.5 h-3.5" />
         </button>
@@ -165,4 +205,4 @@ const ChatPanel = ({ meetingId, active }) => {
   );
 };
 
-export default ChatPanel;
+export default React.memo(ChatPanel);

@@ -1447,4 +1447,4 @@ const Whiteboard = ({ active, meetingId: propMeetingId, isHost = false }) => {
   );
 };
 
-export default Whiteboard;
+export default React.memo(Whiteboard);

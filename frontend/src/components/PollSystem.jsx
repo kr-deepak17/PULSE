@@ -313,4 +313,4 @@ const PollSystem = ({ active, isHost, meetingId: propMeetingId }) => {
   );
 };
 
-export default PollSystem;
+export default React.memo(PollSystem);
