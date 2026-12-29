@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pulse-v106';
+const CACHE_NAME = 'pulse-v107';
 const ASSETS_TO_CACHE = [
   '/manifest.json',
   '/pwa-192x192.png',

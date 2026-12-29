@@ -9,6 +9,7 @@ import ChatPanel from '../components/ChatPanel';
 import Whiteboard from '../components/Whiteboard';
 import PollSystem from '../components/PollSystem';
 import WaitingRoom from '../components/WaitingRoom';
+import MeetingRecapModal from '../components/MeetingRecapModal';
 import { 
   Mic, MicOff, Video, VideoOff, Monitor, X, Share2, Clipboard, 
   MessageSquare, Users, BarChart2, Smile, ArrowLeft, ShieldAlert,
@@ -32,6 +33,7 @@ const MeetingRoom = () => {
   const [copied, setCopied] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showEndModal, setShowEndModal] = useState(false);
+  const [showAskAiModal, setShowAskAiModal] = useState(false);
 
   const handleCopyLink = () => {
     const inviteUrl = window.location.origin + `/meeting/${meetingId}`;
@@ -2431,6 +2433,16 @@ const MeetingRoom = () => {
           </button>
 
           <button
+            type="button"
+            onClick={() => setShowAskAiModal(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#625DF5]/50 bg-[#EFF0FF] dark:bg-[#2B1C50] hover:bg-[#625DF5] text-[#625DF5] dark:text-[#C5C2FF] hover:text-white dark:hover:text-white transition font-mono text-[10px] uppercase tracking-[0.14em] font-bold"
+            title="Ask AI — view saved summaries, full transcript, download, or ask questions"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Ask AI</span>
+          </button>
+
+          <button
             onClick={isRecording ? stopRecording : startRecording}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border transition font-mono text-[10px] uppercase tracking-[0.16em] font-bold ${
               isRecording
@@ -3179,6 +3191,13 @@ const MeetingRoom = () => {
           </div>
         </div>
       )}
+
+      {/* Saved Summary, Full Transcript & Ask AI Modal (same as Meeting History!) */}
+      <MeetingRecapModal
+        meetingId={showAskAiModal ? meetingId : null}
+        defaultTab="ask"
+        onClose={() => setShowAskAiModal(false)}
+      />
 
       {/* Audio Recording -> AI Transcribe & Summarize Modal */}
       {showAudioRecapModal && (

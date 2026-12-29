@@ -3,7 +3,7 @@ import axios from 'axios';
 import { X, Download, Copy, Check, Trash2, Sparkles, FileText, Send, Radio } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
-const MeetingRecapModal = ({ meetingId, onClose, onRecapDeleted }) => {
+const MeetingRecapModal = ({ meetingId, defaultTab = 'summary', onClose, onRecapDeleted }) => {
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -11,7 +11,7 @@ const MeetingRecapModal = ({ meetingId, onClose, onRecapDeleted }) => {
   const [liveTranscript, setLiveTranscript] = useState('');
   const [isHost, setIsHost] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
-  const [tab, setTab] = useState('summary'); // 'summary' | 'transcript' | 'ask'
+  const [tab, setTab] = useState(defaultTab); // 'summary' | 'transcript' | 'ask'
   const [copied, setCopied] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
 
@@ -45,9 +45,9 @@ const MeetingRecapModal = ({ meetingId, onClose, onRecapDeleted }) => {
       loadRecaps();
       setQaList([]);
       setQuestion('');
-      setTab('summary');
+      setTab(defaultTab);
     }
-  }, [meetingId]);
+  }, [meetingId, defaultTab]);
 
   const activeRecap = recaps.find((r) => r._id === selectedId) || null;
   const displayTranscript = activeRecap?.transcript || liveTranscript || '';
