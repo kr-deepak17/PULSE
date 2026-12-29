@@ -5,10 +5,11 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import FrostBackdrop from '../components/FrostBackdrop';
 import InstallPwaBanner from '../components/InstallPwaBanner';
+import MeetingRecapModal from '../components/MeetingRecapModal';
 import { 
   Video, Plus, Keyboard, History, Bell, LogOut, Sun, Moon, 
   VideoOff, Calendar, Award, AlertCircle, ArrowUpRight,
-  Copy, Check, X, Link2, ExternalLink, Clock
+  Copy, Check, X, Link2, ExternalLink, Clock, FileText
 } from 'lucide-react';
 
 const Dashboard = () => {
@@ -26,6 +27,7 @@ const Dashboard = () => {
   const [showShareModal, setShowShareModal] = useState(false);
   const [createdMeeting, setCreatedMeeting] = useState(null);
   const [copied, setCopied] = useState(false);
+  const [recapMeetingId, setRecapMeetingId] = useState(null);
   const [time, setTime] = useState(new Date());
 
   // Clock tick effect
@@ -403,6 +405,19 @@ const Dashboard = () => {
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
+                        {(m.recapCount > 0 || m.hasTranscript) && (
+                          <button
+                            type="button"
+                            onClick={() => setRecapMeetingId(m.meetingId)}
+                            title="View saved AI Summary, Full Transcript, Download & Ask AI"
+                            className="h-8 px-3 rounded-full bg-[#EFF0FF] dark:bg-[#625DF5]/20 hover:bg-[#625DF5] text-[#625DF5] dark:text-[#C5C2FF] hover:text-white text-xs font-semibold transition flex items-center gap-1.5"
+                          >
+                            <FileText className="w-3.5 h-3.5" />
+                            <span className="hidden sm:inline">Summary</span>
+                            {m.recapCount > 1 && <span className="text-[10px] opacity-80">({m.recapCount})</span>}
+                          </button>
+                        )}
+
                         {isEnded ? (
                           <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-[#FBE8E4] dark:bg-rose-500/15 text-rose-600 dark:text-rose-300">
                             Ended
@@ -539,6 +554,15 @@ const Dashboard = () => {
           </div>
         </div>
       )}
+      <MeetingRecapModal
+        meetingId={recapMeetingId}
+        onClose={() => setRecapMeetingId(null)}
+        onRecapDeleted={(id, remainingCount) => {
+          setMeetings((prev) =>
+            prev.map((item) => (item.meetingId === id ? { ...item, recapCount: remainingCount } : item))
+          );
+        }}
+      />
       <InstallPwaBanner />
     </div>
   );

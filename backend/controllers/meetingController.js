@@ -77,13 +77,23 @@ const getMeetings = async (req, res) => {
       });
     }
     // Find meetings where the user was the host or an approved participant
-    const meetings = await Meeting.find({
+    const rawMeetings = await Meeting.find({
       $or: [{ host: req.user._id }, { participants: req.user._id }],
     })
+      .select('meetingId host participants startTime endTime createdAt savedRecaps._id savedRecaps.label savedRecaps.createdAt transcript._id')
       .populate('host', 'fullName profileImage')
       .populate('participants', 'fullName profileImage')
       .sort({ createdAt: -1 })
-      .limit(100);
+      .limit(100)
+      .lean();
+
+    const meetings = rawMeetings.map((m) => ({
+      ...m,
+      recapCount: Array.isArray(m.savedRecaps) ? m.savedRecaps.length : 0,
+      hasTranscript: Array.isArray(m.transcript) && m.transcript.length > 0,
+      savedRecaps: undefined,
+      transcript: undefined,
+    }));
 
     res.json({
       success: true,

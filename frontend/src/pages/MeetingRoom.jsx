@@ -191,7 +191,10 @@ const MeetingRoom = () => {
   const [audioRecapResult, setAudioRecapResult] = useState(null);
   const [showAudioRecapModal, setShowAudioRecapModal] = useState(false);
   const [audioRecapCopied, setAudioRecapCopied] = useState(false);
-  const [audioRecapTab, setAudioRecapTab] = useState('summary'); // 'summary' | 'transcript'
+  const [audioRecapTab, setAudioRecapTab] = useState('summary'); // 'summary' | 'transcript' | 'ask'
+  const [audioRecapQuestion, setAudioRecapQuestion] = useState('');
+  const [audioRecapQa, setAudioRecapQa] = useState([]);
+  const [audioRecapAsking, setAudioRecapAsking] = useState(false);
   const audioRecapRecorderRef = useRef(null);
   const audioRecapChunksRef = useRef([]);
   const audioRecapCtxRef = useRef(null);
@@ -2134,6 +2137,8 @@ const MeetingRoom = () => {
         setAudioRecapLoading(true);
         setAudioRecapTab('summary');
         setAudioRecapCopied(false);
+        setAudioRecapQa([]);
+        setAudioRecapQuestion('');
 
         try {
           const fd = new FormData();
@@ -2145,7 +2150,8 @@ const MeetingRoom = () => {
           if (res.data?.success) {
             setAudioRecapResult({
               ok: true,
-              source: res.data.source,
+              recapId: res.data.recapId || null,
+              saved: Boolean(res.data.saved),
               transcript: res.data.transcript || '',
               summary: res.data.summary || '',
             });
@@ -2186,6 +2192,37 @@ const MeetingRoom = () => {
     navigator.clipboard.writeText(content);
     setAudioRecapCopied(true);
     setTimeout(() => setAudioRecapCopied(false), 2000);
+  };
+
+  const handleAskAudioRecap = async (e) => {
+    e.preventDefault();
+    const q = audioRecapQuestion.trim();
+    if (!q || audioRecapAsking) return;
+    setAudioRecapQuestion('');
+    setAudioRecapAsking(true);
+    setAudioRecapQa((prev) => [...prev, { q, a: '', loading: true }]);
+    try {
+      const res = await axios.post(`/api/meetings/${meetingId}/ask-recap`, {
+        question: q,
+        recapId: audioRecapResult?.recapId || undefined,
+        summary: audioRecapResult?.summary || '',
+        transcript: audioRecapResult?.transcript || '',
+      });
+      const ans = res.data?.answer || res.data?.message || 'No answer returned.';
+      setAudioRecapQa((prev) =>
+        prev.map((item, idx) => (idx === prev.length - 1 ? { ...item, a: ans, loading: false } : item))
+      );
+    } catch (err) {
+      setAudioRecapQa((prev) =>
+        prev.map((item, idx) =>
+          idx === prev.length - 1
+            ? { ...item, a: err.response?.data?.message || 'Could not answer right now.', loading: false }
+            : item
+        )
+      );
+    } finally {
+      setAudioRecapAsking(false);
+    }
   };
 
   const handleDownloadAudioRecap = () => {
@@ -3150,14 +3187,19 @@ const MeetingRoom = () => {
             <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] pb-3">
               <div className="flex items-center gap-2 flex-wrap">
                 <h3 className="font-mono text-xs font-bold tracking-[0.18em] text-white uppercase flex items-center gap-2">
-                  <Radio className="w-4 h-4 text-indigo-400" />
+                  <Radio className="w-4 h-4 text-[#A5A1FF]" />
                   Voice AI Recap
                 </h3>
+                {audioRecapResult?.saved && (
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-[9px] uppercase tracking-wider font-bold text-emerald-300">
+                    Saved
+                  </span>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => setShowAudioRecapModal(false)}
-                className="p-1.5 rounded-lg border border-white/10 hover:border-indigo-400/50 text-slate-400 hover:text-white transition"
+                className="p-1.5 rounded-lg border border-white/10 hover:border-[#625DF5]/50 text-slate-400 hover:text-white transition"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -3165,7 +3207,7 @@ const MeetingRoom = () => {
 
             {audioRecapLoading ? (
               <div className="py-12 flex flex-col items-center justify-center gap-3 text-slate-400">
-                <Radio className="w-8 h-8 text-indigo-400 animate-pulse" />
+                <Radio className="w-8 h-8 text-[#A5A1FF] animate-pulse" />
                 <p className="font-mono text-[11px] uppercase tracking-[0.16em]">Transcribing &amp; summarizing voice...</p>
               </div>
             ) : (
@@ -3175,9 +3217,9 @@ const MeetingRoom = () => {
                     <button
                       type="button"
                       onClick={() => setAudioRecapTab('summary')}
-                      className={`px-3 py-1.5 rounded-lg border transition ${
+                      className={`px-3 py-1.5 rounded-full border transition ${
                         audioRecapTab === 'summary'
-                          ? 'bg-indigo-500 border-indigo-400 text-white'
+                          ? 'bg-[#625DF5] border-[#625DF5] text-white'
                           : 'border-white/10 text-slate-400 hover:text-white'
                       }`}
                     >
@@ -3186,41 +3228,97 @@ const MeetingRoom = () => {
                     <button
                       type="button"
                       onClick={() => setAudioRecapTab('transcript')}
-                      className={`px-3 py-1.5 rounded-lg border transition ${
+                      className={`px-3 py-1.5 rounded-full border transition ${
                         audioRecapTab === 'transcript'
-                          ? 'bg-indigo-500 border-indigo-400 text-white'
+                          ? 'bg-[#625DF5] border-[#625DF5] text-white'
                           : 'border-white/10 text-slate-400 hover:text-white'
                       }`}
                     >
                       Full Transcript
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setAudioRecapTab('ask')}
+                      className={`px-3 py-1.5 rounded-full border transition flex items-center gap-1 ${
+                        audioRecapTab === 'ask'
+                          ? 'bg-[#625DF5] border-[#625DF5] text-white'
+                          : 'border-white/10 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      <Sparkles className="w-3 h-3" />
+                      Ask AI
+                    </button>
                   </div>
                 )}
 
-                <div className="flex-1 overflow-y-auto rounded-xl bg-[#150D29] border border-white/[0.08] p-4 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap font-sans">
-                  {audioRecapTab === 'transcript'
-                    ? (audioRecapResult?.transcript || 'No transcript text returned.')
-                    : (audioRecapResult?.summary || 'No summary returned.')}
-                </div>
+                {audioRecapTab === 'ask' && audioRecapResult?.ok ? (
+                  <div className="flex-1 flex flex-col gap-3 min-h-[180px] overflow-hidden">
+                    <div className="flex-1 overflow-y-auto rounded-xl bg-[#150D29] border border-white/[0.08] p-3.5 space-y-3">
+                      {audioRecapQa.length === 0 ? (
+                        <p className="text-xs text-[#9A93B8] text-center py-6">
+                          Ask anything about this meeting — answered strictly from its summary &amp; full voice transcript.
+                        </p>
+                      ) : (
+                        audioRecapQa.map((item, idx) => (
+                          <div key={idx} className="space-y-1.5">
+                            <div className="ml-auto max-w-[85%] rounded-2xl bg-[#625DF5] px-3 py-2 text-xs text-white w-fit">
+                              {item.q}
+                            </div>
+                            <div className="max-w-[92%] rounded-2xl bg-[#2B1C50] border border-white/10 px-3 py-2 text-xs text-slate-100 whitespace-pre-wrap leading-relaxed">
+                              {item.loading ? 'Thinking from transcript...' : item.a}
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                    <form onSubmit={handleAskAudioRecap} className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={audioRecapQuestion}
+                        onChange={(e) => setAudioRecapQuestion(e.target.value)}
+                        placeholder="Ask e.g. deadline kya decide hui?"
+                        className="flex-1 px-3.5 py-2 rounded-full bg-[#150D29] border border-white/15 text-xs text-white placeholder-[#8E87AB] focus:outline-none focus:border-[#625DF5]"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!audioRecapQuestion.trim() || audioRecapAsking}
+                        className="px-4 py-2 rounded-full bg-[#625DF5] hover:bg-[#514BE0] disabled:opacity-50 text-xs font-bold text-white transition shrink-0"
+                      >
+                        Ask
+                      </button>
+                    </form>
+                  </div>
+                ) : (
+                  <div className="flex-1 overflow-y-auto rounded-xl bg-[#150D29] border border-white/[0.08] p-4 text-xs leading-relaxed text-slate-200 whitespace-pre-wrap font-sans">
+                    {audioRecapTab === 'transcript'
+                      ? (audioRecapResult?.transcript || 'No transcript text returned.')
+                      : (audioRecapResult?.summary || 'No summary returned.')}
+                  </div>
+                )}
 
                 {audioRecapResult?.ok && (
-                  <div className="flex items-center justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleDownloadAudioRecap}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-white/15 hover:border-indigo-400/50 text-slate-200 hover:text-indigo-300 font-mono text-[10px] uppercase tracking-wider font-bold transition"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Download
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleCopyAudioRecap}
-                      className="flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white font-mono text-[10px] uppercase tracking-wider font-bold transition"
-                    >
-                      {audioRecapCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      {audioRecapCopied ? 'Copied' : 'Copy'}
-                    </button>
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[10px] text-[#9A93B8]">
+                      Stored in Meeting History until deleted
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleDownloadAudioRecap}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-full border border-white/15 hover:border-[#625DF5]/50 text-slate-200 hover:text-[#C5C2FF] font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Download
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCopyAudioRecap}
+                        className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#625DF5] hover:bg-[#514BE0] text-white font-mono text-[10px] uppercase tracking-wider font-bold transition"
+                      >
+                        {audioRecapCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                        {audioRecapCopied ? 'Copied' : 'Copy'}
+                      </button>
+                    </div>
                   </div>
                 )}
               </>

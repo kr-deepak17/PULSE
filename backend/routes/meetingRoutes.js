@@ -1,7 +1,13 @@
 const express = require('express');
 const multer = require('multer');
 const { createMeeting, getMeetings, getMeetingById, deleteMeeting } = require('../controllers/meetingController');
-const { generateMeetingNotes, transcribeAndSummarizeAudio } = require('../controllers/aiNotesController');
+const {
+  generateMeetingNotes,
+  transcribeAndSummarizeAudio,
+  getMeetingRecaps,
+  deleteMeetingRecap,
+  askMeetingRecap,
+} = require('../controllers/aiNotesController');
 const { getIceServers } = require('../controllers/iceController');
 const { protect } = require('../middleware/authMiddleware');
 
@@ -40,6 +46,9 @@ router.route('/').get(protect, getMeetings);
 router.get('/:id/ice-servers', protect, getIceServers);
 router.post('/:id/ai-notes', protect, generateMeetingNotes);
 router.post('/:id/transcribe-summarize', protect, audioMemoryUpload.single('audio'), transcribeAndSummarizeAudio);
+router.get('/:id/recaps', protect, getMeetingRecaps);
+router.delete('/:id/recaps/:recapId', protect, deleteMeetingRecap);
+router.post('/:id/ask-recap', protect, askMeetingRecap);
 router.route('/:id').get(protect, getMeetingById).delete(protect, deleteMeeting);
 
 module.exports = router;

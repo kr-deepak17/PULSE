@@ -37,6 +37,15 @@ const MeetingSchema = new mongoose.Schema({
       timestamp: { type: Date, default: Date.now },
     },
   ],
+  savedRecaps: [
+    {
+      label: { type: String, trim: true, maxlength: 80, default: 'Voice AI Recap' },
+      summary: { type: String, maxlength: 20000, default: '' },
+      transcript: { type: String, maxlength: 60000, default: '' },
+      createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+      createdAt: { type: Date, default: Date.now },
+    },
+  ],
   startTime: {
     type: Date,
     default: Date.now,
