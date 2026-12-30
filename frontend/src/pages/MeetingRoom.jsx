@@ -200,6 +200,7 @@ const MeetingRoom = () => {
   const [audioRecapAsking, setAudioRecapAsking] = useState(false);
   const audioRecapRecorderRef = useRef(null);
   const audioRecapChunksRef = useRef([]);
+  const audioRecapBytesRef = useRef(0);
   const audioRecapCtxRef = useRef(null);
   const audioRecapTimerRef = useRef(null);
   const [liveCaptions, setLiveCaptions] = useState([]);
@@ -2137,18 +2138,30 @@ const MeetingRoom = () => {
 
       audioRecapCtxRef.current = audioCtx;
       audioRecapChunksRef.current = [];
+      audioRecapBytesRef.current = 0;
+
+      const MAX_AUDIO_RECAP_BYTES = Math.floor(7.2 * 1024 * 1024); // Stay safely under 8 MB server cap
+      const MAX_AUDIO_RECAP_SECONDS = 30 * 60; // Auto-submit at 30 minutes
 
       const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
         ? 'audio/webm;codecs=opus'
         : MediaRecorder.isTypeSupported('audio/webm')
         ? 'audio/webm'
         : '';
-      const recorder = mimeType ? new MediaRecorder(dest.stream, { mimeType }) : new MediaRecorder(dest.stream);
+      // 32 kbps Opus keeps speech crystal-clear while stretching 8 MB from ~8 min to ~30+ min
+      const recorderOpts = mimeType
+        ? { mimeType, audioBitsPerSecond: 32000 }
+        : { audioBitsPerSecond: 32000 };
+      const recorder = new MediaRecorder(dest.stream, recorderOpts);
       audioRecapRecorderRef.current = recorder;
 
       recorder.ondataavailable = (ev) => {
         if (ev.data && ev.data.size > 0) {
           audioRecapChunksRef.current.push(ev.data);
+          audioRecapBytesRef.current += ev.data.size;
+          if (audioRecapBytesRef.current >= MAX_AUDIO_RECAP_BYTES && recorder.state === 'recording') {
+            stopAudioRecap();
+          }
         }
       };
 
@@ -2209,7 +2222,13 @@ const MeetingRoom = () => {
       setIsAudioRecapping(true);
       setAudioRecapDuration(0);
       audioRecapTimerRef.current = setInterval(() => {
-        setAudioRecapDuration((prev) => prev + 1);
+        setAudioRecapDuration((prev) => {
+          const next = prev + 1;
+          if (next >= MAX_AUDIO_RECAP_SECONDS) {
+            setTimeout(() => stopAudioRecap(), 0);
+          }
+          return next;
+        });
       }, 1000);
     } catch (err) {
       console.error('Failed to start voice summary recording:', err);
