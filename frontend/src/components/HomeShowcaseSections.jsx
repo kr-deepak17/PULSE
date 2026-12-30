@@ -76,26 +76,26 @@ const DEMO_PARTICIPANTS = [
   {
     name: 'Karan',
     role: 'HOST',
-    img: '/demo-karan.jpg?v=2',
-    pos: '50% 28%',
+    img: '/demo-karan.jpg?v=3',
+    pos: '50% 24%',
   },
   {
     name: 'Orry',
     role: 'LIVE',
-    img: '/demo-orry.jpg?v=2',
+    img: '/demo-orry.jpg?v=3',
     pos: '50% 24%',
   },
   {
     name: 'Samay',
     role: 'LIVE',
-    img: '/demo-samay.jpg?v=2',
-    pos: '50% 34%',
+    img: '/demo-samay.jpg?v=3',
+    pos: '50% 24%',
   },
   {
     name: 'Anaya',
     role: 'LIVE',
-    img: '/demo-anaya.jpg?v=2',
-    pos: '50% 36%',
+    img: '/demo-anaya.jpg?v=3',
+    pos: '50% 24%',
   },
 ];
 
