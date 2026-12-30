@@ -74,24 +74,28 @@ const TABS = [
 
 const DEMO_PARTICIPANTS = [
   {
-    name: 'Deepak',
+    name: 'Karan',
     role: 'HOST',
-    img: 'https://images.unsplash.com/photo-1507591064344-4c6ce005b128?w=760&h=480&fit=crop&crop=faces&auto=format&q=80',
+    img: '/demo-karan.jpg',
+    pos: '50% 22%',
   },
   {
-    name: 'Ashok',
+    name: 'Orry',
     role: 'LIVE',
-    img: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=760&h=420&fit=crop&crop=faces&auto=format&q=80',
+    img: '/demo-orry.jpg',
+    pos: '50% 26%',
   },
   {
-    name: 'Krishna',
+    name: 'Anaya',
     role: 'LIVE',
-    img: 'https://images.unsplash.com/photo-1556157382-97eda2d62296?w=760&h=420&fit=crop&crop=faces&auto=format&q=80',
+    img: '/demo-anaya.jpg',
+    pos: '50% 28%',
   },
   {
-    name: 'Nikhil',
+    name: 'Jatin',
     role: 'LIVE',
     img: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=760&h=420&fit=crop&crop=faces&auto=format&q=80',
+    pos: '50% 25%',
   },
 ];
 
@@ -433,7 +437,7 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                           {camOff ? (
                             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#1F143B] text-white">
                               <span className="w-12 h-12 rounded-full bg-[#625DF5] flex items-center justify-center text-lg font-bold">
-                                DK
+                                KJ
                               </span>
                               <span className="text-xs font-medium text-[#C5BFE2]">
                                 Camera Off
@@ -444,7 +448,8 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                               <img
                                 src={person.img}
                                 alt={person.name}
-                                className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
+                                style={{ objectPosition: person.pos || '50% 25%' }}
+                                className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
                               />
                               <div className="absolute inset-0 bg-gradient-to-t from-[#150D29]/75 via-transparent to-[#150D29]/15" />
                             </>
