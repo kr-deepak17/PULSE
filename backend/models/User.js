@@ -59,10 +59,10 @@ const UserSchema = new mongoose.Schema({
   },
 });
 
-// Encrypt password using bcrypt before saving
-UserSchema.pre('save', async function (next) {
+// Encrypt password using bcrypt before saving (Mongoose 9 async hook — no next callback)
+UserSchema.pre('save', async function () {
   if (!this.isModified('password') || !this.password) {
-    return next();
+    return;
   }
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);

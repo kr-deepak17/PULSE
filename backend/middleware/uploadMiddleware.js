@@ -1,5 +1,4 @@
 const multer = require('multer');
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const cloudinary = require('../config/cloudinary');
 const path = require('path');
 const fs = require('fs');
@@ -46,15 +45,8 @@ const isCloudinaryActive =
   );
 
 if (isCloudinaryActive) {
-  storage = new CloudinaryStorage({
-    cloudinary: cloudinary,
-    params: {
-      folder: 'pulse',
-      resource_type: 'auto',
-      type: 'authenticated', // Private storage; served only via short-lived signed download URLs
-      allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'zip', 'mp4', 'mp3', 'webm'],
-    },
-  });
+  // Buffer in memory so magic-byte validation runs BEFORE anything reaches Cloudinary
+  storage = multer.memoryStorage();
 } else {
   // Ensure the local uploads folder exists
   const uploadDir = path.join(__dirname, '../uploads');
@@ -93,17 +85,21 @@ const avatarFileFilter = (req, file, cb) => {
 
 let avatarStorage;
 if (isCloudinaryActive) {
-  avatarStorage = new CloudinaryStorage({
-    cloudinary: cloudinary,
-    params: {
-      folder: 'pulse/avatars',
-      resource_type: 'image',
-      allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'webp'],
-    },
-  });
+  avatarStorage = multer.memoryStorage();
 } else {
   avatarStorage = storage;
 }
+
+const uploadBufferToCloudinary = (buffer, options = {}) =>
+  new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(options, (error, result) => {
+      if (error || !result) {
+        return reject(error || new Error('Cloudinary upload returned empty result'));
+      }
+      return resolve(result);
+    });
+    stream.end(buffer);
+  });
 
 const upload = multer({
   storage: storage,
@@ -175,4 +171,12 @@ const verifyAudioBufferMagicBytes = (buf) => {
   return false;
 };
 
-module.exports = { upload, avatarUpload, isCloudinaryActive, verifyFileMagicBytes, verifyAudioBufferMagicBytes };
+module.exports = {
+  upload,
+  avatarUpload,
+  isCloudinaryActive,
+  verifyBufferMagicBytes,
+  verifyFileMagicBytes,
+  verifyAudioBufferMagicBytes,
+  uploadBufferToCloudinary,
+};

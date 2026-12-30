@@ -9,7 +9,12 @@ const File = require('../models/File');
 const Notification = require('../models/Notification');
 const cloudinary = require('../config/cloudinary');
 const mongoose = require('mongoose');
-const { isCloudinaryActive, verifyFileMagicBytes } = require('../middleware/uploadMiddleware');
+const {
+  isCloudinaryActive,
+  verifyBufferMagicBytes,
+  verifyFileMagicBytes,
+  uploadBufferToCloudinary,
+} = require('../middleware/uploadMiddleware');
 const { verifyTurnstile } = require('../utils/turnstile');
 
 const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
@@ -20,12 +25,32 @@ const cleanupLocalAvatar = (file) => {
   }
 };
 
-const resolveUploadedImageUrl = (file) => {
+const resolveUploadedImageUrl = async (file) => {
   if (!file) return '';
+  if (isCloudinaryActive && file.buffer) {
+    const uploaded = await uploadBufferToCloudinary(file.buffer, {
+      folder: 'pulse/avatars',
+      resource_type: 'image',
+      allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'webp'],
+    });
+    return uploaded.secure_url || uploaded.url || '';
+  }
   if (isCloudinaryActive && file.path && /^https?:\/\//i.test(file.path)) {
     return file.path;
   }
   return `/uploads/${file.filename}`;
+};
+
+const isUploadedImageValid = (file) => {
+  if (!file) return true;
+  if (isCloudinaryActive && file.buffer) {
+    const ext = path.extname(String(file.originalname || '')).toLowerCase();
+    return verifyBufferMagicBytes(file.buffer, ext);
+  }
+  if (!isCloudinaryActive && file.path) {
+    return verifyFileMagicBytes(file.path, file.originalname);
+  }
+  return true;
 };
 
 const normalizeProfileImageUrl = (rawUrl) => {
@@ -147,13 +172,13 @@ const registerUser = async (req, res) => {
     }
 
     let profileImage = '';
-    // Handle profile image upload
+    // Handle profile image upload (magic-byte check runs before Cloudinary/disk persist)
     if (req.file) {
-      if (!isCloudinaryActive && req.file.path && !verifyFileMagicBytes(req.file.path, req.file.originalname)) {
+      if (!isUploadedImageValid(req.file)) {
         cleanupLocalAvatar(req.file);
         return res.status(400).json({ success: false, message: 'Uploaded image content does not match its file type.' });
       }
-      profileImage = resolveUploadedImageUrl(req.file);
+      profileImage = await resolveUploadedImageUrl(req.file);
     } else {
       // Set a premium placeholder image based on name initials
       profileImage = `https://ui-avatars.com/api/?name=${encodeURIComponent(fullName)}&background=7c3aed&color=fff&size=200`;
@@ -322,8 +347,8 @@ const updateUserProfile = async (req, res) => {
         _id: req.user?._id || new mongoose.Types.ObjectId(),
         fullName: nextFullName || 'Demo User',
         email: nextEmail || 'demo@example.com',
-        profileImage: req.file 
-          ? resolveUploadedImageUrl(req.file)
+        profileImage: req.file
+          ? (isUploadedImageValid(req.file) ? await resolveUploadedImageUrl(req.file) : '')
           : (normalizeProfileImageUrl(req.user?.profileImage) || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80'),
         role: 'user',
         createdAt: new Date(),
@@ -382,13 +407,13 @@ const updateUserProfile = async (req, res) => {
       user.fullName = nextFullName;
     }
 
-    // Handle new profile image upload
+    // Handle new profile image upload (magic-byte check runs before Cloudinary/disk persist)
     if (req.file) {
-      if (!isCloudinaryActive && req.file.path && !verifyFileMagicBytes(req.file.path, req.file.originalname)) {
+      if (!isUploadedImageValid(req.file)) {
         cleanupLocalAvatar(req.file);
         return res.status(400).json({ success: false, message: 'Uploaded image content does not match its file type.' });
       }
-      user.profileImage = resolveUploadedImageUrl(req.file);
+      user.profileImage = await resolveUploadedImageUrl(req.file);
     }
 
     // Update password if provided (bump tokenVersion to revoke all other sessions)

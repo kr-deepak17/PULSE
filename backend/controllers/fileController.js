@@ -2,7 +2,12 @@ const File = require('../models/File');
 const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
-const { isCloudinaryActive, verifyFileMagicBytes } = require('../middleware/uploadMiddleware');
+const {
+  isCloudinaryActive,
+  verifyBufferMagicBytes,
+  verifyFileMagicBytes,
+  uploadBufferToCloudinary,
+} = require('../middleware/uploadMiddleware');
 const cloudinary = require('../config/cloudinary');
 const { verifyMeetingAccess } = require('../utils/meetingAccess');
 
@@ -79,7 +84,12 @@ const uploadFile = async (req, res) => {
       return res.status(access.status).json({ success: false, message: access.message });
     }
 
-    if (!isCloudinaryActive && req.file.path && !verifyFileMagicBytes(req.file.path, req.file.originalname)) {
+    // Verify real file magic bytes BEFORE persisting to Cloudinary or disk
+    const isValidMagic = isCloudinaryActive && req.file.buffer
+      ? verifyBufferMagicBytes(req.file.buffer, path.extname(String(req.file.originalname || '')).toLowerCase())
+      : (req.file.path ? verifyFileMagicBytes(req.file.path, req.file.originalname) : false);
+
+    if (!isValidMagic) {
       await cleanupUploadedFile(req.file);
       return res.status(400).json({ success: false, message: 'Uploaded file content does not match its file type.' });
     }
@@ -88,7 +98,20 @@ const uploadFile = async (req, res) => {
     let cloudinaryPublicId = '';
     let cloudinaryResourceType = '';
     let cloudinaryDeliveryType = '';
-    if (isCloudinaryActive && req.file.path && /^https?:\/\//i.test(req.file.path)) {
+    let uploadedCloudRef = null;
+    if (isCloudinaryActive && req.file.buffer) {
+      const uploaded = await uploadBufferToCloudinary(req.file.buffer, {
+        folder: 'pulse',
+        resource_type: 'auto',
+        type: 'authenticated', // Private storage; served only via short-lived signed download URLs
+        allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'zip', 'mp4', 'mp3', 'webm'],
+      });
+      fileUrl = uploaded.secure_url || uploaded.url || '';
+      cloudinaryPublicId = String(uploaded.public_id || '');
+      cloudinaryResourceType = String(uploaded.resource_type || inferResourceType(fileUrl));
+      cloudinaryDeliveryType = 'authenticated';
+      uploadedCloudRef = { filename: cloudinaryPublicId, resource_type: cloudinaryResourceType, path: fileUrl };
+    } else if (isCloudinaryActive && req.file.path && /^https?:\/\//i.test(req.file.path)) {
       fileUrl = req.file.path;
       cloudinaryPublicId = String(req.file.filename || '');
       cloudinaryResourceType = String(req.file.resource_type || inferResourceType(req.file.path));
@@ -101,7 +124,7 @@ const uploadFile = async (req, res) => {
     // Fail closed in production if MongoDB is offline
     if (mongoose.connection.readyState !== 1) {
       if (process.env.NODE_ENV === 'production') {
-        await cleanupUploadedFile(req.file);
+        await cleanupUploadedFile(uploadedCloudRef || req.file);
         return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
       }
       return res.status(201).json({
