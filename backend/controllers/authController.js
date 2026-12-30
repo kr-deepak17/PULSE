@@ -16,6 +16,7 @@ const {
   uploadBufferToCloudinary,
 } = require('../middleware/uploadMiddleware');
 const { verifyTurnstile } = require('../utils/turnstile');
+const { logSecurityEvent } = require('../utils/auditLog');
 
 const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
 
@@ -255,15 +256,18 @@ const loginUser = async (req, res) => {
     // Check for user email
     const user = await User.findOne({ email }).select('+password');
     if (!user) {
+      logSecurityEvent('auth.login_failed', { ip: req.ip, outcome: 'denied', reason: 'unknown_user' });
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
     // Check password match
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
+      logSecurityEvent('auth.login_failed', { actorId: user._id, ip: req.ip, outcome: 'denied', reason: 'bad_password' });
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
 
+    logSecurityEvent('auth.login_success', { actorId: user._id, ip: req.ip });
     res.json({
       success: true,
       token: generateToken(user),
@@ -420,6 +424,7 @@ const updateUserProfile = async (req, res) => {
     if (nextPassword) {
       user.password = nextPassword;
       user.tokenVersion = (user.tokenVersion || 0) + 1;
+      logSecurityEvent('auth.password_changed', { actorId: user._id, ip: req.ip });
     }
 
     await user.save();
@@ -553,6 +558,7 @@ const logoutUser = async (req, res) => {
   try {
     if (mongoose.connection.readyState === 1 && req.user?._id) {
       await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
+      logSecurityEvent('auth.logout', { actorId: req.user._id, ip: req.ip });
     }
     return res.json({ success: true, message: 'Logged out successfully.' });
   } catch (error) {
@@ -648,6 +654,8 @@ const resetPassword = async (req, res) => {
     user.resetPasswordExpires = null;
     user.tokenVersion = (user.tokenVersion || 0) + 1; // Revoke all old JWT sessions
     await user.save();
+
+    logSecurityEvent('auth.password_reset_completed', { actorId: user._id, ip: req.ip });
 
     return res.json({
       success: true,
@@ -752,6 +760,7 @@ const deleteAccount = async (req, res) => {
     // 3. Delete user record itself
     await User.deleteOne({ _id: userId });
 
+    logSecurityEvent('auth.account_deleted', { actorId: userId, ip: req.ip });
     return res.json({ success: true, message: 'Account and associated data permanently deleted.' });
   } catch (error) {
     console.error('Delete account error:', error);

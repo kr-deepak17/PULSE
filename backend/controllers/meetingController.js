@@ -2,11 +2,11 @@ const Meeting = require('../models/Meeting');
 const mongoose = require('mongoose');
 const crypto = require('crypto');
 
-// Helper to generate cryptographically secure short room IDs (e.g. abc-defg-hij)
+// Helper to generate cryptographically secure hard-to-guess room IDs (14 alphanumeric chars ≈ 70 bits entropy)
 const generateMeetingId = () => {
-  const chars = 'abcdefghijklmnopqrstuvwxyz';
+  const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
   const part = (len) => Array.from({ length: len }, () => chars[crypto.randomInt(0, chars.length)]).join('');
-  return `${part(3)}-${part(4)}-${part(3)}`;
+  return `${part(4)}-${part(6)}-${part(4)}`;
 };
 
 // @desc    Create a new meeting

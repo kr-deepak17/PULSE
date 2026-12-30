@@ -5,6 +5,7 @@ const Meeting = require('../models/Meeting');
 const User = require('../models/User');
 const { verifyMeetingAccess } = require('../utils/meetingAccess');
 const { verifyAudioBufferMagicBytes } = require('../middleware/uploadMiddleware');
+const { logSecurityEvent } = require('../utils/auditLog');
 
 // Persistent per-user daily AI quota (prevents quota/cost drain across restarts & IP rotation)
 const MAX_DAILY_AI_CALLS = 30;
@@ -1094,6 +1095,7 @@ const deleteMeetingRecap = async (req, res) => {
     meeting.savedRecaps.pull(recapId);
     await meeting.save();
 
+    logSecurityEvent('recap.deleted', { actorId: req.user._id, targetId: recapId, meetingId, ip: req.ip });
     return res.json({ success: true, deletedId: recapId });
   } catch (error) {
     console.error('Delete meeting recap error:', error);

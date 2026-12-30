@@ -10,6 +10,7 @@ const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const connectDB = require('./config/db');
 const socketHandler = require('./sockets/socketHandler');
+const MongoRateLimitStore = require('./utils/mongoRateLimitStore');
 
 // Fail fast in production if JWT_SECRET is missing or too weak
 if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 16)) {
@@ -98,6 +99,7 @@ const apiLimiter = rateLimit({
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  store: new MongoRateLimitStore('api'),
   message: { success: false, message: 'Too many requests, please try again later.' },
 });
 
@@ -106,6 +108,7 @@ const authLimiter = rateLimit({
   max: 40,
   standardHeaders: true,
   legacyHeaders: false,
+  store: new MongoRateLimitStore('auth'),
   message: { success: false, message: 'Too many authentication attempts, please try again later.' },
 });
 
@@ -114,6 +117,7 @@ const uploadLimiter = rateLimit({
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  store: new MongoRateLimitStore('upload'),
   keyGenerator: perUserKey,
   message: { success: false, message: 'Too many file uploads, please try again later.' },
 });
@@ -123,6 +127,7 @@ const aiNotesLimiter = rateLimit({
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  store: new MongoRateLimitStore('ai'),
   keyGenerator: perUserKey,
   message: { success: false, message: 'Too many AI Notes requests, please try again later.' },
 });
@@ -132,6 +137,7 @@ const meetingCreateLimiter = rateLimit({
   max: 40,
   standardHeaders: true,
   legacyHeaders: false,
+  store: new MongoRateLimitStore('meet-create'),
   keyGenerator: perUserKey,
   message: { success: false, message: 'Too many meetings created, please try again later.' },
 });
@@ -141,6 +147,7 @@ const iceLimiter = rateLimit({
   max: 40,
   standardHeaders: true,
   legacyHeaders: false,
+  store: new MongoRateLimitStore('ice'),
   keyGenerator: perUserKey,
   message: { success: false, message: 'Too many ICE credential requests, please try again later.' },
 });

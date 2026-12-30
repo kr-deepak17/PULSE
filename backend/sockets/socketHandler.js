@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const mongoose = require('mongoose');
 const Meeting = require('../models/Meeting');
 const User = require('../models/User');
+const { logSecurityEvent } = require('../utils/auditLog');
 const File = require('../models/File');
 const { verifyMeetingAccess } = require('../utils/meetingAccess');
 
@@ -880,6 +881,7 @@ module.exports = (io) => {
             }
           );
           await emitBlockedUsersToHost(meetingId);
+          logSecurityEvent('meeting.user_approved', { actorId: authUserId, targetId: guestUserId, meetingId });
         } catch (err) {
           console.error('Error saving approved user:', err);
         }
@@ -965,6 +967,7 @@ module.exports = (io) => {
             }
           );
           await emitBlockedUsersToHost(meetingId);
+          logSecurityEvent('meeting.user_blocked', { actorId: authUserId, targetId: userIdToBlock, meetingId });
         } catch (err) {
           console.error('Error blocking user:', err);
         }
@@ -988,6 +991,7 @@ module.exports = (io) => {
       try {
         await Meeting.updateOne({ meetingId }, { $pull: { blockedUsers: targetUserId } });
         await emitBlockedUsersToHost(meetingId);
+        logSecurityEvent('meeting.user_unblocked', { actorId: authUserId, targetId: targetUserId, meetingId });
       } catch (err) {
         console.error('Error unblocking user:', err);
       }
@@ -1008,6 +1012,11 @@ module.exports = (io) => {
       const targetSocket = io.sockets.sockets.get(targetSocketId);
       if (targetSocket && targetSocket.authUser && String(targetSocket.authUser._id) === authUserId) return;
       const roomId = socket.meetingId;
+      logSecurityEvent('meeting.user_kicked', {
+        actorId: authUserId,
+        targetId: targetSocket?.authUser?._id || '',
+        meetingId: roomId,
+      });
       io.to(targetSocketId).emit('kick-command');
       // Force-eject server-side too so a modified client cannot remain in the room
       setTimeout(() => forceEjectSocket(targetSocketId, roomId), 150);
