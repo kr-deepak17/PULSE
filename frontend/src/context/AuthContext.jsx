@@ -48,9 +48,9 @@ export const AuthProvider = ({ children }) => {
     return `${fallback} (HTTP ${err.response.status})`;
   };
 
-  const login = async (email, password) => {
+  const login = async (email, password, turnstileToken = '') => {
     try {
-      const res = await axios.post('/api/auth/login', { email, password }, { timeout: 25000 });
+      const res = await axios.post('/api/auth/login', { email, password, turnstileToken }, { timeout: 25000 });
       if (res.data.success) {
         localStorage.setItem('token', res.data.token);
         setToken(res.data.token);
@@ -120,15 +120,34 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const logout = () => {
+  const clearSessionLocal = () => {
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);
     delete axios.defaults.headers.common['Authorization'];
   };
 
+  const updateSessionToken = (nextToken) => {
+    if (!nextToken) return;
+    localStorage.setItem('token', nextToken);
+    setToken(nextToken);
+    axios.defaults.headers.common['Authorization'] = `Bearer ${nextToken}`;
+  };
+
+  const logout = () => {
+    const activeToken = token || localStorage.getItem('token');
+    if (activeToken) {
+      // Server-side tokenVersion bump revokes this JWT immediately across all devices
+      axios.post('/api/auth/logout', {}, {
+        headers: { Authorization: `Bearer ${activeToken}` },
+        timeout: 6000,
+      }).catch(() => {});
+    }
+    clearSessionLocal();
+  };
+
   return (
-    <AuthContext.Provider value={{ user, token, loading, login, register, loginWithGoogle, logout, setUser }}>
+    <AuthContext.Provider value={{ user, token, loading, login, register, loginWithGoogle, logout, clearSessionLocal, updateSessionToken, setUser }}>
       {children}
     </AuthContext.Provider>
   );

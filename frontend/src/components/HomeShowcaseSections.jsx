@@ -1103,7 +1103,11 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
               <span>PULSE</span>
               <span className="font-normal text-white/55">· &copy; {new Date().getFullYear()}</span>
             </div>
-            <span>Built by Deepak Kumar</span>
+            <div className="flex items-center gap-4">
+              <a href="/privacy" className="hover:text-white transition">Privacy Policy</a>
+              <a href="/terms" className="hover:text-white transition">Terms</a>
+              <span>Built by Deepak Kumar</span>
+            </div>
           </footer>
         </div>
       </section>

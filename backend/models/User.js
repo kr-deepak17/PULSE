@@ -35,6 +35,20 @@ const UserSchema = new mongoose.Schema({
     enum: ['user', 'admin'],
     default: 'user',
   },
+  tokenVersion: {
+    type: Number,
+    default: 0,
+  },
+  resetPasswordTokenHash: {
+    type: String,
+    default: null,
+    select: false,
+  },
+  resetPasswordExpires: {
+    type: Date,
+    default: null,
+    select: false,
+  },
   aiUsage: {
     date: { type: String, default: '' },
     count: { type: Number, default: 0 },

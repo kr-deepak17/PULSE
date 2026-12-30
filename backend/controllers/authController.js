@@ -1,9 +1,18 @@
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 const User = require('../models/User');
+const Meeting = require('../models/Meeting');
+const Message = require('../models/Message');
+const File = require('../models/File');
+const Notification = require('../models/Notification');
+const cloudinary = require('../config/cloudinary');
 const mongoose = require('mongoose');
 const { isCloudinaryActive, verifyFileMagicBytes } = require('../middleware/uploadMiddleware');
+const { verifyTurnstile } = require('../utils/turnstile');
+
+const UPLOADS_DIR = path.join(__dirname, '..', 'uploads');
 
 const cleanupLocalAvatar = (file) => {
   if (!isCloudinaryActive && file?.path && fs.existsSync(file.path)) {
@@ -39,11 +48,44 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,24}$/;
 const asCleanString = (v) => (typeof v === 'string' ? v.trim() : '');
 const isOfflineAllowed = () => mongoose.connection.readyState !== 1 && process.env.NODE_ENV !== 'production';
 
-// Generate JWT Token
-const generateToken = (id) => {
-  return jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: '7d',
+// Generate JWT Token (24h expiry + tokenVersion for real server-side revocation)
+const generateToken = (userOrId, tokenVersion = 0) => {
+  const id = typeof userOrId === 'object' && userOrId !== null && userOrId._id ? userOrId._id : userOrId;
+  const tv =
+    typeof userOrId === 'object' && userOrId !== null && typeof userOrId.tokenVersion === 'number'
+      ? userOrId.tokenVersion
+      : tokenVersion;
+  return jwt.sign({ id: String(id), tv }, process.env.JWT_SECRET, {
+    expiresIn: '24h',
   });
+};
+
+const sendResetEmail = async ({ toEmail, resetUrl }) => {
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  const fromEmail = (process.env.EMAIL_FROM || '').trim();
+  if (!resendKey || !fromEmail) {
+    if (process.env.NODE_ENV !== 'production') {
+      console.warn('[DEV ONLY] Email provider not configured. Reset link generated for testing.');
+      console.warn(`[DEV ONLY] ${resetUrl}`);
+    }
+    return false;
+  }
+
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${resendKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from: fromEmail,
+      to: [toEmail],
+      subject: 'Reset your PULSE password',
+      text: `You requested a password reset for PULSE.\n\nOpen this link within 15 minutes:\n${resetUrl}\n\nIf you did not request this, you can safely ignore this email.`,
+    }),
+    signal: AbortSignal.timeout(10000),
+  });
+  return res.ok;
 };
 
 // @desc    Register a new user
@@ -76,20 +118,32 @@ const registerUser = async (req, res) => {
     }
 
     if (!fullName || !email || !password) {
+      cleanupLocalAvatar(req.file);
       return res.status(400).json({ success: false, message: 'Please enter all fields' });
     }
     if (!EMAIL_REGEX.test(email) || email.length > 254) {
+      cleanupLocalAvatar(req.file);
       return res.status(400).json({ success: false, message: 'Please enter a valid email address' });
     }
     if (password.length < 6 || password.length > 128) {
+      cleanupLocalAvatar(req.file);
       return res.status(400).json({ success: false, message: 'Password must be between 6 and 128 characters' });
     }
 
-    // Check if user exists
+    const botCheck = await verifyTurnstile(req.body.turnstileToken, req.ip);
+    if (!botCheck.ok) {
+      cleanupLocalAvatar(req.file);
+      return res.status(400).json({ success: false, message: botCheck.message });
+    }
+
+    // Check if user exists (uniform message avoids confirming registered emails)
     const userExists = await User.findOne({ email });
     if (userExists) {
       cleanupLocalAvatar(req.file);
-      return res.status(400).json({ success: false, message: 'User already exists' });
+      return res.status(400).json({
+        success: false,
+        message: 'Could not create account with these details. Please sign in or reset your password.',
+      });
     }
 
     let profileImage = '';
@@ -116,7 +170,7 @@ const registerUser = async (req, res) => {
     if (user) {
       res.status(201).json({
         success: true,
-        token: generateToken(user._id),
+        token: generateToken(user),
         user: {
           _id: user._id,
           fullName: user.fullName,
@@ -165,6 +219,10 @@ const loginUser = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Please enter all fields' });
     }
+    const botCheck = await verifyTurnstile(req.body.turnstileToken, req.ip);
+    if (!botCheck.ok) {
+      return res.status(400).json({ success: false, message: botCheck.message });
+    }
     if (!EMAIL_REGEX.test(email)) {
       return res.status(401).json({ success: false, message: 'Invalid email or password' });
     }
@@ -183,7 +241,7 @@ const loginUser = async (req, res) => {
 
     res.json({
       success: true,
-      token: generateToken(user._id),
+      token: generateToken(user),
       user: {
         _id: user._id,
         fullName: user.fullName,
@@ -333,15 +391,17 @@ const updateUserProfile = async (req, res) => {
       user.profileImage = resolveUploadedImageUrl(req.file);
     }
 
-    // Update password if provided
+    // Update password if provided (bump tokenVersion to revoke all other sessions)
     if (nextPassword) {
       user.password = nextPassword;
+      user.tokenVersion = (user.tokenVersion || 0) + 1;
     }
 
     await user.save();
 
     res.json({
       success: true,
+      token: isChangingPassword ? generateToken(user) : undefined,
       user: {
         _id: user._id,
         fullName: user.fullName,
@@ -446,7 +506,7 @@ const googleAuthUser = async (req, res) => {
 
     res.json({
       success: true,
-      token: generateToken(user._id),
+      token: generateToken(user),
       user: {
         _id: user._id,
         fullName: user.fullName,
@@ -461,10 +521,227 @@ const googleAuthUser = async (req, res) => {
   }
 };
 
+// @desc    Revoke current JWT session server-side
+// @route   POST /api/auth/logout
+// @access  Private
+const logoutUser = async (req, res) => {
+  try {
+    if (mongoose.connection.readyState === 1 && req.user?._id) {
+      await User.updateOne({ _id: req.user._id }, { $inc: { tokenVersion: 1 } });
+    }
+    return res.json({ success: true, message: 'Logged out successfully.' });
+  } catch (error) {
+    console.error('Logout error:', error);
+    return res.status(500).json({ success: false, message: 'Server Error during logout' });
+  }
+};
+
+// @desc    Request password reset link (always returns uniform response)
+// @route   POST /api/auth/forgot-password
+// @access  Public
+const forgotPassword = async (req, res) => {
+  const UNIFORM_MSG = 'If an account exists for that email, a password reset link has been sent.';
+  try {
+    const email = asCleanString(req.body.email).toLowerCase();
+    if (!email || !EMAIL_REGEX.test(email)) {
+      return res.json({ success: true, message: UNIFORM_MSG });
+    }
+
+    const botCheck = await verifyTurnstile(req.body.turnstileToken, req.ip);
+    if (!botCheck.ok) {
+      return res.status(400).json({ success: false, message: botCheck.message });
+    }
+
+    if (mongoose.connection.readyState !== 1) {
+      if (!isOfflineAllowed()) {
+        return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+      }
+      return res.json({ success: true, message: UNIFORM_MSG });
+    }
+
+    const user = await User.findOne({ email }).select('+password +resetPasswordTokenHash +resetPasswordExpires');
+    if (!user || !user.password) {
+      // Do not reveal whether account exists or uses Google-only login
+      return res.json({ success: true, message: UNIFORM_MSG });
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+
+    user.resetPasswordTokenHash = tokenHash;
+    user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 min single-use
+    await user.save({ validateBeforeSave: false });
+
+    const clientBase = (process.env.CLIENT_URL || 'http://localhost:5173')
+      .split(',')[0]
+      .trim()
+      .replace(/\/+$/, '');
+    const resetUrl = `${clientBase}/reset-password?token=${encodeURIComponent(rawToken)}`;
+
+    await sendResetEmail({ toEmail: user.email, resetUrl }).catch((err) => {
+      console.error('Reset email send error:', err?.message);
+    });
+
+    return res.json({ success: true, message: UNIFORM_MSG });
+  } catch (error) {
+    console.error('Forgot password error:', error);
+    return res.status(500).json({ success: false, message: 'Could not process reset request.' });
+  }
+};
+
+// @desc    Reset password using single-use expiring token
+// @route   POST /api/auth/reset-password
+// @access  Public
+const resetPassword = async (req, res) => {
+  try {
+    const rawToken = asCleanString(req.body.token);
+    const nextPassword = typeof req.body.password === 'string' ? req.body.password : '';
+
+    if (!rawToken || !/^[a-f0-9]{64}$/i.test(rawToken)) {
+      return res.status(400).json({ success: false, message: 'Reset link is invalid or has expired.' });
+    }
+    if (nextPassword.length < 6 || nextPassword.length > 128) {
+      return res.status(400).json({ success: false, message: 'Password must be between 6 and 128 characters.' });
+    }
+
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+    const user = await User.findOne({
+      resetPasswordTokenHash: tokenHash,
+      resetPasswordExpires: { $gt: new Date() },
+    }).select('+resetPasswordTokenHash +resetPasswordExpires +password');
+
+    if (!user) {
+      return res.status(400).json({ success: false, message: 'Reset link is invalid or has expired.' });
+    }
+
+    user.password = nextPassword;
+    user.resetPasswordTokenHash = null;
+    user.resetPasswordExpires = null;
+    user.tokenVersion = (user.tokenVersion || 0) + 1; // Revoke all old JWT sessions
+    await user.save();
+
+    return res.json({
+      success: true,
+      message: 'Password updated successfully. Please sign in with your new password.',
+    });
+  } catch (error) {
+    console.error('Reset password error:', error);
+    return res.status(500).json({ success: false, message: 'Could not reset password.' });
+  }
+};
+
+// Helper to best-effort delete a stored local or Cloudinary file during account deletion
+const purgeStoredFileRecord = async (fileRec) => {
+  if (!fileRec) return;
+  const rawUrl = String(fileRec.fileUrl || '');
+  if (fileRec.cloudinaryPublicId && isCloudinaryActive) {
+    const rt = fileRec.cloudinaryResourceType || 'image';
+    const dt = fileRec.cloudinaryDeliveryType || 'authenticated';
+    try { await cloudinary.uploader.destroy(fileRec.cloudinaryPublicId, { resource_type: rt, type: dt }); } catch {}
+    return;
+  }
+  if (rawUrl.startsWith('/uploads/')) {
+    const safeName = path.basename(rawUrl);
+    const localPath = path.resolve(UPLOADS_DIR, safeName);
+    if (localPath.startsWith(path.resolve(UPLOADS_DIR) + path.sep) && fs.existsSync(localPath)) {
+      try { fs.unlinkSync(localPath); } catch {}
+    }
+  }
+};
+
+// @desc    Permanently delete the authenticated user's account and associated data
+// @route   DELETE /api/auth/profile
+// @access  Private
+const deleteAccount = async (req, res) => {
+  try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({ success: false, message: 'Service temporarily unavailable' });
+    }
+
+    const user = await User.findById(req.user._id).select('+password');
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+    const confirmEmail = asCleanString(req.body?.confirmEmail).toLowerCase();
+    const confirmDelete = req.body?.confirmDelete === true;
+
+    if (!confirmDelete) {
+      return res.status(400).json({ success: false, message: 'Please confirm permanent account deletion.' });
+    }
+
+    if (user.password) {
+      if (!currentPassword) {
+        return res.status(400).json({ success: false, message: 'Please enter your current password to delete your account.' });
+      }
+      const matches = await user.matchPassword(currentPassword);
+      if (!matches) {
+        return res.status(401).json({ success: false, message: 'Current password is incorrect.' });
+      }
+    } else if (!confirmEmail || confirmEmail !== user.email.toLowerCase()) {
+      return res.status(400).json({ success: false, message: 'Please type your account email exactly to confirm deletion.' });
+    }
+
+    const userId = user._id;
+
+    // 1. Delete hosted meetings (and messages/files inside them)
+    const hostedMeetings = await Meeting.find({ host: userId }).select('meetingId').lean();
+    const hostedMeetingIds = hostedMeetings.map((m) => m.meetingId);
+
+    const fileQuery = hostedMeetingIds.length > 0
+      ? { $or: [{ uploadedBy: userId }, { meetingId: { $in: hostedMeetingIds } }] }
+      : { uploadedBy: userId };
+
+    const filesToPurge = await File.find(fileQuery).lean();
+    await Promise.allSettled(filesToPurge.map(purgeStoredFileRecord));
+
+    await Promise.all([
+      File.deleteMany(fileQuery),
+      Message.deleteMany(
+        hostedMeetingIds.length > 0
+          ? { $or: [{ sender: userId }, { meetingId: { $in: hostedMeetingIds } }] }
+          : { sender: userId }
+      ),
+      Notification.deleteMany({ $or: [{ receiver: userId }, { sender: userId }] }),
+      Meeting.deleteMany({ host: userId }),
+      Meeting.updateMany(
+        {},
+        { $pull: { participants: userId, approvedUsers: userId, blockedUsers: userId } }
+      ),
+    ]);
+
+    // 2. Remove local avatar file if stored on disk
+    if (user.profileImage && user.profileImage.startsWith('/uploads/')) {
+      const safeAvatar = path.basename(user.profileImage);
+      const localAvatarPath = path.resolve(UPLOADS_DIR, safeAvatar);
+      if (localAvatarPath.startsWith(path.resolve(UPLOADS_DIR) + path.sep) && fs.existsSync(localAvatarPath)) {
+        try { fs.unlinkSync(localAvatarPath); } catch {}
+      }
+    }
+
+    // 3. Delete user record itself
+    await User.deleteOne({ _id: userId });
+
+    return res.json({ success: true, message: 'Account and associated data permanently deleted.' });
+  } catch (error) {
+    console.error('Delete account error:', error);
+    return res.status(500).json({ success: false, message: 'Failed to delete account.' });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
+  logoutUser,
+  forgotPassword,
+  resetPassword,
   getUserProfile,
   updateUserProfile,
+  deleteAccount,
   googleAuthUser,
 };

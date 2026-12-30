@@ -6,11 +6,11 @@ import { useTheme } from '../context/ThemeContext';
 import FrostBackdrop from '../components/FrostBackdrop';
 import { 
   ArrowLeft, Mail, Calendar, Settings, ShieldCheck, 
-  BarChart2, Edit3, Camera, Save, X, User, Lock, Sun, Moon 
+  BarChart2, Edit3, Camera, Save, X, User, Lock, Sun, Moon, Trash2, AlertTriangle
 } from 'lucide-react';
 
 const Profile = () => {
-  const { user, setUser } = useAuth();
+  const { user, setUser, updateSessionToken, clearSessionLocal } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   
@@ -29,6 +29,14 @@ const Profile = () => {
   const [submitError, setSubmitError] = useState('');
   const [submitSuccess, setSubmitSuccess] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Account deletion states
+  const [showDeleteBox, setShowDeleteBox] = useState(false);
+  const [deletePassword, setDeletePassword] = useState('');
+  const [deleteEmailConfirm, setDeleteEmailConfirm] = useState('');
+  const [deleteAck, setDeleteAck] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const fetchMeetings = async () => {
@@ -101,9 +109,14 @@ const Profile = () => {
       });
 
       if (res.data.success) {
+        if (res.data.token) {
+          updateSessionToken(res.data.token);
+        }
         setUser(res.data.user);
         setSubmitSuccess('Profile updated successfully!');
         setIsEditing(false);
+        setCurrentPassword('');
+        setPassword('');
         // Clear success notification after 3 seconds
         setTimeout(() => setSubmitSuccess(''), 3000);
       }
@@ -112,6 +125,36 @@ const Profile = () => {
       setSubmitError(err.response?.data?.message || 'Failed to update profile. Please try again.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDeleteAccount = async (e) => {
+    e.preventDefault();
+    setDeleteError('');
+    if (!deleteAck) {
+      setDeleteError('Please tick the confirmation box first.');
+      return;
+    }
+    setDeleting(true);
+    try {
+      const res = await axios.delete('/api/auth/profile', {
+        data: {
+          confirmDelete: true,
+          currentPassword: deletePassword,
+          confirmEmail: deleteEmailConfirm,
+        },
+        timeout: 25000,
+      });
+      if (res.data?.success) {
+        clearSessionLocal();
+        navigate('/', { replace: true });
+      } else {
+        setDeleteError(res.data?.message || 'Could not delete account.');
+      }
+    } catch (err) {
+      setDeleteError(err?.response?.data?.message || 'Could not delete account. Please try again.');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -337,6 +380,108 @@ const Profile = () => {
               </div>
             ))}
           </div>
+        </section>
+
+        {/* Danger Zone: Permanent Account Deletion */}
+        <section className="loom-card p-7 sm:p-8 border border-[#F5D0C8] dark:border-rose-500/30 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Danger Zone
+              </div>
+              <h2 className="text-lg font-extrabold text-[#2B1C50] dark:text-white">
+                Delete Account &amp; Data
+              </h2>
+              <p className="text-xs text-[#5A5472] dark:text-[#B8B2D4] max-w-xl">
+                Permanently removes your profile, hosted meetings, saved AI summaries, chat messages, notifications, and uploaded files. This cannot be undone.
+              </p>
+            </div>
+            {!showDeleteBox && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteError('');
+                  setShowDeleteBox(true);
+                }}
+                className="self-start sm:self-center px-5 py-2.5 rounded-full border border-rose-300 dark:border-rose-500/40 bg-rose-50 dark:bg-rose-500/10 hover:bg-rose-600 hover:text-white text-rose-700 dark:text-rose-300 text-xs font-bold transition flex items-center gap-1.5 shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete My Account
+              </button>
+            )}
+          </div>
+
+          {showDeleteBox && (
+            <form onSubmit={handleDeleteAccount} className="pt-4 border-t border-[#F5D0C8] dark:border-rose-500/20 space-y-4">
+              {deleteError && (
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  {deleteError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-[#2B1C50] dark:text-[#D7D4FB] block">
+                    Current Password (email/password accounts)
+                  </label>
+                  <input
+                    type="password"
+                    value={deletePassword}
+                    onChange={(e) => setDeletePassword(e.target.value)}
+                    placeholder="Enter current password"
+                    className="loom-input px-4 py-2.5 text-sm"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-[#2B1C50] dark:text-[#D7D4FB] block">
+                    Confirm Email (Google-linked accounts)
+                  </label>
+                  <input
+                    type="email"
+                    value={deleteEmailConfirm}
+                    onChange={(e) => setDeleteEmailConfirm(e.target.value)}
+                    placeholder={user?.email || 'you@example.com'}
+                    className="loom-input px-4 py-2.5 text-sm"
+                  />
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 text-xs text-[#433B5E] dark:text-[#D5D0EA] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={deleteAck}
+                  onChange={(e) => setDeleteAck(e.target.checked)}
+                  className="mt-0.5 accent-rose-600"
+                />
+                <span>I understand that my account and all associated data will be permanently deleted and cannot be recovered.</span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={deleting}
+                  className="px-6 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition flex items-center gap-1.5"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {deleting ? 'Deleting…' : 'Permanently Delete Account'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowDeleteBox(false);
+                    setDeletePassword('');
+                    setDeleteEmailConfirm('');
+                    setDeleteAck(false);
+                    setDeleteError('');
+                  }}
+                  className="pulse-btn-ghost px-5 py-2.5 text-xs"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
         </section>
       </main>
     </div>

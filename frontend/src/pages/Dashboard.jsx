@@ -87,8 +87,9 @@ const Dashboard = () => {
     };
     fetchUnreadNotifications();
 
-    // Refresh silently every 10s so auto-ended meetings switch to Ended live
-    const pollInterval = setInterval(async () => {
+    // Refresh silently every 30s ONLY while tab is visible (saves Render/Atlas resources)
+    const refreshMeetings = async () => {
+      if (document.hidden) return;
       try {
         const res = await axios.get('/api/meetings');
         if (res.data.success) {
@@ -97,9 +98,18 @@ const Dashboard = () => {
       } catch {
         // Ignore transient background refresh errors
       }
-    }, 10000);
+    };
 
-    return () => clearInterval(pollInterval);
+    const pollInterval = setInterval(refreshMeetings, 30000);
+    const handleVisibilityChange = () => {
+      if (!document.hidden) refreshMeetings();
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      clearInterval(pollInterval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, []);
 
   const handleCreateMeeting = async (isInstant = true) => {

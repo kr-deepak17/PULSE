@@ -18,6 +18,18 @@ const FileSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Please add the file URL'],
   },
+  cloudinaryPublicId: {
+    type: String,
+    default: '',
+  },
+  cloudinaryResourceType: {
+    type: String,
+    default: '',
+  },
+  cloudinaryDeliveryType: {
+    type: String,
+    default: '',
+  },
   uploadedAt: {
     type: Date,
     default: Date.now,

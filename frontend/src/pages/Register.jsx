@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import FrostBackdrop from '../components/FrostBackdrop';
+import TurnstileWidget, { isTurnstileEnabled } from '../components/TurnstileWidget';
 import { Video, User, Mail, Lock, Camera, ShieldAlert, ArrowRight, Sun, Moon, ArrowLeft } from 'lucide-react';
 
 const Register = () => {
@@ -13,6 +14,7 @@ const Register = () => {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [profileImage, setProfileImage] = useState(null);
   const [previewUrl, setPreviewUrl] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
 
   const [errorMsg, setErrorMsg] = useState('');
   const [loadingForm, setLoadingForm] = useState(false);
@@ -98,6 +100,11 @@ const Register = () => {
       return;
     }
 
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMsg('Please complete the bot verification check.');
+      return;
+    }
+
     setLoadingForm(true);
 
     // Build FormData payload for file uploads fallback
@@ -105,6 +112,9 @@ const Register = () => {
     formData.append('fullName', fullName);
     formData.append('email', email);
     formData.append('password', password);
+    if (turnstileToken) {
+      formData.append('turnstileToken', turnstileToken);
+    }
     if (profileImage) {
       formData.append('profileImage', profileImage);
     }
@@ -281,6 +291,24 @@ const Register = () => {
                 </div>
               </div>
 
+              <TurnstileWidget
+                theme={isDark ? 'dark' : 'light'}
+                onVerify={setTurnstileToken}
+                onExpire={() => setTurnstileToken('')}
+              />
+
+              <p className="text-[11px] leading-relaxed text-[#5A5472] dark:text-[#B8B2D4] text-center px-1">
+                By creating an account, you agree to our{' '}
+                <Link to="/terms" className="text-[#625DF5] dark:text-[#A5A1FF] font-semibold hover:underline">
+                  Terms of Service
+                </Link>{' '}
+                and{' '}
+                <Link to="/privacy" className="text-[#625DF5] dark:text-[#A5A1FF] font-semibold hover:underline">
+                  Privacy Policy
+                </Link>
+                . Users under 18 need parent or guardian permission.
+              </p>
+
               <button
                 type="submit"
                 disabled={loadingForm}
@@ -344,8 +372,12 @@ const Register = () => {
         </div>
       </main>
 
-      <footer className="relative z-10 text-center text-xs font-medium text-[#5A5472] dark:text-[#9A93B8]">
-        &copy; {new Date().getFullYear()} PULSE. All rights reserved.
+      <footer className="relative z-10 text-center text-xs font-medium text-[#5A5472] dark:text-[#9A93B8] space-x-3">
+        <span>&copy; {new Date().getFullYear()} PULSE.</span>
+        <span>·</span>
+        <Link to="/privacy" className="hover:underline">Privacy Policy</Link>
+        <span>·</span>
+        <Link to="/terms" className="hover:underline">Terms</Link>
       </footer>
     </div>
   );

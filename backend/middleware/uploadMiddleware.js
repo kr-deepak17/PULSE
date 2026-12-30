@@ -51,6 +51,7 @@ if (isCloudinaryActive) {
     params: {
       folder: 'pulse',
       resource_type: 'auto',
+      type: 'authenticated', // Private storage; served only via short-lived signed download URLs
       allowed_formats: ['jpg', 'png', 'jpeg', 'gif', 'webp', 'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'csv', 'zip', 'mp4', 'mp3', 'webm'],
     },
   });

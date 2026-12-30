@@ -25,13 +25,36 @@ const normalizeFileUrl = (rawUrl) => {
   return `/uploads/${path.basename(rawUrl)}`;
 };
 
+const inferResourceType = (rawUrl = '') => {
+  if (/\/video\//i.test(rawUrl)) return 'video';
+  if (/\/raw\//i.test(rawUrl)) return 'raw';
+  return 'image';
+};
+
 const cleanupUploadedFile = async (file) => {
   if (!file) return;
   if (!isCloudinaryActive && file.path && fs.existsSync(file.path)) {
     try { fs.unlinkSync(file.path); } catch {}
   } else if (isCloudinaryActive && file.filename) {
-    try { await cloudinary.uploader.destroy(file.filename, { resource_type: 'auto' }); } catch {}
+    const rt = file.resource_type || inferResourceType(file.path || '');
+    try { await cloudinary.uploader.destroy(file.filename, { resource_type: rt, type: 'authenticated' }); } catch {}
+    try { await cloudinary.uploader.destroy(file.filename, { resource_type: 'auto', type: 'authenticated' }); } catch {}
   }
+};
+
+const buildSignedCloudinaryUrl = (fileRecord) => {
+  const publicId = fileRecord.cloudinaryPublicId || '';
+  if (!publicId) return null;
+  const resourceType = fileRecord.cloudinaryResourceType || inferResourceType(fileRecord.fileUrl || '');
+  const extFromName = path.extname(String(fileRecord.fileName || '')).replace(/^\./, '').toLowerCase();
+  const format = resourceType === 'raw' ? '' : extFromName;
+  const expiresAt = Math.floor(Date.now() / 1000) + 60; // 60-second signed link
+  return cloudinary.utils.private_download_url(publicId, format, {
+    resource_type: resourceType,
+    type: 'authenticated',
+    expires_at: expiresAt,
+    attachment: true,
+  });
 };
 
 // @desc    Upload a file in a meeting
@@ -62,9 +85,14 @@ const uploadFile = async (req, res) => {
     }
 
     let fileUrl = '';
+    let cloudinaryPublicId = '';
+    let cloudinaryResourceType = '';
+    let cloudinaryDeliveryType = '';
     if (isCloudinaryActive && req.file.path && /^https?:\/\//i.test(req.file.path)) {
-      // Cloudinary URL
       fileUrl = req.file.path;
+      cloudinaryPublicId = String(req.file.filename || '');
+      cloudinaryResourceType = String(req.file.resource_type || inferResourceType(req.file.path));
+      cloudinaryDeliveryType = 'authenticated';
     } else {
       // Local disk storage web path (relative so it works across ports/proxies)
       fileUrl = `/uploads/${req.file.filename}`;
@@ -100,15 +128,23 @@ const uploadFile = async (req, res) => {
       uploadedBy: req.user._id,
       fileName: safeOriginalName,
       fileUrl,
+      cloudinaryPublicId,
+      cloudinaryResourceType,
+      cloudinaryDeliveryType,
       uploadedAt: new Date(),
     });
 
     const populatedFile = await File.findById(fileRecord._id)
       .populate('uploadedBy', 'fullName profileImage');
 
+    const safeFileObj = populatedFile.toObject();
+    if (safeFileObj.cloudinaryDeliveryType === 'authenticated') {
+      safeFileObj.fileUrl = `/api/files/download/${safeFileObj._id}`;
+    }
+
     res.status(201).json({
       success: true,
-      file: populatedFile,
+      file: safeFileObj,
     });
   } catch (error) {
     console.error(error);
@@ -143,7 +179,12 @@ const getFilesByMeeting = async (req, res) => {
 
     const normalizedFiles = files.map((f) => {
       const obj = f.toObject();
-      obj.fileUrl = normalizeFileUrl(obj.fileUrl);
+      // Never expose raw Cloudinary URLs for private authenticated meeting files
+      if (obj.cloudinaryDeliveryType === 'authenticated' || /\/authenticated\//i.test(obj.fileUrl || '')) {
+        obj.fileUrl = `/api/files/download/${obj._id}`;
+      } else {
+        obj.fileUrl = normalizeFileUrl(obj.fileUrl);
+      }
       return obj;
     });
 
@@ -178,7 +219,22 @@ const downloadFile = async (req, res) => {
 
     const fileUrl = normalizeFileUrl(fileRecord.fileUrl);
 
-    // Remote Cloudinary file (validate trusted host to prevent open redirect)
+    // Private authenticated Cloudinary file -> generate 60-second signed download URL
+    if (
+      fileRecord.cloudinaryDeliveryType === 'authenticated' ||
+      /\/authenticated\//i.test(fileUrl)
+    ) {
+      if (!isCloudinaryActive) {
+        return res.status(503).json({ success: false, message: 'Cloud file storage is not configured.' });
+      }
+      const signedUrl = buildSignedCloudinaryUrl(fileRecord);
+      if (signedUrl) {
+        return res.redirect(signedUrl);
+      }
+      return res.status(404).json({ success: false, message: 'Private file link unavailable.' });
+    }
+
+    // Legacy remote Cloudinary file (validate trusted host to prevent open redirect)
     if (/^https?:\/\//i.test(fileUrl)) {
       try {
         const parsed = new URL(fileUrl);

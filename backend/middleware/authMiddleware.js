@@ -36,6 +36,13 @@ const protect = async (req, res, next) => {
         return res.status(401).json({ success: false, message: 'Not authorized, user not found' });
       }
 
+      // Enforce server-side token revocation (logout / password change / reset bumps tokenVersion)
+      const tokenVersion = typeof decoded.tv === 'number' ? decoded.tv : 0;
+      const currentVersion = typeof req.user.tokenVersion === 'number' ? req.user.tokenVersion : 0;
+      if (tokenVersion !== currentVersion) {
+        return res.status(401).json({ success: false, message: 'Session expired. Please sign in again.' });
+      }
+
       return next();
     } catch (error) {
       return res.status(401).json({ success: false, message: 'Not authorized, token failed' });

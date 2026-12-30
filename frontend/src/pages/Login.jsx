@@ -4,11 +4,13 @@ import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import FrostBackdrop from '../components/FrostBackdrop';
+import TurnstileWidget, { isTurnstileEnabled } from '../components/TurnstileWidget';
 import { Video, Mail, Lock, ShieldAlert, ArrowRight, Sun, Moon, ArrowLeft } from 'lucide-react';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [loadingForm, setLoadingForm] = useState(false);
 
@@ -74,9 +76,13 @@ const Login = () => {
       setErrorMsg('Please enter both email and password.');
       return;
     }
+    if (isTurnstileEnabled && !turnstileToken) {
+      setErrorMsg('Please complete the bot verification check.');
+      return;
+    }
 
     setLoadingForm(true);
-    const result = await login(email, password);
+    const result = await login(email, password, turnstileToken);
     setLoadingForm(false);
 
     if (result && result.success) {
@@ -170,9 +176,17 @@ const Login = () => {
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#2B1C50] dark:text-[#D7D4FB] pl-1">
-                  Password
-                </label>
+                <div className="flex items-center justify-between px-1">
+                  <label className="text-xs font-semibold text-[#2B1C50] dark:text-[#D7D4FB]">
+                    Password
+                  </label>
+                  <Link
+                    to="/forgot-password"
+                    className="text-xs font-semibold text-[#625DF5] dark:text-[#A5A1FF] hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                </div>
                 <div className="relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8E87AB]" />
                   <input
@@ -185,6 +199,12 @@ const Login = () => {
                   />
                 </div>
               </div>
+
+              <TurnstileWidget
+                theme={isDark ? 'dark' : 'light'}
+                onVerify={setTurnstileToken}
+                onExpire={() => setTurnstileToken('')}
+              />
 
               <button
                 type="submit"
@@ -249,8 +269,12 @@ const Login = () => {
         </div>
       </main>
 
-      <footer className="relative z-10 text-center text-xs font-medium text-[#5A5472] dark:text-[#9A93B8]">
-        &copy; {new Date().getFullYear()} PULSE. All rights reserved.
+      <footer className="relative z-10 text-center text-xs font-medium text-[#5A5472] dark:text-[#9A93B8] space-x-3">
+        <span>&copy; {new Date().getFullYear()} PULSE.</span>
+        <span>·</span>
+        <Link to="/privacy" className="hover:underline">Privacy Policy</Link>
+        <span>·</span>
+        <Link to="/terms" className="hover:underline">Terms</Link>
       </footer>
     </div>
   );

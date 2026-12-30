@@ -90,9 +90,15 @@ module.exports = (io) => {
         return next();
       }
 
-      const dbUser = await User.findById(decoded.id).select('_id fullName email profileImage role');
+      const dbUser = await User.findById(decoded.id).select('_id fullName email profileImage role tokenVersion');
       if (!dbUser) {
         return next(new Error('Authentication error: user not found'));
+      }
+
+      const tokenVersion = typeof decoded.tv === 'number' ? decoded.tv : 0;
+      const currentVersion = typeof dbUser.tokenVersion === 'number' ? dbUser.tokenVersion : 0;
+      if (tokenVersion !== currentVersion) {
+        return next(new Error('Authentication error: session revoked'));
       }
 
       socket.authUser = {
