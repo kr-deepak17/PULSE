@@ -13,6 +13,9 @@ import {
   PenTool,
   Download,
   Play,
+  Sparkles,
+  FileText,
+  MessageSquare,
 } from 'lucide-react';
 
 // Lightweight IntersectionObserver scroll-reveal hook
@@ -65,10 +68,10 @@ const TABS = [
     caption: 'PDFs, decks, images & video · Exact original format download · Strict upload guard.',
   },
   {
-    id: 'guard',
+    id: 'ai',
     num: '05',
-    label: 'Host Guard',
-    caption: 'Approve once · One-click Restrict, Block & Unblock · Private host-controlled access.',
+    label: 'AI Recap & Q&A',
+    caption: 'Voice-to-text transcript · Auto-saved meeting summaries · Ask AI anything from your call.',
   },
 ];
 
@@ -109,7 +112,7 @@ const COMPARE_ROWS = [
 
 const STATS = [
   { value: '∞', label: 'Group call minutes', sub: 'No forced 60-min disconnect' },
-  { value: '05', label: 'Tools in one meeting room', sub: 'Video · Canvas · Polls · Files · Guard' },
+  { value: '05', label: 'Tools in one meeting room', sub: 'Video · Canvas · Polls · Files · AI' },
   { value: '00', label: 'Extensions required', sub: 'Runs natively in any browser' },
 ];
 
@@ -142,7 +145,8 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
 
   const [pollChoice, setPollChoice] = useState(0);
   const [pollVotes, setPollVotes] = useState([28, 7, 3]);
-  const [guestStatus, setGuestStatus] = useState('approved'); // 'approved' | 'restricted' | 'blocked'
+  const [aiDemoTab, setAiDemoTab] = useState('summary'); // 'summary' | 'transcript' | 'ask'
+  const [aiDemoQ, setAiDemoQ] = useState(0);
 
   const [sec2Ref, sec2Visible] = useScrollReveal(0.05);
   const [statsRef, statsVisible] = useScrollReveal(0.15);
@@ -767,11 +771,11 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                 </div>
               </div>
 
-              {/* PANEL 05: HOST GUARD */}
+              {/* PANEL 05: AI RECAP & Q&A */}
               <div
-                id="panel-guard"
+                id="panel-ai"
                 role="tabpanel"
-                aria-labelledby="tab-guard"
+                aria-labelledby="tab-ai"
                 aria-hidden={activeTab !== 4}
                 style={{ willChange: 'transform, opacity' }}
                 className={`absolute inset-0 flex flex-col transition-[opacity,transform] duration-[560ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -780,98 +784,145 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
                     : 'opacity-0 translate-y-7 scale-[0.985] pointer-events-none z-0'
                 }`}
               >
-                <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 gap-6">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <h3 className="text-2xl font-extrabold tracking-tight text-[#2B1C50] dark:text-white">
-                      Meeting room access &amp; host controls
-                    </h3>
-                    <span className="text-xs font-medium text-[#5A5472] dark:text-[#B8B2D4]">
-                      Click Allow, Restrict, or Block
-                    </span>
+                <div className="flex-1 flex flex-col justify-between p-6 sm:p-10 gap-5 min-h-0">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-full bg-[#EFF0FF] dark:bg-[#625DF5]/25 text-[#625DF5] dark:text-[#C5C2FF] flex items-center justify-center">
+                        <Sparkles className="w-4 h-4" />
+                      </span>
+                      <div>
+                        <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#2B1C50] dark:text-white leading-tight">
+                          Voice AI Recap &amp; Ask AI
+                        </h3>
+                      </div>
+                    </div>
+
+                    <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#EFF0FF] dark:bg-white/[0.06] border border-[#D7D4FB] dark:border-white/10">
+                      {[
+                        { id: 'summary', label: 'Summary', Icon: FileText },
+                        { id: 'transcript', label: 'Transcript', Icon: Mic },
+                        { id: 'ask', label: 'Ask AI', Icon: MessageSquare },
+                      ].map(({ id, label, Icon }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setAiDemoTab(id)}
+                          className={`inline-flex items-center gap-1.5 rounded-full text-xs font-semibold px-3.5 py-1.5 transition ${
+                            aiDemoTab === id
+                              ? 'bg-[#625DF5] text-white shadow-sm'
+                              : 'text-[#5A5472] dark:text-[#B8B2D4] hover:text-[#2B1C50] dark:hover:text-white'
+                          }`}
+                        >
+                          <Icon className="w-3.5 h-3.5" />
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
-                  <div className="divide-y divide-[#E4E1F4] dark:divide-white/10 rounded-2xl border border-[#E4E1F4] dark:border-white/10 bg-[#FAF9FF] dark:bg-[#150D29]/60 overflow-hidden">
-                    <div className="px-6 py-5 flex items-center justify-between gap-4">
-                      <div>
-                        <div className="text-base font-bold text-[#2B1C50] dark:text-white">Deepak Kumar</div>
-                        <div className="text-xs text-[#5A5472] dark:text-[#B8B2D4]">
-                          Verified Host · Meeting Owner
+                  <div className="flex-1 min-h-0 overflow-y-auto rounded-2xl border border-[#E4E1F4] dark:border-white/10 bg-[#FAF9FF] dark:bg-[#150D29]/65 p-5 sm:p-6">
+                    {aiDemoTab === 'summary' && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 text-sm">
+                        <div className="space-y-2.5">
+                          <div className="text-xs font-bold uppercase tracking-wider text-[#625DF5] dark:text-[#A5A1FF]">
+                            Quick Summary
+                          </div>
+                          <p className="text-[#433B5E] dark:text-[#D5D0EA] leading-relaxed">
+                            Team finalized the launch checklist, agreed on shipping the new mobile layout Friday, and assigned recap notes to stay saved until manually deleted.
+                          </p>
+                          <div className="pt-2 flex flex-wrap gap-2 text-[11px] font-semibold">
+                            <span className="px-2.5 py-1 rounded-full bg-[#E6F4EC] text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+                              Auto-saved after call
+                            </span>
+                            <span className="px-2.5 py-1 rounded-full bg-[#EFF0FF] text-[#625DF5] dark:bg-[#625DF5]/20 dark:text-[#C5C2FF]">
+                              Download .txt
+                            </span>
+                          </div>
                         </div>
-                      </div>
-                      <span className="text-xs font-bold px-3 py-1 rounded-full bg-[#EFF0FF] dark:bg-[#625DF5]/25 text-[#625DF5] dark:text-[#C5C2FF]">
-                        Host
-                      </span>
-                    </div>
 
-                    <div className="px-6 py-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-                      <div>
-                        <div className="text-base font-bold text-[#2B1C50] dark:text-white flex items-center gap-3">
-                          Krishna
-                          <span
-                            className={`text-xs font-bold ${
-                              guestStatus === 'approved'
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : guestStatus === 'restricted'
-                                ? 'text-[#625DF5] dark:text-[#A5A1FF]'
-                                : 'text-rose-600 dark:text-rose-400'
-                            }`}
-                          >
-                            {guestStatus === 'approved'
-                              ? '· Approved Once'
-                              : guestStatus === 'restricted'
-                              ? '· Requires Approval'
-                              : '· Blocked'}
-                          </span>
-                        </div>
-                        <div className="text-sm text-[#5A5472] dark:text-[#B8B2D4] mt-1">
-                          {guestStatus === 'approved'
-                            ? 'Can rejoin this meeting directly without waiting again.'
-                            : guestStatus === 'restricted'
-                            ? 'Approval revoked — must request host entry next time.'
-                            : 'Permanently barred from re-entering until host unblocks.'}
+                        <div className="space-y-2.5">
+                          <div className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                            Action Items
+                          </div>
+                          <ul className="space-y-2 text-xs sm:text-sm text-[#433B5E] dark:text-[#D5D0EA]">
+                            <li className="flex items-start gap-2">
+                              <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                              <span><strong>Karan:</strong> Share final launch deck before 5 PM.</span>
+                            </li>
+                            <li className="flex items-start gap-2">
+                              <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                              <span><strong>Samay:</strong> Push UI polish &amp; test on mobile.</span>
+                            </li>
+                            <li className="flex items-start gap-2">
+                              <Check className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5" />
+                              <span><strong>Anaya:</strong> Review poll results &amp; share invite links.</span>
+                            </li>
+                          </ul>
                         </div>
                       </div>
+                    )}
 
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setGuestStatus('approved')}
-                          className={`rounded-full text-xs font-semibold px-4 py-2 transition ${
-                            guestStatus === 'approved'
-                              ? 'bg-[#E6F4EC] text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300 ring-1 ring-emerald-500/30'
-                              : 'bg-white dark:bg-white/5 text-[#5A5472] dark:text-[#B8B2D4] border border-[#E4E1F4] dark:border-white/10'
-                          }`}
-                        >
-                          Allow
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGuestStatus('restricted')}
-                          className={`rounded-full text-xs font-semibold px-4 py-2 transition ${
-                            guestStatus === 'restricted'
-                              ? 'bg-[#EFF0FF] text-[#625DF5] dark:bg-[#625DF5]/25 dark:text-[#C5C2FF] ring-1 ring-[#625DF5]/35'
-                              : 'bg-white dark:bg-white/5 text-[#5A5472] dark:text-[#B8B2D4] border border-[#E4E1F4] dark:border-white/10'
-                          }`}
-                        >
-                          Restrict
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setGuestStatus('blocked')}
-                          className={`rounded-full text-xs font-semibold px-4 py-2 transition ${
-                            guestStatus === 'blocked'
-                              ? 'bg-[#FBE8E4] text-rose-600 dark:bg-rose-500/20 dark:text-rose-300 ring-1 ring-rose-500/30'
-                              : 'bg-white dark:bg-white/5 text-[#5A5472] dark:text-[#B8B2D4] border border-[#E4E1F4] dark:border-white/10'
-                          }`}
-                        >
-                          Block
-                        </button>
+                    {aiDemoTab === 'transcript' && (
+                      <div className="space-y-3 text-xs sm:text-sm">
+                        {[
+                          { t: '00:12', name: 'Karan', msg: 'Let’s lock Friday for the rollout and keep the summary saved in Workspace.' },
+                          { t: '00:28', name: 'Orry', msg: 'Poll is already live — looks like mobile layout wins by a huge margin.' },
+                          { t: '00:44', name: 'Samay', msg: 'Done, I’ll finish the mobile test pass tonight and upload the report.' },
+                          { t: '01:02', name: 'Anaya', msg: 'Perfect! I’ll send the recap and links right after this call wraps up.' },
+                        ].map((row) => (
+                          <div key={row.t} className="flex items-start gap-3">
+                            <span className="text-[11px] font-bold tabular-nums text-[#8E87AB] dark:text-[#9A93B8] pt-0.5 shrink-0">
+                              {row.t}
+                            </span>
+                            <p className="text-[#433B5E] dark:text-[#D5D0EA]">
+                              <strong className="text-[#2B1C50] dark:text-white">{row.name}:</strong> {row.msg}
+                            </p>
+                          </div>
+                        ))}
                       </div>
-                    </div>
+                    )}
+
+                    {aiDemoTab === 'ask' && (
+                      <div className="space-y-4">
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            { q: 'What did we decide?', a: 'The team agreed to launch on Friday, go with the new mobile layout, and keep the meeting summary auto-saved until manually deleted.' },
+                            { q: 'Who owns the next steps?', a: 'Karan shares the launch deck by 5 PM, Samay tests on mobile tonight, and Anaya shares poll results & invite links.' },
+                            { q: 'Any pending files?', a: 'Samay will upload the mobile test report after finishing tonight’s pass.' },
+                          ].map((item, idx) => (
+                            <button
+                              key={item.q}
+                              type="button"
+                              onClick={() => setAiDemoQ(idx)}
+                              className={`rounded-full text-xs font-semibold px-3.5 py-1.5 border transition ${
+                                aiDemoQ === idx
+                                  ? 'bg-[#EFF0FF] dark:bg-[#625DF5]/25 border-[#625DF5] text-[#625DF5] dark:text-[#C5C2FF]'
+                                  : 'bg-white dark:bg-white/5 border-[#E4E1F4] dark:border-white/10 text-[#5A5472] dark:text-[#B8B2D4]'
+                              }`}
+                            >
+                              {item.q}
+                            </button>
+                          ))}
+                        </div>
+
+                        <div className="rounded-xl bg-white dark:bg-[#1F143B] border border-[#E4E1F4] dark:border-white/10 p-4 space-y-1.5">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-[#625DF5] dark:text-[#A5A1FF]">
+                            PULSE AI · Grounded in transcript
+                          </div>
+                          <p className="text-sm text-[#2B1C50] dark:text-[#F4F3FF] leading-relaxed">
+                            {[
+                              'The team agreed to launch on Friday, go with the new mobile layout, and keep the meeting summary auto-saved until manually deleted.',
+                              'Karan shares the launch deck by 5 PM, Samay tests on mobile tonight, and Anaya shares poll results & invite links.',
+                              'Samay will upload the mobile test report after finishing tonight’s pass.',
+                            ][aiDemoQ]}
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="text-xs font-medium text-[#5A5472] dark:text-[#B8B2D4]">
-                    Private Accounts · Host Controls · Safe Uploads · Always Protected
+                    Only 1 person needs to record · Saved for everyone · Manual delete only
                   </div>
                 </div>
               </div>
