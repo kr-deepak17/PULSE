@@ -2,7 +2,42 @@ const mongoose = require('mongoose');
 const Message = require('../models/Message');
 const File = require('../models/File');
 const Meeting = require('../models/Meeting');
+const User = require('../models/User');
 const { verifyMeetingAccess } = require('../utils/meetingAccess');
+const { verifyAudioBufferMagicBytes } = require('../middleware/uploadMiddleware');
+
+// Persistent per-user daily AI quota (prevents quota/cost drain across restarts & IP rotation)
+const MAX_DAILY_AI_CALLS = 30;
+const consumeDailyAiQuota = async (userId) => {
+  if (mongoose.connection.readyState !== 1) {
+    if (process.env.NODE_ENV === 'production') {
+      return { allowed: false, status: 503, message: 'Service temporarily unavailable' };
+    }
+    return { allowed: true, remaining: MAX_DAILY_AI_CALLS };
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const resetDoc = await User.findOneAndUpdate(
+    { _id: userId, 'aiUsage.date': { $ne: today } },
+    { $set: { 'aiUsage.date': today, 'aiUsage.count': 1 } },
+    { new: true, select: 'aiUsage' }
+  );
+  if (resetDoc) {
+    return { allowed: true, remaining: Math.max(0, MAX_DAILY_AI_CALLS - 1) };
+  }
+  const incDoc = await User.findOneAndUpdate(
+    { _id: userId, 'aiUsage.date': today, 'aiUsage.count': { $lt: MAX_DAILY_AI_CALLS } },
+    { $inc: { 'aiUsage.count': 1 } },
+    { new: true, select: 'aiUsage' }
+  );
+  if (incDoc) {
+    return { allowed: true, remaining: Math.max(0, MAX_DAILY_AI_CALLS - (incDoc.aiUsage?.count || 0)) };
+  }
+  return {
+    allowed: false,
+    status: 429,
+    message: `Daily AI limit reached (${MAX_DAILY_AI_CALLS}/day). Please try again tomorrow.`,
+  };
+};
 
 const ACTION_REGEX = /\b(todo|to-do|action|need to|will |should |must |fix|send|share|check|update|deploy|finish|complete|deadline|tomorrow|tonight|friday|monday|krna|karna|bhej|dekh|bana|krde|karde)\b/i;
 const DECISION_REGEX = /\b(decided|agreed|final|approved|confirmed|done|ship|go with|let's do|fixed)\b/i;
@@ -362,6 +397,11 @@ const generateMeetingNotes = async (req, res) => {
     const access = await verifyMeetingAccess(meetingId, req.user._id);
     if (!access.allowed) {
       return res.status(access.status).json({ success: false, message: access.message });
+    }
+
+    const quota = await consumeDailyAiQuota(req.user._id);
+    if (!quota.allowed) {
+      return res.status(quota.status).json({ success: false, message: quota.message });
     }
 
     let messages = [];
@@ -781,6 +821,14 @@ const transcribeAndSummarizeAudio = async (req, res) => {
     if (!req.file || !req.file.buffer || req.file.buffer.length < 200) {
       return res.status(400).json({ success: false, message: 'Audio recording is empty or missing.' });
     }
+    if (!verifyAudioBufferMagicBytes(req.file.buffer)) {
+      return res.status(400).json({ success: false, message: 'Uploaded file is not a valid audio recording.' });
+    }
+
+    const quota = await consumeDailyAiQuota(req.user._id);
+    if (!quota.allowed) {
+      return res.status(quota.status).json({ success: false, message: quota.message });
+    }
 
     const groqKey = (process.env.GROQ_API_KEY || '').trim();
     const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
@@ -1072,6 +1120,11 @@ const askMeetingRecap = async (req, res) => {
     const access = await verifyMeetingAccess(meetingId, req.user._id, { allowEnded: true });
     if (!access.allowed) {
       return res.status(access.status).json({ success: false, message: access.message });
+    }
+
+    const quota = await consumeDailyAiQuota(req.user._id);
+    if (!quota.allowed) {
+      return res.status(quota.status).json({ success: false, message: quota.message });
     }
 
     // Always prefer authoritative server-stored MongoDB recaps over client-supplied text

@@ -25,6 +25,9 @@ out/
 .DS_Store?
 Thumbs.db
 
+# Security audit report (never publish; delete after fixing)
+AUDIT.md
+
 # Backend temporary / uploaded files
 backend/uploads/*
 !backend/uploads/.gitkeep

@@ -35,6 +35,10 @@ const UserSchema = new mongoose.Schema({
     enum: ['user', 'admin'],
     default: 'user',
   },
+  aiUsage: {
+    date: { type: String, default: '' },
+    count: { type: Number, default: 0 },
+  },
   createdAt: {
     type: Date,
     default: Date.now,

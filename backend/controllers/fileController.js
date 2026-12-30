@@ -2,7 +2,7 @@ const File = require('../models/File');
 const mongoose = require('mongoose');
 const path = require('path');
 const fs = require('fs');
-const { isCloudinaryActive } = require('../middleware/uploadMiddleware');
+const { isCloudinaryActive, verifyFileMagicBytes } = require('../middleware/uploadMiddleware');
 const cloudinary = require('../config/cloudinary');
 const { verifyMeetingAccess } = require('../utils/meetingAccess');
 
@@ -54,6 +54,11 @@ const uploadFile = async (req, res) => {
     if (!access.allowed) {
       await cleanupUploadedFile(req.file);
       return res.status(access.status).json({ success: false, message: access.message });
+    }
+
+    if (!isCloudinaryActive && req.file.path && !verifyFileMagicBytes(req.file.path, req.file.originalname)) {
+      await cleanupUploadedFile(req.file);
+      return res.status(400).json({ success: false, message: 'Uploaded file content does not match its file type.' });
     }
 
     let fileUrl = '';
@@ -154,7 +159,7 @@ const getFilesByMeeting = async (req, res) => {
 
 // @desc    Download a shared file with its original filename and MIME type
 // @route   GET /api/files/download/:id
-// @access  Public (unguessable ObjectId; direct browser download link)
+// @access  Private (approved meeting members only)
 const downloadFile = async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {

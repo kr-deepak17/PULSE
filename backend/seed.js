@@ -1,4 +1,5 @@
 require('dotenv').config();
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const User = require('./models/User');
 const Meeting = require('./models/Meeting');
@@ -6,6 +7,17 @@ const Message = require('./models/Message');
 const Notification = require('./models/Notification');
 const File = require('./models/File');
 const connectDB = require('./config/db');
+
+// Hard safety guard: never wipe databases or create test users outside explicit local dev runs
+if (process.env.NODE_ENV !== 'development' || process.env.ALLOW_SEED !== 'true') {
+  console.error('REFUSED: backend/seed.js can only run with NODE_ENV=development ALLOW_SEED=true.');
+  process.exit(1);
+}
+
+const seedPassword =
+  typeof process.env.SEED_PASSWORD === 'string' && process.env.SEED_PASSWORD.length >= 12
+    ? process.env.SEED_PASSWORD
+    : crypto.randomBytes(16).toString('hex');
 
 const seedData = async () => {
   try {
@@ -19,20 +31,20 @@ const seedData = async () => {
     await Notification.deleteMany();
     await File.deleteMany();
 
-    console.log('Creating seed users...');
-    // Create seed users
+    console.log('Creating seed users (local dev only)...');
+    // Create seed users without hardcoded passwords or elevated admin roles
     const user1 = await User.create({
       fullName: 'Alex Carter',
       email: 'alex@example.com',
-      password: 'password123',
+      password: seedPassword,
       profileImage: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=200&auto=format&fit=crop&q=80',
-      role: 'admin',
+      role: 'user',
     });
 
     const user2 = await User.create({
       fullName: 'Sarah Jenkins',
       email: 'sarah@example.com',
-      password: 'password123',
+      password: seedPassword,
       profileImage: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=200&auto=format&fit=crop&q=80',
       role: 'user',
     });
@@ -40,7 +52,7 @@ const seedData = async () => {
     const user3 = await User.create({
       fullName: 'Michael Chen',
       email: 'michael@example.com',
-      password: 'password123',
+      password: seedPassword,
       profileImage: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&auto=format&fit=crop&q=80',
       role: 'user',
     });

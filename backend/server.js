@@ -5,7 +5,8 @@ const http = require('http');
 const socketio = require('socket.io');
 const cors = require('cors');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
+const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const connectDB = require('./config/db');
 const socketHandler = require('./sockets/socketHandler');
@@ -73,7 +74,25 @@ app.use(cors({
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-// Rate Limiting
+// Rate Limiting (authenticated routes keyed per verified user ID to prevent IP-rotation bypass)
+const perUserKey = (req) => {
+  const authHeader = req.headers.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    if (token && process.env.JWT_SECRET) {
+      try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+        if (decoded && decoded.id) {
+          return `user:${String(decoded.id)}`;
+        }
+      } catch {
+        // Fall through to IP key if token is missing/expired/invalid
+      }
+    }
+  }
+  return ipKeyGenerator(req.ip || '');
+};
+
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 300,
@@ -95,6 +114,7 @@ const uploadLimiter = rateLimit({
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: perUserKey,
   message: { success: false, message: 'Too many file uploads, please try again later.' },
 });
 
@@ -103,6 +123,7 @@ const aiNotesLimiter = rateLimit({
   max: 30,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: perUserKey,
   message: { success: false, message: 'Too many AI Notes requests, please try again later.' },
 });
 
@@ -111,6 +132,7 @@ const meetingCreateLimiter = rateLimit({
   max: 40,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: perUserKey,
   message: { success: false, message: 'Too many meetings created, please try again later.' },
 });
 
@@ -119,6 +141,7 @@ const iceLimiter = rateLimit({
   max: 40,
   standardHeaders: true,
   legacyHeaders: false,
+  keyGenerator: perUserKey,
   message: { success: false, message: 'Too many ICE credential requests, please try again later.' },
 });
 

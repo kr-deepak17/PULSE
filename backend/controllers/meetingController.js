@@ -204,11 +204,24 @@ const getMeetingById = async (req, res) => {
       );
     }
 
-    // Strip private details (emails & blockedUsers list) for non-hosts
+    // Strip private details for non-hosts; hide ALL participant identities from unapproved waiting-room callers
     let safeMeeting = meeting;
-    if (!isHost) {
+    if (!isApproved) {
+      safeMeeting = {
+        _id: meeting._id,
+        meetingId: meeting.meetingId,
+        host: meeting.host ? { fullName: meeting.host.fullName } : null,
+        participants: [],
+        approvedUsers: [],
+        blockedUsers: [],
+        startTime: meeting.startTime,
+      };
+    } else if (!isHost) {
       const obj = meeting.toObject();
       obj.blockedUsers = [];
+      obj.approvedUsers = [];
+      obj.savedRecaps = undefined;
+      obj.transcript = undefined;
       if (obj.host) {
         obj.host = {
           _id: obj.host._id,

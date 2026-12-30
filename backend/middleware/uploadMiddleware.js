@@ -116,4 +116,62 @@ const avatarUpload = multer({
   limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB max avatar size
 });
 
-module.exports = { upload, avatarUpload, isCloudinaryActive };
+const verifyBufferMagicBytes = (buf, ext) => {
+  if (!buf || buf.length < 4) return false;
+  const e = String(ext || '').toLowerCase();
+  const hex = (n) => buf.subarray(0, n).toString('hex').toLowerCase();
+
+  // Reject HTML / SVG / XML / PHP / JS disguised under any extension
+  const headText = buf.subarray(0, Math.min(256, buf.length)).toString('utf8').trimStart().toLowerCase();
+  if (
+    headText.startsWith('<!doctype html') ||
+    headText.startsWith('<html') ||
+    headText.startsWith('<script') ||
+    headText.startsWith('<svg') ||
+    headText.startsWith('<?xml') ||
+    headText.startsWith('<?php')
+  ) {
+    return false;
+  }
+
+  if (e === '.jpg' || e === '.jpeg') return buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
+  if (e === '.png') return hex(8) === '89504e470d0a1a0a';
+  if (e === '.gif') return headText.startsWith('gif87a') || headText.startsWith('gif89a');
+  if (e === '.webp') return buf.length >= 12 && buf.subarray(0, 4).toString('ascii') === 'RIFF' && buf.subarray(8, 12).toString('ascii') === 'WEBP';
+  if (e === '.pdf') return buf.subarray(0, 5).toString('ascii') === '%PDF-';
+  if (e === '.zip' || e === '.docx' || e === '.xlsx' || e === '.pptx') return buf[0] === 0x50 && buf[1] === 0x4b && (buf[2] === 0x03 || buf[2] === 0x05 || buf[2] === 0x07);
+  if (e === '.doc' || e === '.xls' || e === '.ppt') return hex(4) === 'd0cf11e0';
+  if (e === '.mp4') return buf.length >= 8 && buf.subarray(4, 8).toString('ascii') === 'ftyp';
+  if (e === '.webm') return hex(4) === '1a45dfa3';
+  if (e === '.mp3') return buf.subarray(0, 3).toString('ascii') === 'ID3' || (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0);
+  if (e === '.txt' || e === '.csv') return !buf.subarray(0, Math.min(512, buf.length)).includes(0x00);
+  return true;
+};
+
+const verifyFileMagicBytes = (filePath, originalName) => {
+  try {
+    const ext = path.extname(String(originalName || '')).toLowerCase();
+    const fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(512);
+    const bytesRead = fs.readSync(fd, buf, 0, 512, 0);
+    fs.closeSync(fd);
+    return verifyBufferMagicBytes(buf.subarray(0, bytesRead), ext);
+  } catch {
+    return false;
+  }
+};
+
+const verifyAudioBufferMagicBytes = (buf) => {
+  if (!buf || buf.length < 12) return false;
+  const h4 = buf.subarray(0, 4).toString('hex').toLowerCase();
+  const ascii4 = buf.subarray(0, 4).toString('ascii');
+  if (h4 === '1a45dfa3') return true; // webm/mkv
+  if (buf.subarray(4, 8).toString('ascii') === 'ftyp') return true; // mp4/m4a
+  if (ascii4 === 'RIFF') return true; // wav
+  if (ascii4 === 'OggS') return true; // ogg
+  if (buf.subarray(0, 3).toString('ascii') === 'ID3') return true; // mp3 ID3
+  if (buf[0] === 0xff && (buf[1] & 0xe0) === 0xe0) return true; // raw mp3 frame
+  return false;
+};
+
+module.exports = { upload, avatarUpload, isCloudinaryActive, verifyFileMagicBytes, verifyAudioBufferMagicBytes };

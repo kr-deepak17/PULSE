@@ -1,8 +1,15 @@
 const jwt = require('jsonwebtoken');
 const path = require('path');
+const fs = require('fs');
 const User = require('../models/User');
 const mongoose = require('mongoose');
-const { isCloudinaryActive } = require('../middleware/uploadMiddleware');
+const { isCloudinaryActive, verifyFileMagicBytes } = require('../middleware/uploadMiddleware');
+
+const cleanupLocalAvatar = (file) => {
+  if (!isCloudinaryActive && file?.path && fs.existsSync(file.path)) {
+    try { fs.unlinkSync(file.path); } catch {}
+  }
+};
 
 const resolveUploadedImageUrl = (file) => {
   if (!file) return '';
@@ -81,12 +88,17 @@ const registerUser = async (req, res) => {
     // Check if user exists
     const userExists = await User.findOne({ email });
     if (userExists) {
+      cleanupLocalAvatar(req.file);
       return res.status(400).json({ success: false, message: 'User already exists' });
     }
 
     let profileImage = '';
     // Handle profile image upload
     if (req.file) {
+      if (!isCloudinaryActive && req.file.path && !verifyFileMagicBytes(req.file.path, req.file.originalname)) {
+        cleanupLocalAvatar(req.file);
+        return res.status(400).json({ success: false, message: 'Uploaded image content does not match its file type.' });
+      }
       profileImage = resolveUploadedImageUrl(req.file);
     } else {
       // Set a premium placeholder image based on name initials
@@ -314,6 +326,10 @@ const updateUserProfile = async (req, res) => {
 
     // Handle new profile image upload
     if (req.file) {
+      if (!isCloudinaryActive && req.file.path && !verifyFileMagicBytes(req.file.path, req.file.originalname)) {
+        cleanupLocalAvatar(req.file);
+        return res.status(400).json({ success: false, message: 'Uploaded image content does not match its file type.' });
+      }
       user.profileImage = resolveUploadedImageUrl(req.file);
     }
 
