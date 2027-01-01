@@ -1067,7 +1067,7 @@ const HomeShowcaseSections = ({ token, onWatchFilm }) => {
               className="group relative block w-full max-w-4xl mx-auto aspect-video rounded-[24px] overflow-hidden border border-white/15 bg-[#150D29] shadow-[0_24px_60px_rgba(0,0,0,0.45)] cursor-pointer focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#625DF5]/60 text-left"
             >
               <img
-                src="/pulse-promo-poster.jpg?v=4"
+                src="/pulse-promo-poster.jpg?v=5"
                 alt="PULSE AI Summary preview from the official product film"
                 className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.03]"
               />

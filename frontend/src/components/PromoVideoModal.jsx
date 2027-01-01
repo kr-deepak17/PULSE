@@ -60,8 +60,8 @@ const PromoVideoModal = ({ open, onClose }) => {
         <div className="relative aspect-video bg-black">
           <video
             ref={videoRef}
-            src="/pulse-promo.mp4?v=4"
-            poster="/pulse-promo-poster.jpg?v=4"
+            src="/pulse-promo.mp4?v=5"
+            poster="/pulse-promo-poster.jpg?v=5"
             controls
             autoPlay
             playsInline
