@@ -32,7 +32,7 @@ const PromoVideoModal = ({ open, onClose }) => {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="PULSE 60-second promo video"
+      aria-label="PULSE official promo video"
       onClick={onClose}
       className="fixed inset-0 z-[100] bg-[#150D29]/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-8 animate-fade-slide"
     >
@@ -60,8 +60,8 @@ const PromoVideoModal = ({ open, onClose }) => {
         <div className="relative aspect-video bg-black">
           <video
             ref={videoRef}
-            src="/pulse-promo.mp4"
-            poster="/pulse-promo-poster.jpg"
+            src="/pulse-promo.mp4?v=4"
+            poster="/pulse-promo-poster.jpg?v=4"
             controls
             autoPlay
             playsInline
