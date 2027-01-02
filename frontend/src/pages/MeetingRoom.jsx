@@ -149,9 +149,56 @@ const MeetingRoom = () => {
     return lines.join('\r\n');
   };
   const [mediaReady, setMediaReady] = useState(false);
-  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
+  const [autoplayBlockedPeers, setAutoplayBlockedPeers] = useState({});
   const hasJoinedRoomRef = useRef(false);
   const remoteVideoRefs = useRef({});
+
+  const hasSameTracks = (streamA, streamB) => {
+    if (!streamA || !streamB) return false;
+    const aTracks = streamA.getTracks?.() || [];
+    const bTracks = streamB.getTracks?.() || [];
+    if (aTracks.length !== bTracks.length) return false;
+    const bIds = new Set(bTracks.map((t) => t.id));
+    return aTracks.every((t) => bIds.has(t.id));
+  };
+
+  const setPeerAutoplayBlocked = (socketId, blocked) => {
+    if (!socketId) return;
+    setAutoplayBlockedPeers((prev) => {
+      if (Boolean(prev[socketId]) === blocked) return prev;
+      if (!blocked) {
+        const next = { ...prev };
+        delete next[socketId];
+        return next;
+      }
+      return { ...prev, [socketId]: true };
+    });
+  };
+
+  const safePlayRemoteVideo = (socketId, el) => {
+    if (!el || !el.isConnected || !el.srcObject) return Promise.resolve(true);
+    const tracks = el.srcObject.getTracks?.() || [];
+    if (tracks.length === 0) return Promise.resolve(true);
+    if (!el.paused && !el.ended) {
+      setPeerAutoplayBlocked(socketId, false);
+      return Promise.resolve(true);
+    }
+    return el
+      .play()
+      .then(() => {
+        setPeerAutoplayBlocked(socketId, false);
+        return true;
+      })
+      .catch((err) => {
+        // Only genuine browser autoplay blocks should show the tap overlay.
+        // AbortError (stream swap/remount), NotSupportedError (track not ready yet), etc. are transient.
+        if (err?.name === 'NotAllowedError') {
+          setPeerAutoplayBlocked(socketId, true);
+          return false;
+        }
+        return true;
+      });
+  };
 
   // Waiting Room state
   const [inWaitingRoom, setInWaitingRoom] = useState(false);
@@ -430,20 +477,14 @@ const MeetingRoom = () => {
     return () => clearInterval(interval);
   }, [socket, peers, inWaitingRoom]);
 
-  // Mobile autoplay unlock: tapping anywhere replays any blocked remote media elements
+  // Mobile autoplay unlock: tapping anywhere replays any genuinely blocked remote media elements
   useEffect(() => {
     const unlockMedia = () => {
-      const els = Object.values(remoteVideoRefs.current).filter(Boolean);
-      if (els.length === 0) return;
-      let stillBlocked = false;
-      els.forEach((el) => {
-        if (el.paused) {
-          el.play().catch(() => {
-            stillBlocked = true;
-          });
+      Object.entries(remoteVideoRefs.current).forEach(([socketId, el]) => {
+        if (el && el.isConnected && el.srcObject && el.paused) {
+          safePlayRemoteVideo(socketId, el);
         }
       });
-      if (!stillBlocked) setAutoplayBlocked(false);
     };
     window.addEventListener('pointerdown', unlockMedia, { passive: true });
     return () => window.removeEventListener('pointerdown', unlockMedia);
@@ -683,6 +724,7 @@ const MeetingRoom = () => {
       }
       delete pendingCandidatesRef.current[socketId];
       delete remoteStreamsRef.current[socketId];
+      setPeerAutoplayBlocked(socketId, false);
       setPeers((prev) => prev.filter((p) => p.socketId !== socketId));
       setPinnedSocketId((prev) => (prev === socketId ? null : prev));
     });
@@ -1222,8 +1264,12 @@ const MeetingRoom = () => {
 
         const el = remoteVideoRefs.current[peerSocketId];
         if (el) {
-          el.srcObject = freshStream;
-          el.play().catch(() => setAutoplayBlocked(true));
+          if (!hasSameTracks(el.srcObject, freshStream)) {
+            el.srcObject = freshStream;
+          }
+          if (el.paused && freshStream.getTracks().length > 0) {
+            safePlayRemoteVideo(peerSocketId, el);
+          }
         }
       };
 
@@ -2728,12 +2774,20 @@ const MeetingRoom = () => {
                       ref={(el) => {
                         if (el) {
                           remoteVideoRefs.current[peer.socketId] = el;
-                          if (el.srcObject !== peer.stream) {
+                          if (!hasSameTracks(el.srcObject, peer.stream)) {
                             el.srcObject = peer.stream;
-                            el.play().catch(() => setAutoplayBlocked(true));
                           }
+                          if (el.paused) {
+                            safePlayRemoteVideo(peer.socketId, el);
+                          }
+                        } else if (
+                          remoteVideoRefs.current[peer.socketId] &&
+                          !remoteVideoRefs.current[peer.socketId].isConnected
+                        ) {
+                          delete remoteVideoRefs.current[peer.socketId];
                         }
                       }}
+                      onPlaying={() => setPeerAutoplayBlocked(peer.socketId, false)}
                       autoPlay
                       playsInline
                       webkit-playsinline="true"
@@ -2765,12 +2819,15 @@ const MeetingRoom = () => {
                       Pinned
                     </div>
                   )}
-                  {autoplayBlocked && peer.stream && (
+                  {autoplayBlockedPeers[peer.socketId] && peer.stream && (
                     <button
                       type="button"
                       onClick={() => {
-                        const el = remoteVideoRefs.current[peer.socketId];
-                        if (el) el.play().then(() => setAutoplayBlocked(false)).catch(() => {});
+                        Object.entries(remoteVideoRefs.current).forEach(([socketId, el]) => {
+                          if (el && el.isConnected && el.srcObject) {
+                            safePlayRemoteVideo(socketId, el);
+                          }
+                        });
                       }}
                       className="absolute inset-0 z-20 flex items-center justify-center bg-black/55 text-white text-xs font-bold"
                     >
@@ -3003,8 +3060,8 @@ const MeetingRoom = () => {
         {activePanel !== 'none' && (
           <div className={`${
             whiteboardActive
-              ? 'absolute right-0 top-0 bottom-0 z-30 shadow-2xl h-full bg-white dark:bg-[#1F143B] border-l border-[#2B1C50]/12 dark:border-white/[0.08] animate-slide-in'
-              : 'relative shrink-0 h-full'
+              ? 'absolute right-0 top-0 bottom-0 z-30 shadow-2xl h-full max-w-full bg-white dark:bg-[#1F143B] border-l border-[#2B1C50]/12 dark:border-white/[0.08] animate-slide-in'
+              : 'relative shrink-0 h-full max-w-full'
           }`}>
             {activePanel === 'chat' && <ChatPanel meetingId={meetingId} active={activePanel === 'chat'} />}
 
