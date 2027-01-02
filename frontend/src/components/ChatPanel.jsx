@@ -4,14 +4,102 @@ import { useSocket } from '../context/SocketContext';
 import { useAuth } from '../context/AuthContext';
 import { Send, Smile, Paperclip } from 'lucide-react';
 
+const DEFAULT_CHAT_WIDTH = 320;
+const MIN_CHAT_WIDTH = 260;
+const CHAT_WIDTH_STORAGE_KEY = 'pulse_chat_width';
+
+const getMaxChatWidth = () => {
+  if (typeof window === 'undefined') return 640;
+  return Math.max(DEFAULT_CHAT_WIDTH, Math.min(680, Math.floor(window.innerWidth * 0.6)));
+};
+
+const clampChatWidth = (w) => {
+  const num = Number(w);
+  if (!Number.isFinite(num)) return DEFAULT_CHAT_WIDTH;
+  return Math.round(Math.min(getMaxChatWidth(), Math.max(MIN_CHAT_WIDTH, num)));
+};
+
 const ChatPanel = ({ meetingId, active }) => {
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState('');
   const [sendError, setSendError] = useState('');
+  const [panelWidth, setPanelWidth] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem(CHAT_WIDTH_STORAGE_KEY);
+      return saved ? clampChatWidth(saved) : DEFAULT_CHAT_WIDTH;
+    } catch {
+      return DEFAULT_CHAT_WIDTH;
+    }
+  });
+  const [isResizing, setIsResizing] = useState(false);
   const { socket } = useSocket();
   const { user } = useAuth();
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const dragStateRef = useRef(null);
+
+  // Clamp width if viewport shrinks
+  useEffect(() => {
+    const handleWindowResize = () => {
+      setPanelWidth((prev) => clampChatWidth(prev));
+    };
+    window.addEventListener('resize', handleWindowResize);
+    return () => window.removeEventListener('resize', handleWindowResize);
+  }, []);
+
+  // Drag-to-resize listeners on the left edge
+  useEffect(() => {
+    if (!isResizing) return;
+
+    const prevCursor = document.body.style.cursor;
+    const prevUserSelect = document.body.style.userSelect;
+    document.body.style.cursor = 'ew-resize';
+    document.body.style.userSelect = 'none';
+
+    const handlePointerMove = (e) => {
+      if (!dragStateRef.current) return;
+      const deltaX = dragStateRef.current.startX - e.clientX;
+      const nextWidth = clampChatWidth(dragStateRef.current.startWidth + deltaX);
+      setPanelWidth(nextWidth);
+    };
+
+    const stopResizing = () => {
+      dragStateRef.current = null;
+      setIsResizing(false);
+    };
+
+    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointerup', stopResizing);
+    window.addEventListener('pointercancel', stopResizing);
+
+    return () => {
+      document.body.style.cursor = prevCursor;
+      document.body.style.userSelect = prevUserSelect;
+      window.removeEventListener('pointermove', handlePointerMove);
+      window.removeEventListener('pointerup', stopResizing);
+      window.removeEventListener('pointercancel', stopResizing);
+    };
+  }, [isResizing]);
+
+  // Persist preferred width after drag ends
+  useEffect(() => {
+    if (isResizing) return;
+    try {
+      window.localStorage.setItem(CHAT_WIDTH_STORAGE_KEY, String(panelWidth));
+    } catch {
+      // Ignore storage errors (private mode / quota)
+    }
+  }, [panelWidth, isResizing]);
+
+  const handleResizeStart = (e) => {
+    e.preventDefault();
+    dragStateRef.current = { startX: e.clientX, startWidth: panelWidth };
+    setIsResizing(true);
+  };
+
+  const handleResizeReset = () => {
+    setPanelWidth(clampChatWidth(DEFAULT_CHAT_WIDTH));
+  };
 
   // Fetch past messages
   useEffect(() => {
@@ -110,7 +198,31 @@ const ChatPanel = ({ meetingId, active }) => {
   if (!active) return null;
 
   return (
-    <div className="w-80 max-w-full min-w-0 h-full bg-white dark:bg-[#1F143B] border-l border-[#E4E1F4] dark:border-white/10 flex flex-col justify-between overflow-hidden text-[#2B1C50] dark:text-white transition-colors duration-300">
+    <div
+      style={{ width: `${panelWidth}px` }}
+      className={`relative max-w-full min-w-0 h-full bg-white dark:bg-[#1F143B] border-l border-[#E4E1F4] dark:border-white/10 flex flex-col justify-between text-[#2B1C50] dark:text-white ${
+        isResizing ? 'transition-none select-none' : 'transition-colors duration-300'
+      }`}
+    >
+      {/* Left-edge drag handle to resize chat panel */}
+      <div
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Resize chat panel"
+        title="Drag to resize chat (double-click to reset)"
+        onPointerDown={handleResizeStart}
+        onDoubleClick={handleResizeReset}
+        className="group absolute left-0 top-0 bottom-0 w-3 -translate-x-1/2 z-30 cursor-ew-resize touch-none flex items-center justify-center"
+      >
+        <div
+          className={`w-1 h-14 rounded-full transition-all duration-150 ${
+            isResizing
+              ? 'bg-[#625DF5] opacity-100 scale-y-110 shadow-[0_0_10px_rgba(98,93,245,0.65)]'
+              : 'bg-[#625DF5]/65 opacity-0 group-hover:opacity-100'
+          }`}
+        />
+      </div>
+
       {/* Header */}
       <div className="shrink-0 p-4 border-b border-[#E4E1F4] dark:border-white/10">
         <p className="text-[11px] uppercase tracking-wider text-[#625DF5] dark:text-[#A5A1FF] font-bold">Comms</p>
